@@ -1,15 +1,14 @@
+import openpyxl
 from django.contrib import messages
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import cache_control
-from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import admin_required
 
 from .avatar import generate_avatar
-from .forms import DescriptionMasterForm, SetupMasterForm, StandardSetupForm
-from .models import DescriptionMaster, SetupMaster, StandardSetup
+from .import_service import IMPORT_ORDER, SHEET_IMPORTERS, run_import
 
 
 @cache_control(max_age=86400, public=True)
@@ -32,97 +31,52 @@ def error_500(request):
 
 
 # ---------------------------------------------------------------------------
-# Standard Setup (singleton)
+# Data Import (Excel upload)
 # ---------------------------------------------------------------------------
 
 
 @admin_required
-def standard_setup(request):
-    obj, _created = StandardSetup.objects.get_or_create(pk=1)
-    if request.method == 'POST':
-        form = StandardSetupForm(request.POST, instance=obj)
-        if form.is_valid():
-            form.save()
-            messages.success(request, _('Standard Setup saved.'))
-            return redirect('core:standard_setup')
-    else:
-        form = StandardSetupForm(instance=obj)
-    return render(request, 'core/standard_setup.html', {'form': form, 'title': _('Standard Setup')})
+def data_import(request):
+    sheets_info = [
+        {'key': key, 'label': SHEET_IMPORTERS[key][1], 'sheet': SHEET_IMPORTERS[key][0]} for key in IMPORT_ORDER
+    ]
+    results = None
 
+    if request.method == 'POST' and request.FILES.get('excel_file'):
+        excel_file = request.FILES['excel_file']
+        if not excel_file.name.endswith(('.xlsx', '.xls')):
+            messages.error(request, _('Please upload an Excel file (.xlsx)'))
+            return redirect('core:data_import')
 
-# ---------------------------------------------------------------------------
-# Setup Master (singleton)
-# ---------------------------------------------------------------------------
+        selected = request.POST.getlist('sheets')
+        if not selected:
+            messages.error(request, _('Please select at least one sheet to import.'))
+            return redirect('core:data_import')
 
+        try:
+            wb = openpyxl.load_workbook(excel_file, read_only=True, data_only=True)
+        except Exception as e:
+            messages.error(request, _('Could not read Excel file: %(err)s') % {'err': str(e)})
+            return redirect('core:data_import')
 
-@admin_required
-def setup_master(request):
-    obj, _created = SetupMaster.objects.get_or_create(pk=1)
-    if request.method == 'POST':
-        form = SetupMasterForm(request.POST, instance=obj)
-        if form.is_valid():
-            form.save()
-            messages.success(request, _('Setup Master saved.'))
-            return redirect('core:setup_master')
-    else:
-        form = SetupMasterForm(instance=obj)
-    return render(request, 'core/setup_master.html', {'form': form, 'title': _('Setup Master')})
+        branch = request.current_branch
+        results = run_import(wb, selected, branch, request.user)
+        wb.close()
 
+        total_created = sum(r['created'] for r in results.values())
+        total_updated = sum(r['updated'] for r in results.values())
+        messages.success(
+            request,
+            _('Import complete: %(created)d created, %(updated)d updated.')
+            % {'created': total_created, 'updated': total_updated},
+        )
 
-# ---------------------------------------------------------------------------
-# Description Master (list / create / edit / delete)
-# ---------------------------------------------------------------------------
-
-
-@admin_required
-def description_list(request):
-    descriptions = DescriptionMaster.objects.all()
     return render(
         request,
-        'core/description_list.html',
-        {'descriptions': descriptions, 'title': _('Description Master')},
+        'core/data_import.html',
+        {
+            'title': _('Data Import'),
+            'sheets_info': sheets_info,
+            'results': results,
+        },
     )
-
-
-@admin_required
-def description_create(request):
-    if request.method == 'POST':
-        form = DescriptionMasterForm(request.POST)
-        if form.is_valid():
-            form.save()
-            messages.success(request, _('Description created.'))
-            return redirect('core:description_list')
-    else:
-        form = DescriptionMasterForm()
-    return render(
-        request,
-        'core/description_form.html',
-        {'form': form, 'title': _('Add Description')},
-    )
-
-
-@admin_required
-def description_edit(request, pk):
-    obj = get_object_or_404(DescriptionMaster, pk=pk)
-    if request.method == 'POST':
-        form = DescriptionMasterForm(request.POST, instance=obj)
-        if form.is_valid():
-            form.save()
-            messages.success(request, _('Description updated.'))
-            return redirect('core:description_list')
-    else:
-        form = DescriptionMasterForm(instance=obj)
-    return render(
-        request,
-        'core/description_form.html',
-        {'form': form, 'title': _('Edit Description')},
-    )
-
-
-@admin_required
-@require_POST
-def description_delete(request, pk):
-    obj = get_object_or_404(DescriptionMaster, pk=pk)
-    obj.delete()
-    messages.success(request, _('Description deleted.'))
-    return redirect('core:description_list')

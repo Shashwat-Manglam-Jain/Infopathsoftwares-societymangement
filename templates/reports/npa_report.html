@@ -18,6 +18,43 @@
 {% block content %}
 <div class="space-y-4">
 
+    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3 no-print" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
+        <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div class="flex-1">
+            <h3 class="text-sm font-semibold text-blue-800">{% trans "What is NPA?" %}</h3>
+            <p class="text-xs text-blue-700 mt-0.5">{% trans "NPA (Non-Performing Asset) classifies loans based on RBI norms by how long repayments are overdue. Each category requires the society to set aside a provision amount as a safeguard against potential losses." %}</p>
+            <div class="mt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+                <div class="bg-green-50 border border-green-200 rounded-lg px-2 py-1.5">
+                    <p class="font-semibold text-green-800">{% trans "Standard" %}</p>
+                    <p class="text-green-600">{% trans "0-90 days" %} &middot; 0.25%</p>
+                </div>
+                <div class="bg-yellow-50 border border-yellow-200 rounded-lg px-2 py-1.5">
+                    <p class="font-semibold text-yellow-800">{% trans "Sub-Standard" %}</p>
+                    <p class="text-yellow-600">{% trans "91-365 days" %} &middot; 6%</p>
+                </div>
+                <div class="bg-orange-50 border border-orange-200 rounded-lg px-2 py-1.5">
+                    <p class="font-semibold text-orange-800">{% trans "Doubtful 1" %}</p>
+                    <p class="text-orange-600">{% trans "1-2 years" %} &middot; 20-70%</p>
+                </div>
+                <div class="bg-red-50 border border-red-200 rounded-lg px-2 py-1.5">
+                    <p class="font-semibold text-red-700">{% trans "Doubtful 2" %}</p>
+                    <p class="text-red-600">{% trans "2-3 years" %} &middot; 25-80%</p>
+                </div>
+                <div class="bg-red-50 border border-red-200 rounded-lg px-2 py-1.5">
+                    <p class="font-semibold text-red-800">{% trans "Doubtful 3" %}</p>
+                    <p class="text-red-600">{% trans "3+ years" %} &middot; 30-90%</p>
+                </div>
+                <div class="bg-red-100 border border-red-300 rounded-lg px-2 py-1.5">
+                    <p class="font-semibold text-red-900">{% trans "Loss" %}</p>
+                    <p class="text-red-700">{% trans "Irrecoverable" %} &middot; 100%</p>
+                </div>
+            </div>
+        </div>
+        <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+
     <div class="no-print flex items-center justify-between">
         <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
             <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
@@ -147,8 +184,11 @@
     {% endfor %}
 
     {% else %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-        <p class="text-gray-400 text-sm">{% trans "No active/NPA loans found." %}</p>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-10 text-center">
+        <svg class="mx-auto h-12 w-12 text-gray-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <h3 class="text-sm font-semibold text-gray-700 mb-1">{% trans "No Active Loans to Classify" %}</h3>
+        <p class="text-sm text-gray-500 max-w-md mx-auto">{% trans "NPA classification runs on disbursed loans only. Currently all imported loans are marked as closed." %}</p>
+        <p class="text-xs text-gray-400 mt-2">{% trans "Once new loans are disbursed, use the Reclassify NPA button above to run the classification." %}</p>
     </div>
     {% endif %}
 </div>

@@ -1117,12 +1117,13 @@ def opening_balance_update(request):
     heads = ChartOfAccounts.objects.filter(
         allow_transactions=True,
         is_active=True,
-    ).order_by('display_order', 'code')
+    ).order_by('account_group', 'display_order', 'code')
 
     total_debit = sum(h.opening_balance for h in heads if h.opening_balance and h.account_group in ('asset', 'expense'))
     total_credit = sum(
         h.opening_balance for h in heads if h.opening_balance and h.account_group in ('liability', 'income')
     )
+    heads_with_balance = sum(1 for h in heads if h.opening_balance)
 
     if request.method == 'POST':
         head_id = request.POST.get('head_id')
@@ -1180,6 +1181,7 @@ def opening_balance_update(request):
             'total_credit': total_credit,
             'ob_difference': abs(total_debit - total_credit),
             'ob_balanced': total_debit == total_credit,
+            'heads_with_balance': heads_with_balance,
         },
     )
 

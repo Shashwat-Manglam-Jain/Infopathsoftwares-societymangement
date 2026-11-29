@@ -468,6 +468,40 @@
         document.querySelectorAll('input[type="date"]').forEach(function(el) {
             if (!el.value) el.value = today;
         });
+
+        document.querySelectorAll('select').forEach(function(sel) {
+            var onc = sel.getAttribute('onchange') || '';
+            if (onc.indexOf('submit') === -1) return;
+
+            sel.removeAttribute('onchange');
+            var saved = sel.value;
+
+            sel.addEventListener('mousedown', function() {
+                saved = this.value;
+                this.value = '';
+            });
+
+            sel.addEventListener('change', function() {
+                if (this.value === '' || this.value === saved) {
+                    var url = new URL(window.location);
+                    if (this.name) url.searchParams.delete(this.name);
+                    window.location = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams : '');
+                } else if (onc.indexOf('requestSubmit') !== -1) {
+                    this.form.requestSubmit();
+                } else if (onc.indexOf("method='get'") !== -1 || onc.indexOf('method="get"') !== -1) {
+                    this.form.method = 'get';
+                    this.form.submit();
+                } else if (onc.indexOf('checkValidity') !== -1) {
+                    if (this.form.checkValidity()) this.form.submit();
+                } else {
+                    this.form.submit();
+                }
+            });
+
+            sel.addEventListener('blur', function() {
+                if (this.value === '') this.value = saved;
+            });
+        });
     });
     </script>
 

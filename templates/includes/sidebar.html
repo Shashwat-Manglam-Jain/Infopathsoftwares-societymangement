@@ -264,8 +264,6 @@
             </a>
             <div x-show="sub" x-collapse class="space-y-0.5">
                 <a href="{% url 'reports:enquiry' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'enquiry' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Enquiry" %}</a>
-                <a href="{% url 'reports:customer_based_report' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'customer-based' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Customer Based" %}</a>
-                <a href="{% url 'reports:reprint_report' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reprint' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Reprint / Backdate" %}</a>
             </div>
         </div>
         <!-- Notices & Tools -->
@@ -286,7 +284,7 @@
 
     {% if request.user.is_accountant or request.user.is_manager or request.user.is_admin %}
     <!-- ADMINISTRATION -->
-    <button @click="toggle('admin')" class="w-full flex items-center justify-between px-3 py-2 mt-1 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors {% if request.resolver_match.app_name == 'dayend' or request.resolver_match.app_name == 'audit' or request.resolver_match.app_name == 'notifications' or request.resolver_match.app_name == 'core' or 'opening-balance' in request.path or 'quick-edit-mobile' in request.path or 'change-account-status' in request.path or 'society' in request.path %}text-primary-700 bg-primary-50{% else %}text-gray-500 hover:text-gray-700 hover:bg-gray-100{% endif %}">
+    <button @click="toggle('admin')" class="w-full flex items-center justify-between px-3 py-2 mt-1 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors {% if request.resolver_match.app_name == 'dayend' or request.resolver_match.app_name == 'audit' or request.resolver_match.app_name == 'notifications' or request.resolver_match.app_name == 'core' or 'opening-balance' in request.path %}text-primary-700 bg-primary-50{% else %}text-gray-500 hover:text-gray-700 hover:bg-gray-100{% endif %}">
         <span class="flex items-center gap-2">
             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             {% trans "Administration" %}
@@ -312,9 +310,7 @@
                 <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Setup" %}
             </a>
             <div x-show="sub" x-collapse class="space-y-0.5">
-                <a href="{% url 'core:standard_setup' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'core/setup' in request.path and 'setup-master' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Standard Setup" %}</a>
-                <a href="{% url 'core:setup_master' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'setup-master' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Setup Master" %}</a>
-                <a href="{% url 'core:description_list' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'descriptions' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Description Master" %}</a>
+                <a href="{% url 'core:data_import' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'data-import' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Data Import" %}</a>
             </div>
         </div>
         <!-- Balance & Reupdate -->
@@ -324,19 +320,8 @@
             </a>
             <div x-show="sub" x-collapse class="space-y-0.5">
                 <a href="{% url 'accounting:opening_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'opening-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Opening Balance" %}</a>
-                <a href="{% url 'dayend:reupdate_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reupdate-balance' in request.path and 'gl' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Reupdate A/c Balance" %}</a>
-                <a href="{% url 'dayend:reupdate_gl_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reupdate-gl-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Reupdate GL Balance" %}</a>
-            </div>
-        </div>
-        <!-- Utilities -->
-        <div x-data="{sub: true}">
-            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
-                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Utilities" %}
-            </a>
-            <div x-show="sub" x-collapse class="space-y-0.5">
-                <a href="{% url 'members:quick_edit_mobile' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'quick-edit-mobile' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Quick Edit Mobile" %}</a>
-                <a href="{% url 'members:change_account_status' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'change-account-status' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Change Account Status" %}</a>
-                <a href="{% url 'society_detail' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'society' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Society Settings" %}</a>
+                <a href="{% url 'dayend:reupdate_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reupdate-balance' in request.path and 'gl' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Fix Account Balances" %}</a>
+                <a href="{% url 'dayend:reupdate_gl_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reupdate-gl-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Fix GL Balances" %}</a>
             </div>
         </div>
         {% endif %}

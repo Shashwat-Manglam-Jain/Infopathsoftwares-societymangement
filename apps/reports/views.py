@@ -311,12 +311,20 @@ def personal_ledger(request):
     return render(request, 'reports/personal_ledger.html', context)
 
 
+def _fy_dates():
+    today = date.today()
+    fy_start = date(today.year if today.month >= 4 else today.year - 1, 4, 1)
+    return fy_start.isoformat(), today.isoformat()
+
+
 @auditor_or_above
 def trial_balance(request):
     from apps.accounting.services import get_trial_balance
 
     from_date = request.GET.get('from_date')
     to_date = request.GET.get('to_date')
+    if not from_date or not to_date:
+        from_date, to_date = _fy_dates()
     context = {'from_date': from_date, 'to_date': to_date}
     if from_date and to_date:
         branch = None if request.user.can_access_all_branches else request.current_branch
@@ -431,6 +439,8 @@ def _build_groups(heads, cur_balances, prev_balances, group_filter):
 def profit_loss(request):
     from_date = request.GET.get('from_date')
     to_date = request.GET.get('to_date')
+    if not from_date or not to_date:
+        from_date, to_date = _fy_dates()
     context = {'from_date': from_date, 'to_date': to_date}
     if from_date and to_date:
         from apps.accounting.models import ChartOfAccounts, JournalLine
@@ -561,6 +571,8 @@ def profit_loss(request):
 @auditor_or_above
 def balance_sheet(request):
     as_on_date = request.GET.get('as_on_date')
+    if not as_on_date:
+        as_on_date = date.today().isoformat()
     context = {'as_on_date': as_on_date}
     if as_on_date:
         from apps.accounting.models import ChartOfAccounts
@@ -1116,7 +1128,7 @@ def balance_reports(request):
 def enquiry(request):
     from apps.members.models import Member
 
-    report_type = request.GET.get('type', 'all_accounts')
+    report_type = request.GET.get('type', 'shareholder_details')
     members = Member.objects.filter(status='active').order_by('name')
     branch = None if request.user.can_access_all_branches else getattr(request, 'current_branch', None)
 

@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F, Sum
 from django.shortcuts import get_object_or_404, redirect, render
@@ -322,15 +323,13 @@ class RunYearEndView(AdminRequiredMixin, View):
 @admin_required
 @day_open_required
 def reupdate_account_balance(request):
+    branch = request.current_branch
+    working_day = WorkingDay.objects.filter(branch=branch).first()
+    from_date = working_day.current_date if working_day else date.today()
+
     results = None
     if request.method == 'POST':
         account_type = request.POST.get('account_type', 'savings')
-        from_date_str = request.POST.get('from_date', '')
-        try:
-            from_date = date.fromisoformat(from_date_str)
-        except (ValueError, TypeError):
-            messages.error(request, 'Invalid date.')
-            return render(request, 'dayend/reupdate_balance.html', {})
 
         results = []
         if account_type == 'savings':
@@ -417,7 +416,7 @@ def reupdate_account_balance(request):
 
         messages.success(request, f'{len(results)} accounts corrected.')
 
-    return render(request, 'dayend/reupdate_balance.html', {'results': results})
+    return render(request, 'dayend/reupdate_balance.html', {'results': results, 'working_date': from_date})
 
 
 @admin_required
@@ -425,15 +424,12 @@ def reupdate_account_balance(request):
 def reupdate_gl_balance(request):
     from apps.accounting.models import ChartOfAccounts, JournalLine
 
+    branch = request.current_branch
+    working_day = WorkingDay.objects.filter(branch=branch).first()
+    working_date = working_day.current_date if working_day else date.today()
+
     results = None
     if request.method == 'POST':
-        from_date_str = request.POST.get('from_date', '')
-        try:
-            date.fromisoformat(from_date_str)
-        except (ValueError, TypeError):
-            messages.error(request, 'Invalid date.')
-            return render(request, 'dayend/reupdate_gl_balance.html', {})
-
         results = []
         heads = ChartOfAccounts.objects.filter(is_active=True, allow_transactions=True)
         with transaction.atomic():
@@ -475,7 +471,7 @@ def reupdate_gl_balance(request):
 
         messages.success(request, f'{len(results)} GL heads corrected.')
 
-    return render(request, 'dayend/reupdate_gl_balance.html', {'results': results})
+    return render(request, 'dayend/reupdate_gl_balance.html', {'results': results, 'working_date': working_date})
 
 
 class InterestCalculateView(AccountantRequiredMixin, View):
@@ -620,14 +616,20 @@ class InterestCalculateView(AccountantRequiredMixin, View):
             'already_calculated_today': already_calculated_today,
         }
 
+        paginator = Paginator(rows, 50)
+        page_obj = paginator.get_page(request.GET.get('page'))
+
         return render(
             request,
             'dayend/interest_calculate.html',
             {
-                'accounts': rows[:200],
+                'accounts': page_obj,
                 'summary': summary,
                 'calc_date': date.today(),
                 'account_type': account_type,
+                'page_obj': page_obj,
+                'is_paginated': page_obj.has_other_pages(),
+                'paginator': paginator,
             },
         )
 
@@ -827,6 +829,9 @@ class InterestPostView(ManagerRequiredMixin, View):
         total_accrued = sum(r['accrued'] for r in rows)
         summary = {'total_accounts': len(rows), 'total_accrued': total_accrued}
 
+        paginator = Paginator(rows, 50)
+        page_obj = paginator.get_page(request.GET.get('page'))
+
         recent = self._get_recent_postings(request, branch)
         total_posted_recently = sum(p['amount'] for p in recent)
         today_postings = [p for p in recent if p['can_rollback']]
@@ -835,13 +840,16 @@ class InterestPostView(ManagerRequiredMixin, View):
             request,
             'dayend/interest_post.html',
             {
-                'accounts': rows[:200],
+                'accounts': page_obj,
                 'summary': summary,
                 'post_date': date.today(),
                 'recent_postings': recent,
                 'total_posted_recently': total_posted_recently,
                 'today_posting_count': len(today_postings),
                 'today_posting_total': sum(p['amount'] for p in today_postings),
+                'page_obj': page_obj,
+                'is_paginated': page_obj.has_other_pages(),
+                'paginator': paginator,
             },
         )
 
