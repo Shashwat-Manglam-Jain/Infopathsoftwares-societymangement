@@ -47,7 +47,7 @@
                 </p>
             </div>
             <div class="flex gap-2 items-center shrink-0 flex-wrap">
-                {% if not entry.is_posted and not entry.is_reversed and not entry.is_rejected and request.user.is_accountant %}
+                {% if is_day_open and entry.entry_date == working_date and not entry.is_posted and not entry.is_reversed and not entry.is_rejected and request.user.is_accountant %}
                 <form method="post" action="{% url 'accounting:voucher_post' entry.pk %}" class="inline">
                     {% csrf_token %}
                     <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 shadow-sm transition-colors"
@@ -66,7 +66,7 @@
                     </button>
                 </form>
                 {% endif %}
-                {% elif entry.is_posted and not entry.is_reversed and not entry.is_rejected and request.user.is_manager %}
+                {% elif is_day_open and entry.entry_date == working_date and entry.is_posted and not entry.is_reversed and not entry.is_rejected and request.user.is_manager %}
                 <form method="post" action="{% url 'accounting:voucher_cancel' entry.pk %}" class="inline">
                     {% csrf_token %}
                     <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-orange-600 bg-white rounded-lg hover:bg-orange-50 border border-orange-200 transition-colors"

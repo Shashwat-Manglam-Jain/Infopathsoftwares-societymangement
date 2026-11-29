@@ -18,13 +18,12 @@
     <!-- Tom Select for searchable dropdowns -->
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.4.3/dist/css/tom-select.css" rel="stylesheet">
     <style>
-        .ts-wrapper.plugin-dropdown_input .ts-control { cursor: pointer; }
-        .ts-wrapper.plugin-dropdown_input .ts-control > input { display: none; }
-        .ts-wrapper.plugin-dropdown_input .dropdown-input-wrap { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
-        .ts-wrapper.plugin-dropdown_input .dropdown-input { width: 100%; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.8125rem; outline: none; }
-        .ts-wrapper.plugin-dropdown_input .dropdown-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
         .ts-wrapper { min-width: 7rem; }
+        .ts-wrapper .ts-control { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; cursor: text; }
+        .ts-wrapper .ts-control .item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ts-wrapper .ts-control > input { flex: 1; min-width: 3rem; }
         .ts-dropdown { min-width: 100% !important; }
+        .ts-dropdown .option { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     </style>
 
     <!-- Tailwind CSS (CDN for dev — replace with compiled in prod) -->
@@ -429,7 +428,7 @@
         </div>
 
         <!-- Main content area -->
-        <div :class="desktopSidebar ? 'lg:pl-64' : ''" class="flex flex-col min-h-screen transition-all duration-200">
+        <div :class="desktopSidebar ? 'lg:pl-64' : ''" class="flex flex-col min-h-screen min-w-0 overflow-hidden transition-all duration-200">
 
             <!-- Topbar -->
             {% include "includes/topbar.html" %}
@@ -445,7 +444,7 @@
             {% include "components/alerts.html" %}
 
             <!-- Page content -->
-            <main class="flex-1 px-4 py-4 sm:px-6 lg:px-8">
+            <main class="flex-1 px-4 py-4 sm:px-6 lg:px-8 min-w-0 overflow-x-auto">
                 {% block content %}{% endblock %}
             </main>
 
@@ -598,7 +597,6 @@
         function initTomSelects(root) {
             root = root || document;
             var tsOpts = {
-                plugins: ['dropdown_input'],
                 create: false,
                 allowEmptyOption: true,
                 sortField: { field: 'text', direction: 'asc' },
@@ -612,9 +610,32 @@
                 }
             };
             root.querySelectorAll('select').forEach(function(el) {
-                if (el.tomselect || el.closest('[data-no-tomselect]')) return;
+                if (el.tomselect || el.closest('[data-no-tomselect]') || el.hasAttribute('data-no-tomselect')) return;
                 if (el.classList.contains('searchable') || el.options.length >= 3) {
-                    new TomSelect(el, tsOpts);
+                    var ts = new TomSelect(el, tsOpts);
+                    if (!el.hasAttribute('onchange')) {
+                        ts._savedValue = '';
+                        ts._clearing = false;
+                        ts.on('dropdown_open', function() {
+                            ts._savedValue = ts.getValue();
+                            ts._clearing = true;
+                            var self = this;
+                            setTimeout(function() {
+                                self.clear(true);
+                                self.setTextboxValue('');
+                                self.control_input.focus();
+                            }, 0);
+                        });
+                        ts.on('blur', function() {
+                            if (ts._clearing && !ts.getValue()) {
+                                ts.setValue(ts._savedValue, true);
+                            }
+                            ts._clearing = false;
+                        });
+                        ts.on('item_add', function() {
+                            ts._clearing = false;
+                        });
+                    }
                 }
             });
         }

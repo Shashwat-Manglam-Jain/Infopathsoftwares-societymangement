@@ -5,18 +5,24 @@
 {% block page_title %}{% trans "Accounting Module" %}{% endblock %}
 
 {% block content %}
-<div>
+<div x-data="glFinder()">
 
     <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4">
         <div class="px-5 py-4 grid grid-cols-1 sm:grid-cols-4 gap-x-6 gap-y-3 items-end">
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Account Head" %}</label>
-                <select name="account" required onchange="this.form.requestSubmit()" class="searchable w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
-                    <option value="">{% trans "Select Head" %}</option>
-                    {% for h in heads %}
-                    <option value="{{ h.code }}" {% if selected_account == h.code %}selected{% endif %}>{{ h.code }} — {{ h.name }}</option>
-                    {% endfor %}
-                </select>
+                <div class="flex gap-1.5">
+                    <select name="account" required onchange="this.form.requestSubmit()" class="searchable flex-1 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                        <option value="">{% trans "Select Head" %}</option>
+                        {% for h in heads %}
+                        <option value="{{ h.code }}" {% if selected_account == h.code %}selected{% endif %}>{{ h.code }} — {{ h.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="button" @click="openFinder()" class="shrink-0 px-2.5 py-1.5 bg-primary-50 text-primary-700 border border-primary-200 rounded text-sm font-medium hover:bg-primary-100 transition" title="{% trans 'Find GL Head' %}">
+                        <svg class="h-4 w-4 inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        {% trans "Find" %}
+                    </button>
+                </div>
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "From Date" %}</label>
@@ -62,7 +68,7 @@
             {{ result.entries|length }} {% if mode == 'short' %}{% trans "months" %}{% else %}{% trans "transactions" %}{% endif %}
         </p>
         <div class="overflow-x-auto max-h-[70vh] overflow-y-auto">
-            <table class="min-w-full text-sm">
+            <table class="w-full text-sm">
                 <thead class="sticky top-0 z-10">
                     {% if mode == 'short' %}
                     <tr class="text-left text-xs font-semibold text-gray-500 uppercase bg-gray-100">
@@ -125,5 +131,92 @@
         </div>
     </div>
     {% endif %}
+
+    <!-- Find GL Head Modal -->
+    <div x-show="showFinder" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="showFinder = false">
+        <div class="fixed inset-0 bg-black/40" @click="showFinder = false"></div>
+        <div class="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col" @click.stop>
+            <div class="px-5 py-3 border-b border-gray-200 flex items-center justify-between shrink-0">
+                <h3 class="text-sm font-semibold text-gray-900">{% trans "Find GL Head" %}</h3>
+                <button type="button" @click="showFinder = false" class="p-1 text-gray-400 hover:text-gray-600 rounded">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="px-5 py-3 border-b border-gray-100 shrink-0">
+                <input type="text" x-model="finderQuery" @input="filterFinder()" x-ref="finderSearch" placeholder="{% trans 'Search by code or name...' %}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-primary-500 focus:border-primary-500">
+            </div>
+            <div class="flex border-b border-gray-200 shrink-0">
+                <template x-for="tab in finderTabs" :key="tab.key">
+                    <button type="button" @click="finderActiveTab = tab.key; filterFinder()"
+                            class="flex-1 px-3 py-2 text-xs font-semibold uppercase tracking-wide border-b-2 transition"
+                            :class="finderActiveTab === tab.key ? 'border-primary-600 text-primary-700 bg-primary-50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'"
+                            x-text="tab.label + ' (' + tab.count + ')'">
+                    </button>
+                </template>
+            </div>
+            <div class="overflow-y-auto flex-1 divide-y divide-gray-100">
+                <template x-for="head in finderResults" :key="head.code">
+                    <button type="button" @click="selectFinderHead(head.code)"
+                            class="w-full text-left px-5 py-2.5 hover:bg-primary-50 flex items-center gap-3 transition">
+                        <span class="font-mono text-xs text-gray-500 w-16 shrink-0" x-text="head.code"></span>
+                        <span class="text-sm text-gray-900 flex-1" x-text="head.name"></span>
+                        <span class="text-xs px-2 py-0.5 rounded-full shrink-0"
+                              :class="{'bg-blue-100 text-blue-700': head.group === 'asset', 'bg-amber-100 text-amber-700': head.group === 'liability', 'bg-green-100 text-green-700': head.group === 'income', 'bg-red-100 text-red-700': head.group === 'expense', 'bg-purple-100 text-purple-700': head.group === 'equity'}"
+                              x-text="head.group_label"></span>
+                    </button>
+                </template>
+                <div x-show="finderResults.length === 0" class="px-5 py-8 text-center text-sm text-gray-400">{% trans "No heads found." %}</div>
+            </div>
+        </div>
+    </div>
 </div>
+
+<script>
+const GL_FINDER_HEADS = [
+    {% for h in heads %}{ code: '{{ h.code }}', name: '{{ h.name|escapejs }}', group: '{{ h.account_group }}', group_label: '{{ h.get_account_group_display }}' }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+
+function glFinder() {
+    var groupCounts = { all: GL_FINDER_HEADS.length, asset: 0, liability: 0, income: 0, expense: 0 };
+    GL_FINDER_HEADS.forEach(function(h) { if (groupCounts[h.group] !== undefined) groupCounts[h.group]++; });
+    return {
+        showFinder: false,
+        finderQuery: '',
+        finderActiveTab: 'all',
+        finderResults: [],
+        finderTabs: [
+            { key: 'all', label: '{% trans "All" %}', count: groupCounts.all },
+            { key: 'asset', label: '{% trans "Asset" %}', count: groupCounts.asset },
+            { key: 'liability', label: '{% trans "Liability" %}', count: groupCounts.liability },
+            { key: 'income', label: '{% trans "Income" %}', count: groupCounts.income },
+            { key: 'expense', label: '{% trans "Expense" %}', count: groupCounts.expense },
+        ],
+        openFinder() {
+            this.showFinder = true;
+            this.finderQuery = '';
+            this.finderActiveTab = 'all';
+            this.finderResults = GL_FINDER_HEADS;
+            this.$nextTick(() => this.$refs.finderSearch.focus());
+        },
+        filterFinder() {
+            var q = this.finderQuery.toLowerCase();
+            var tab = this.finderActiveTab;
+            this.finderResults = GL_FINDER_HEADS.filter(function(h) {
+                var matchTab = tab === 'all' || h.group === tab;
+                var matchQuery = !q || h.code.toLowerCase().indexOf(q) !== -1 || h.name.toLowerCase().indexOf(q) !== -1;
+                return matchTab && matchQuery;
+            });
+        },
+        selectFinderHead(code) {
+            this.showFinder = false;
+            var sel = document.querySelector('select[name="account"]');
+            if (sel) {
+                sel.value = code;
+                sel.dispatchEvent(new Event('change'));
+            }
+        }
+    };
+}
+</script>
 {% endblock %}

@@ -42,7 +42,7 @@
     {% for group_name, items in groups.items %}
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
          x-data="{
-             open: { {% for item in items %}{% if item.has_children %}{{ item.head.id }}: true,{% endif %}{% endfor %} },
+             open: { {% for item in items %}{% if item.has_children %}{{ item.head.id }}: false,{% endif %}{% endfor %} },
              toggle(id) { this.open[id] = !this.open[id] },
              isVisible(ancestors) {
                  for (let i = 0; i < ancestors.length; i++) {

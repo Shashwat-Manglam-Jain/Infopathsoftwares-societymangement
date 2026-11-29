@@ -52,7 +52,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Loan Product" %} <span class="text-red-500">*</span></label>
-                            <select name="loan_product" required class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500" x-model="selectedProduct" @change="updateProduct()">
+                            <select name="loan_product" required class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500" x-model="selectedProduct" @change="updateProduct()" data-no-tomselect>
                                 <option value="">— {% trans "Select Product" %} —</option>
                                 {% for product in form.loan_product.field.queryset %}
                                 <option value="{{ product.pk }}" {% if form.loan_product.value|stringformat:"s" == product.pk|stringformat:"s" %}selected{% endif %}>{{ product }}</option>

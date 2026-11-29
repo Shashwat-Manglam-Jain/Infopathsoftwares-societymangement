@@ -19,10 +19,12 @@ from apps.accounts.permissions import (
 )
 from apps.core.account_utils import amount_to_words as _amount_to_words
 from apps.core.date_utils import get_transaction_date
+from apps.core.forms import JointAccountHolderForm
+from apps.core.models import JointAccountHolder
 from apps.members.models import Member
 
 from . import services
-from .forms import DepositForm, SavingsAccountEditForm, SavingsAccountForm, WithdrawalForm
+from .forms import SavingsAccountEditForm, SavingsAccountForm
 from .models import AccountTransaction, SavingsAccount
 
 _ACCOUNT_TYPE_MAP = {'savings': 'saving', 'current': 'current', 'security': 'security'}
@@ -156,10 +158,6 @@ def savings_detail(request, pk):
         messages.error(request, 'You do not have access to this account.')
         return redirect('savings:list')
 
-    transactions = account.transactions.select_related('reversal_of', 'created_by').order_by(
-        '-txn_date', '-created_at'
-    )[:20]
-
     from apps.accounting.models import JournalLine
 
     pending_vouchers = (
@@ -170,8 +168,12 @@ def savings_detail(request, pk):
             journal_entry__is_reversed=False,
         )
         .select_related('journal_entry', 'journal_entry__created_by')
-        .order_by('-journal_entry__entry_date')[:20]
+        .order_by('-journal_entry__entry_date', '-journal_entry__created_at')[:20]
     )
+
+    transactions = account.transactions.select_related('reversal_of', 'created_by').order_by(
+        '-txn_date', '-created_at'
+    )[:20]
 
     context = {
         'account': account,
@@ -184,81 +186,9 @@ def savings_detail(request, pk):
         branch = getattr(request, 'current_branch', None)
         wd = WorkingDay.objects.filter(branch=branch).order_by('-current_date').first() if branch else None
         context['is_day_open'] = bool(wd and wd.is_day_open)
+        if wd:
+            context['working_date'] = wd.current_date
     return render(request, 'savings/detail.html', context)
-
-
-@cashier_required
-@day_open_required
-def savings_deposit(request, pk):
-    account = get_object_or_404(SavingsAccount, pk=pk)
-    if not request.user.can_access_all_branches and account.branch != request.current_branch:
-        messages.error(request, 'You do not have access to this account.')
-        return redirect('savings:list')
-
-    if request.method == 'POST':
-        form = DepositForm(request.POST)
-        if form.is_valid():
-            try:
-                txn = services.deposit(
-                    account=account,
-                    amount=form.cleaned_data['amount'],
-                    branch=account.branch,
-                    user=request.user,
-                    payment_mode=form.cleaned_data['payment_mode'],
-                    narration=form.cleaned_data.get('narration', ''),
-                    cheque_no=form.cleaned_data.get('cheque_no'),
-                    cheque_date=form.cleaned_data.get('cheque_date'),
-                    bank_name=form.cleaned_data.get('bank_name'),
-                )
-                messages.success(
-                    request,
-                    f'Deposit of ₹{txn.amount} successful. Receipt: {txn.receipt_no}',
-                )
-            except ValueError as e:
-                messages.error(request, str(e))
-        else:
-            for error in form.errors.values():
-                messages.error(request, error[0])
-    return redirect('savings:detail', pk=pk)
-
-
-@cashier_required
-@day_open_required
-def savings_withdraw(request, pk):
-    account = get_object_or_404(SavingsAccount, pk=pk)
-    if not request.user.can_access_all_branches and account.branch != request.current_branch:
-        messages.error(request, 'You do not have access to this account.')
-        return redirect('savings:list')
-
-    if request.method == 'POST':
-        form = WithdrawalForm(request.POST)
-        if form.is_valid():
-            amount = form.cleaned_data['amount']
-            if amount > account.current_balance:
-                messages.error(
-                    request,
-                    f'Insufficient balance. Available: ₹{account.current_balance}, Requested: ₹{amount}',
-                )
-                return redirect('savings:detail', pk=pk)
-            try:
-                txn = services.withdraw(
-                    account=account,
-                    amount=amount,
-                    branch=account.branch,
-                    user=request.user,
-                    payment_mode=form.cleaned_data['payment_mode'],
-                    narration=form.cleaned_data.get('narration', ''),
-                )
-                messages.success(
-                    request,
-                    f'Withdrawal of ₹{txn.amount} successful. Receipt: {txn.receipt_no}',
-                )
-            except ValueError as e:
-                messages.error(request, str(e))
-        else:
-            for error in form.errors.values():
-                messages.error(request, error[0])
-    return redirect('savings:detail', pk=pk)
 
 
 @auditor_or_above
@@ -301,29 +231,6 @@ def savings_statement(request, pk):
             'to_date': to_date or '',
         },
     )
-
-
-@manager_required
-def savings_change_status(request, pk):
-    account = get_object_or_404(SavingsAccount, pk=pk)
-    if not request.user.can_access_all_branches and account.branch != request.current_branch:
-        messages.error(request, 'You do not have access to this account.')
-        return redirect('savings:list')
-
-    if request.method == 'POST':
-        new_status = request.POST.get('status')
-        valid = [c[0] for c in SavingsAccount.STATUS_CHOICES]
-        if new_status in valid:
-            if new_status == 'closed' and account.current_balance != 0:
-                messages.error(request, 'Cannot close account with non-zero balance.')
-                return redirect('savings:detail', pk=pk)
-            old_status = account.status
-            account.status = new_status
-            if new_status == 'closed':
-                account.closing_date = get_transaction_date(request.current_branch)
-            account.save(update_fields=['status', 'closing_date', 'updated_at'])
-            messages.success(request, f'Account status changed from {old_status} to {new_status}.')
-    return redirect('savings:detail', pk=pk)
 
 
 class DepositReceiptView(AuditorOrAboveMixin, View):
@@ -476,3 +383,51 @@ def savings_reverse_txn(request, pk, txn_id):
         return redirect('savings:detail', pk=pk)
 
     return render(request, 'savings/reverse_txn.html', {'account': account, 'txn': txn})
+
+
+@auditor_or_above
+def joint_holders(request, pk):
+    account = get_object_or_404(
+        SavingsAccount.objects.select_related('member', 'branch'),
+        pk=pk,
+    )
+    if not request.user.can_access_all_branches and account.branch != request.current_branch:
+        messages.error(request, 'You do not have access to this account.')
+        return redirect('savings:list')
+
+    holders = JointAccountHolder.objects.filter(account_type='savings', account_id=pk)
+
+    if request.method == 'POST':
+        form = JointAccountHolderForm(request.POST)
+        if form.is_valid():
+            holder = form.save(commit=False)
+            holder.account_type = 'savings'
+            holder.account_id = pk
+            holder.sr_no = holders.count() + 1
+            holder.save()
+            messages.success(request, f'Joint holder {holder.name} added successfully.')
+            return redirect('savings:joint_holders', pk=pk)
+    else:
+        form = JointAccountHolderForm()
+
+    return render(
+        request,
+        'savings/joint_holders.html',
+        {'account': account, 'holders': holders, 'form': form},
+    )
+
+
+@manager_required
+def joint_holder_delete(request, holder_pk):
+    holder = get_object_or_404(JointAccountHolder, pk=holder_pk, account_type='savings')
+    account_id = holder.account_id
+    if request.method == 'POST':
+        name = holder.name
+        holder.delete()
+        remaining = JointAccountHolder.objects.filter(account_type='savings', account_id=account_id).order_by('sr_no')
+        for idx, h in enumerate(remaining, start=1):
+            if h.sr_no != idx:
+                h.sr_no = idx
+                h.save(update_fields=['sr_no'])
+        messages.success(request, f'Joint holder {name} deleted successfully.')
+    return redirect('savings:joint_holders', pk=account_id)

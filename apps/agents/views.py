@@ -259,7 +259,7 @@ def pigmmy_detail(request, pk):
             journal_entry__is_reversed=False,
         )
         .select_related('journal_entry', 'journal_entry__created_by')
-        .order_by('-journal_entry__entry_date')[:20]
+        .order_by('-journal_entry__entry_date', '-journal_entry__created_at')[:20]
     )
     return render(
         request,
@@ -298,6 +298,12 @@ def pigmmy_close(request, pk):
     if account.status != 'active':
         messages.warning(request, 'Account is already closed.')
         return redirect('agents:pigmmy_detail', pk=account.pk)
+    if account.current_balance != 0:
+        messages.error(
+            request,
+            f'Cannot close account with non-zero balance (₹{account.current_balance:,.2f}). Withdraw the balance first.',
+        )
+        return redirect('agents:pigmmy_detail', pk=account.pk)
     if request.method == 'POST':
         account.status = 'closed'
         account.save(update_fields=['status'])
@@ -308,21 +314,25 @@ def pigmmy_close(request, pk):
 
 @auditor_or_above
 def collection_list(request):
+    branch = request.current_branch
     collections = AgentCollection.objects.select_related('agent__member', 'branch')
     if not request.user.can_access_all_branches:
-        collections = collections.filter(branch=request.current_branch)
+        collections = collections.filter(branch=branch)
     agent_id = request.GET.get('agent')
     if agent_id:
         collections = collections.filter(agent_id=agent_id)
     status = request.GET.get('status')
     if status:
         collections = collections.filter(status=status)
-    date_from = request.GET.get('date_from')
-    if date_from:
-        collections = collections.filter(collection_date__gte=date_from)
-    date_to = request.GET.get('date_to')
-    if date_to:
-        collections = collections.filter(collection_date__lte=date_to)
+    working_date = get_transaction_date(branch)
+    default_from = working_date.replace(day=1).isoformat()
+    default_to = working_date.isoformat()
+    date_from = request.GET.get('date_from') or default_from
+    date_to = request.GET.get('date_to') or default_to
+    collections = collections.filter(
+        collection_date__gte=date_from,
+        collection_date__lte=date_to,
+    )
     deposit_type = request.GET.get('type')
     if deposit_type:
         from django.db.models import Exists, OuterRef
@@ -363,6 +373,8 @@ def collection_list(request):
             'paginator': paginator,
             'agents': agents,
             'status_choices': AgentCollection.STATUS_CHOICES,
+            'date_from': date_from,
+            'date_to': date_to,
         },
     )
 

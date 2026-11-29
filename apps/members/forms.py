@@ -122,8 +122,12 @@ class MemberForm(forms.ModelForm):
             'aadhar_no': forms.TextInput(attrs={'class': _tw}),
             'pan_no': forms.TextInput(attrs={'class': _tw}),
             'voter_id': forms.TextInput(attrs={'class': _tw}),
-            'phone': forms.TextInput(attrs={'class': _tw}),
-            'alt_phone': forms.TextInput(attrs={'class': _tw}),
+            'phone': forms.TextInput(
+                attrs={'class': _tw, 'pattern': '[0-9]{10}', 'maxlength': '10', 'title': 'Enter 10-digit mobile number'}
+            ),
+            'alt_phone': forms.TextInput(
+                attrs={'class': _tw, 'pattern': '[0-9]{10}', 'maxlength': '10', 'title': 'Enter 10-digit mobile number'}
+            ),
             'email': forms.EmailInput(attrs={'class': _tw}),
             'address': forms.Textarea(attrs={'class': _tw_textarea, 'rows': 3}),
             'post': forms.TextInput(attrs={'class': _tw}),
@@ -178,6 +182,18 @@ class MemberForm(forms.ModelForm):
         self.fields['introducer'].queryset = Member.objects.filter(status='active')
         if self.instance.pk:
             self.fields['introducer'].queryset = self.fields['introducer'].queryset.exclude(pk=self.instance.pk)
+
+    def clean_phone(self):
+        val = self.cleaned_data.get('phone', '').strip()
+        if val and not (val.isdigit() and len(val) == 10):
+            raise forms.ValidationError('Enter a valid 10-digit mobile number.')
+        return val
+
+    def clean_alt_phone(self):
+        val = self.cleaned_data.get('alt_phone', '').strip()
+        if val and not (val.isdigit() and len(val) == 10):
+            raise forms.ValidationError('Enter a valid 10-digit mobile number.')
+        return val
 
     def clean_aadhar_no(self):
         val = self.cleaned_data.get('aadhar_no', '').strip()

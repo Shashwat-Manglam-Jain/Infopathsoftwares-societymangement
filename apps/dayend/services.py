@@ -66,6 +66,20 @@ def run_day_end(branch, user):
             f'Post or reject all collections before running Day End.'
         )
 
+    from apps.accounting.models import JournalEntry
+
+    pending_vouchers = JournalEntry.objects.filter(
+        branch=branch,
+        is_posted=False,
+        is_rejected=False,
+        is_reversed=False,
+    ).count()
+    if pending_vouchers:
+        raise ValueError(
+            f'{pending_vouchers} voucher(s) still pending approval. '
+            f'Post or reject all pending vouchers before running Day End.'
+        )
+
     existing = DayEndLog.objects.filter(branch=branch, processing_date=processing_date).first()
     if existing and existing.status == 'completed':
         raise ValueError(f'Day End already completed for {processing_date}.')

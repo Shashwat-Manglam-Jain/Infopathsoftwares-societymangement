@@ -103,15 +103,10 @@ class PigmmyAccountForm(forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
-        branch = kwargs.pop('branch', None)
+        kwargs.pop('branch', None)
         super().__init__(*args, **kwargs)
-        member_qs = Member.objects.filter(status='active')
-        agent_qs = Agent.objects.filter(status='active')
-        if branch:
-            member_qs = member_qs.filter(branch=branch)
-            agent_qs = agent_qs.filter(branch=branch)
-        self.fields['member'].queryset = member_qs
-        self.fields['agent'].queryset = agent_qs
+        self.fields['member'].queryset = Member.objects.filter(status='active')
+        self.fields['agent'].queryset = Agent.objects.filter(status='active')
 
 
 class PigmmyEditForm(forms.ModelForm):
@@ -150,9 +145,6 @@ class CollectionForm(forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
-        branch = kwargs.pop('branch', None)
+        kwargs.pop('branch', None)
         super().__init__(*args, **kwargs)
-        agent_qs = Agent.objects.filter(status='active')
-        if branch:
-            agent_qs = agent_qs.filter(branch=branch)
-        self.fields['agent'].queryset = agent_qs
+        self.fields['agent'].queryset = Agent.objects.filter(status='active')

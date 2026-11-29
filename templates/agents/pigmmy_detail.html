@@ -15,7 +15,9 @@
         <div class="flex items-center gap-2">
             {% if account.status == 'active' %}
             <a href="{% url 'agents:pigmmy_edit' pk=account.pk %}" class="px-4 py-1.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700">{% trans "Edit" %}</a>
+            {% if account.current_balance == 0 %}
             <a href="{% url 'agents:pigmmy_close' pk=account.pk %}" class="px-4 py-1.5 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700">{% trans "Close Account" %}</a>
+            {% endif %}
             {% endif %}
             <a href="{% url 'agents:pigmmy_list' %}" class="px-4 py-1.5 border border-gray-300 text-sm font-medium rounded text-gray-700 bg-white hover:bg-gray-50">{% trans "Back" %}</a>
         </div>

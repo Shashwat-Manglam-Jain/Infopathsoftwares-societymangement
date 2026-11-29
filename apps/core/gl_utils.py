@@ -11,10 +11,13 @@ def get_gl_code(related_table_name, fallback_code):
 
 
 def get_cash_code(branch):
-    """Return cash GL code for a branch, falling back to '1001'."""
+    """Return cash GL code for a branch, falling back to any cash head."""
     from apps.accounting.models import ChartOfAccounts
 
     cash = ChartOfAccounts.objects.filter(account_type='cash', branch=branch).first()
+    if cash:
+        return cash.code
+    cash = ChartOfAccounts.objects.filter(account_type='cash', is_active=True).first()
     return cash.code if cash else '1001'
 
 

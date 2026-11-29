@@ -149,36 +149,36 @@
                 role: '{{ form.role.value|default:"cashier" }}',
                 perms: {
                     admin:          { label: 'Admin',          color: 'red',    desc: 'Full access to all modules, settings, and all branches.',
-                        yes: ['Dashboard','Members','Branches','Staff & Users','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Receipt','Payment','Voucher Entry','Agent Collections','Cash Book','General Ledger','Day Book','All Vouchers','All Reports','Day Operations','Interest Calculate/Post','Opening Balance','Reupdate Balance','Audit Trail','Society Settings','Notifications'],
+                        yes: ['Dashboard','Members','Branches','Staff & Users','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Receipt','Payment','Voucher Entry','Agent Collections','Cash Book','General Ledger','Day Book','Cashbook Summary','All Vouchers','All Reports','Day Operations','Interest Calculate/Post','Setup','Opening Balance','Reupdate Balance','Quick Edit Mobile','Change Account Status','Society Settings','Audit Trail','Notifications'],
                         no: [] },
                     branch_manager: { label: 'Branch Manager', color: 'orange', desc: 'Manage branch operations, staff, accounts, and transactions.',
-                        yes: ['Dashboard','Members','Branches','Staff & Users','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Receipt','Payment','Agent Collections','Cash Book','All Reports','Day Operations','Interest Calculate/Post','Audit Trail','Notifications'],
-                        no: ['Voucher Entry','All Vouchers','Opening Balance','Reupdate Balance','Society Settings'] },
+                        yes: ['Dashboard','Members','Branches','Staff & Users','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Receipt','Payment','Voucher Entry','Agent Collections','Cash Book','General Ledger','Day Book','Cashbook Summary','All Vouchers','All Reports','Day Operations','Interest Calculate/Post','Audit Trail','Notifications'],
+                        no: ['Setup','Opening Balance','Reupdate Balance','Quick Edit Mobile','Change Account Status','Society Settings'] },
                     cashier:        { label: 'Cashier',        color: 'blue',   desc: 'Counter operations — receipts, payments, and account opening.',
-                        yes: ['Dashboard','Members','Head Master','Interest Master','Loan Products','All Accounts','Receipt','Payment','Agent Collections','Cash Book','General Ledger','Day Book','All Reports'],
-                        no: ['Branches','Staff & Users','Share Config','Voucher Entry','All Vouchers','Day Operations','Interest Calculate/Post','Opening Balance','Reupdate Balance','Audit Trail','Society Settings','Notifications'] },
+                        yes: ['Dashboard','Members','Head Master','Interest Master','Loan Products','All Accounts','Receipt','Payment','Agent Collections','Cash Book','General Ledger','Day Book','Cashbook Summary','All Reports'],
+                        no: ['Branches','Staff & Users','Share Config','Voucher Entry','All Vouchers','Day Operations','Interest Calculate/Post','Setup','Opening Balance','Reupdate Balance','Quick Edit Mobile','Change Account Status','Society Settings','Audit Trail','Notifications'] },
                     clerk:          { label: 'Clerk',          color: 'cyan',   desc: 'Same as Cashier — counter operations and account opening.',
-                        yes: ['Dashboard','Members','Head Master','Interest Master','Loan Products','All Accounts','Receipt','Payment','Agent Collections','Cash Book','General Ledger','Day Book','All Reports'],
-                        no: ['Branches','Staff & Users','Share Config','Voucher Entry','All Vouchers','Day Operations','Interest Calculate/Post','Opening Balance','Reupdate Balance','Audit Trail','Society Settings','Notifications'] },
-                    accountant:     { label: 'Accountant',     color: 'purple', desc: 'Cashbook, vouchers, day-end operations, and administration.',
-                        yes: ['Dashboard','Members','Head Master','Interest Master','Loan Products','All Accounts','Voucher Entry','All Vouchers','Cash Book','General Ledger','Day Book','All Reports','Day Operations','Interest Calculate/Post','Audit Trail'],
-                        no: ['Branches','Staff & Users','Share Config','Receipt','Payment','Agent Collections','Opening Balance','Reupdate Balance','Society Settings','Notifications'] },
-                    auditor:        { label: 'Auditor',        color: 'amber',  desc: 'Read-only — view all accounts, reports, and audit trail.',
-                        yes: ['Dashboard','Members','Head Master','Interest Master','Loan Products','All Accounts','Cash Book','General Ledger','Day Book','All Reports','Audit Trail'],
-                        no: ['Branches','Staff & Users','Share Config','Receipt','Payment','Voucher Entry','All Vouchers','Agent Collections','Day Operations','Interest Calculate/Post','Opening Balance','Reupdate Balance','Society Settings','Notifications'] },
+                        yes: ['Dashboard','Members','Head Master','Interest Master','Loan Products','All Accounts','Receipt','Payment','Agent Collections','Cash Book','General Ledger','Day Book','Cashbook Summary','All Reports'],
+                        no: ['Branches','Staff & Users','Share Config','Voucher Entry','All Vouchers','Day Operations','Interest Calculate/Post','Setup','Opening Balance','Reupdate Balance','Quick Edit Mobile','Change Account Status','Society Settings','Audit Trail','Notifications'] },
+                    accountant:     { label: 'Accountant',     color: 'purple', desc: 'Vouchers, day-end operations, and GL management. No receipt/payment.',
+                        yes: ['Dashboard','Members','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Voucher Entry','Agent Collections','Cash Book','General Ledger','Day Book','Cashbook Summary','All Vouchers','All Reports','Day Operations','Interest Calculate/Post','Audit Trail'],
+                        no: ['Branches','Staff & Users','Receipt','Payment','Setup','Opening Balance','Reupdate Balance','Quick Edit Mobile','Change Account Status','Society Settings','Notifications'] },
+                    auditor:        { label: 'Auditor',        color: 'amber',  desc: 'Read-only — view master data, accounts, and reports.',
+                        yes: ['Dashboard','Members','Head Master','Interest Master','Loan Products','All Accounts','All Reports'],
+                        no: ['Branches','Staff & Users','Share Config','Receipt','Payment','Voucher Entry','All Vouchers','Agent Collections','Cash Book','General Ledger','Day Book','Cashbook Summary','Day Operations','Interest Calculate/Post','Setup','Opening Balance','Reupdate Balance','Quick Edit Mobile','Change Account Status','Society Settings','Audit Trail','Notifications'] },
                     director:       { label: 'Director',       color: 'gray',   desc: 'Read-only limited — dashboard and reports only.',
                         yes: ['Dashboard','All Reports'],
-                        no: ['Members','Branches','Staff & Users','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Receipt','Payment','Voucher Entry','All Vouchers','Agent Collections','Cash Book','General Ledger','Day Book','Day Operations','Interest Calculate/Post','Opening Balance','Reupdate Balance','Audit Trail','Society Settings','Notifications'] },
+                        no: ['Members','Branches','Staff & Users','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Receipt','Payment','Voucher Entry','All Vouchers','Agent Collections','Cash Book','General Ledger','Day Book','Cashbook Summary','Day Operations','Interest Calculate/Post','Setup','Opening Balance','Reupdate Balance','Quick Edit Mobile','Change Account Status','Society Settings','Audit Trail','Notifications'] },
                     member:         { label: 'Member',         color: 'slate',  desc: 'Basic portal access — dashboard only.',
                         yes: ['Dashboard'],
-                        no: ['Members','Branches','Staff & Users','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Receipt','Payment','Voucher Entry','All Vouchers','Agent Collections','Cash Book','General Ledger','Day Book','All Reports','Day Operations','Interest Calculate/Post','Opening Balance','Reupdate Balance','Audit Trail','Society Settings','Notifications'] }
+                        no: ['Members','Branches','Staff & Users','Head Master','Interest Master','Loan Products','Share Config','All Accounts','Receipt','Payment','Voucher Entry','All Vouchers','Agent Collections','Cash Book','General Ledger','Day Book','Cashbook Summary','All Reports','Day Operations','Interest Calculate/Post','Setup','Opening Balance','Reupdate Balance','Quick Edit Mobile','Change Account Status','Society Settings','Audit Trail','Notifications'] }
                 },
                 get info() { return this.perms[this.role] || this.perms['cashier']; }
             }">
             <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4">
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Role" %} <span class="text-red-500">*</span></label>
-                    <select name="role" x-model="role"
+                    <select name="role" x-model="role" data-no-tomselect
                             class="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                         {% for value, label in form.role.field.choices %}
                         <option value="{{ value }}" {% if form.role.value == value %}selected{% endif %}>{{ label }}</option>

@@ -33,22 +33,28 @@ class ChartOfAccountsForm(forms.ModelForm):
 
 class VoucherForm(forms.Form):
     VOUCHER_TYPES = [('journal', 'Journal'), ('contra', 'Contra')]
+    PAYMENT_MODES = [('cash', 'Cash'), ('transfer', 'Transfer')]
     voucher_type = forms.ChoiceField(
         choices=VOUCHER_TYPES,
         widget=forms.Select(attrs={'class': tw}),
     )
+    payment_mode = forms.ChoiceField(
+        choices=PAYMENT_MODES,
+        widget=forms.Select(attrs={'class': tw}),
+    )
     narration = forms.CharField(
+        required=False,
         widget=forms.Textarea(attrs={'class': tw, 'rows': 2}),
     )
     debit_account = forms.ModelChoiceField(
         queryset=ChartOfAccounts.objects.filter(allow_transactions=True, is_active=True),
         widget=forms.Select(attrs={'class': 'searchable ' + tw}),
-        label='Debit (DR) Account',
+        label='Debit (DR) Head',
     )
     credit_account = forms.ModelChoiceField(
         queryset=ChartOfAccounts.objects.filter(allow_transactions=True, is_active=True),
         widget=forms.Select(attrs={'class': 'searchable ' + tw}),
-        label='Credit (CR) Account',
+        label='Credit (CR) Head',
     )
     amount = forms.DecimalField(
         max_digits=15,
@@ -62,7 +68,24 @@ class VoucherForm(forms.Form):
         dr = cleaned_data.get('debit_account')
         cr = cleaned_data.get('credit_account')
         if dr and cr and dr == cr:
-            raise forms.ValidationError('Debit and Credit accounts cannot be the same.')
+            raise forms.ValidationError('Debit and Credit heads cannot be the same.')
+        vtype = cleaned_data.get('voucher_type')
+        if vtype == 'contra' and dr and cr:
+            cash_bank = ('cash', 'bank')
+            if dr.account_type not in cash_bank or cr.account_type not in cash_bank:
+                raise forms.ValidationError('Contra voucher requires both heads to be Cash or Bank type.')
+        if vtype == 'journal' and dr and cr:
+            if dr.account_group == cr.account_group:
+                if dr.account_group in ('expense', 'income'):
+                    raise forms.ValidationError(
+                        f'Journal between two {dr.get_account_group_display()} heads is not allowed. '
+                        'Use heads from different groups (e.g., Asset ↔ Expense).'
+                    )
+                if dr.account_type and cr.account_type and dr.account_type == cr.account_type:
+                    raise forms.ValidationError(
+                        f'Both "{dr.name}" and "{cr.name}" are {dr.get_account_group_display()} heads. '
+                        'Journal requires heads from different groups (e.g., Asset ↔ Expense, Asset ↔ Liability).'
+                    )
         return cleaned_data
 
 

@@ -140,8 +140,13 @@ class JournalEntry(models.Model):
     PAYMENT_MODE_CHOICES = [
         ('cash', 'Cash'),
         ('transfer', 'Transfer'),
+        ('cheque', 'Cheque'),
+        ('upi', 'UPI'),
     ]
     payment_mode = models.CharField(max_length=10, choices=PAYMENT_MODE_CHOICES, default='cash')
+    cheque_no = models.CharField(max_length=30, blank=True, help_text='Cheque/instrument number')
+    cheque_date = models.DateField(null=True, blank=True, help_text='Date on the cheque')
+    bank_name = models.CharField(max_length=100, blank=True, help_text='Drawee bank name')
     is_posted = models.BooleanField(default=False)
     is_reversed = models.BooleanField(default=False, db_index=True)
     is_rejected = models.BooleanField(default=False)

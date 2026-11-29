@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load currency_tags %}
+
+{% block title %}{% trans "Reprint / Backdated Reports" %} — InfoSociety{% endblock %}
+{% block page_title %}{% trans "Reprint / Backdated Reports" %}{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+    <div>
+        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+            <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            {% trans "All Reports" %}
+        </a>
+    </div>
+
+    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3">
+        <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <p class="text-xs text-blue-700">{% trans "View past-dated transactions for any GL head. Use this to reprint old vouchers/reports or review backdated entries." %}</p>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+        <form method="get" class="flex flex-wrap items-end gap-4">
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Head Name" %}</label>
+                <select name="head_id" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 min-w-[14rem]">
+                    <option value="">-- {% trans "Select Head" %} --</option>
+                    {% for h in heads %}
+                    <option value="{{ h.id }}" {% if head_id == h.id|stringformat:"d" %}selected{% endif %}>{{ h.code }} — {{ h.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "From Date" %}</label>
+                <input type="date" name="from_date" value="{{ from_date }}"
+                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "To Date" %}</label>
+                <input type="date" name="to_date" value="{{ to_date }}"
+                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+            </div>
+            <div>
+                <button type="submit" class="px-4 py-1.5 bg-primary-600 text-white rounded text-sm font-medium hover:bg-primary-700">{% trans "Show" %}</button>
+            </div>
+            <div>
+                <button type="button" onclick="window.print()" class="px-4 py-1.5 border border-gray-300 rounded text-sm font-medium text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    {% trans "Print" %}
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% if selected_head and entries is not None %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-gray-900">
+                <span class="font-mono text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded text-sm">{{ selected_head.code }}</span>
+                {{ selected_head.name }}
+                {% if from_date %}<span class="text-xs text-gray-500 ml-2">{{ from_date }} — {{ to_date|default:"today" }}</span>{% endif %}
+            </h3>
+            <span class="text-sm text-gray-500">{{ entries|length }} voucher{{ entries|length|pluralize }}</span>
+        </div>
+        {% if entries %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Date" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Voucher No" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Type" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Narration" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Amount" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Created By" %}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for entry in entries %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 text-sm text-gray-700">{{ entry.entry_date|date:"d M Y" }}</td>
+                        <td class="px-4 py-3 text-sm font-mono text-gray-900">{{ entry.voucher_no }}</td>
+                        <td class="px-4 py-3 text-sm">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
+                                {% if entry.voucher_type == 'receipt' %}bg-green-100 text-green-800
+                                {% elif entry.voucher_type == 'payment' %}bg-red-100 text-red-800
+                                {% elif entry.voucher_type == 'journal' %}bg-blue-100 text-blue-800
+                                {% else %}bg-purple-100 text-purple-800{% endif %}">
+                                {{ entry.get_voucher_type_display }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-sm text-gray-600 max-w-xs truncate">{{ entry.narration|default:"-" }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ entry.total_amount|indian_currency }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-500">{{ entry.created_by.get_short_name|default:"-" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="px-5 py-8 text-center text-sm text-gray-400">{% trans "No vouchers found for this head and date range." %}</div>
+        {% endif %}
+    </div>
+    {% elif head_id %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-8 text-center text-sm text-gray-400">{% trans "Select a head and click Show." %}</div>
+    {% endif %}
+
+</div>
+{% endblock %}

@@ -74,6 +74,7 @@
                         <th class="px-4 py-2 text-right">{% trans "Installment" %}</th>
                         <th class="px-4 py-2 text-right">{% trans "Balance" %}</th>
                         <th class="px-4 py-2 hidden md:table-cell">{% trans "Status" %}</th>
+                        <th class="px-4 py-2 text-center">{% trans "Actions" %}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -89,9 +90,21 @@
                         <td class="px-4 py-2 hidden md:table-cell">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium {% if acct.status == 'active' %}bg-green-100 text-green-800{% else %}bg-gray-100 text-gray-600{% endif %}">{{ acct.get_status_display }}</span>
                         </td>
+                        <td class="px-4 py-2 text-center">
+                            <div class="flex items-center justify-center gap-1">
+                                <a href="{% url 'agents:pigmmy_edit' pk=acct.pk %}" class="inline-flex items-center px-2 py-1 text-xs font-medium text-primary-700 bg-primary-50 rounded hover:bg-primary-100 border border-primary-200" title="{% trans 'Edit' %}">
+                                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </a>
+                                {% if acct.status == 'active' %}
+                                <a href="{% url 'agents:pigmmy_close' pk=acct.pk %}" class="inline-flex items-center px-2 py-1 text-xs font-medium text-red-700 bg-red-50 rounded hover:bg-red-100 border border-red-200" title="{% trans 'Close' %}">
+                                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="6" class="px-4 py-6 text-center text-sm text-gray-400">{% trans "No client accounts yet." %} <a href="{% url 'agents:pigmmy_create' %}?agent={{ agent.pk }}" class="text-primary-600 hover:underline">{% trans "Add one" %}</a></td></tr>
+                    <tr><td colspan="7" class="px-4 py-6 text-center text-sm text-gray-400">{% trans "No client accounts yet." %} <a href="{% url 'agents:pigmmy_create' %}?agent={{ agent.pk }}" class="text-primary-600 hover:underline">{% trans "Add one" %}</a></td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -117,8 +130,8 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     {% for col in recent_collections %}
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-2 text-gray-900">{{ col.collection_date|date:"d-M-Y" }}</td>
+                    <tr class="hover:bg-gray-50 cursor-pointer" onclick="window.location='{% url 'agents:collection_list' %}?agent={{ agent.pk }}'">
+                        <td class="px-4 py-2 text-primary-600 hover:underline">{{ col.collection_date|date:"d-M-Y" }}</td>
                         <td class="px-4 py-2 text-right text-gray-900">{{ col.total_clients_collected }}</td>
                         <td class="px-4 py-2 text-right font-medium text-gray-900">{{ col.collected_amount|floatformat:2 }}</td>
                         <td class="px-4 py-2">

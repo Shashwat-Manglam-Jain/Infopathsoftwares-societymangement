@@ -41,17 +41,45 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">Mode</label>
-                <select name="payment_mode" class="block w-full border border-gray-300 rounded-lg px-2.5 py-2 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <select name="payment_mode" x-model="paymentMode" data-no-tomselect class="block w-full border border-gray-300 rounded-lg px-2.5 py-2 text-sm focus:ring-primary-500 focus:border-primary-500">
                     <option value="cash">Cash</option>
                     <option value="transfer">Transfer</option>
+                    <option value="cheque">Cheque</option>
+                    <option value="upi">UPI</option>
                 </select>
+            </div>
+        </div>
+
+        <!-- Cheque Details (shown when payment mode is Cheque) -->
+        <div x-show="paymentMode === 'cheque'" x-cloak class="px-5 py-4 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4 bg-amber-50/50 border-t border-amber-100">
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Cheque No" %}</label>
+                <input type="text" name="cheque_no" placeholder="Enter cheque number"
+                       class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Cheque Date" %}</label>
+                <input type="date" name="cheque_date"
+                       class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Bank Name" %}</label>
+                <input type="text" name="bank_name" placeholder="Drawee bank name"
+                       class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
             </div>
         </div>
 
         <!-- Line Items -->
         <div class="p-5">
             <div class="flex items-center justify-between mb-3">
-                <h4 class="text-sm font-semibold text-gray-700">Line Items</h4>
+                <div class="flex items-center gap-4">
+                    <h4 class="text-sm font-semibold text-gray-700">Line Items</h4>
+                    <div class="flex items-center gap-2 border-l border-gray-200 pl-4">
+                        <a href="{% url 'members:create' %}" target="_blank" class="text-primary-600 hover:text-primary-800 text-xs font-medium">+ New Member</a>
+                        <a href="{% url 'loans:apply' %}" target="_blank" class="text-primary-600 hover:text-primary-800 text-xs font-medium">+ New Loan</a>
+                        <a href="{% url 'deposits:fd_create' %}" target="_blank" class="text-primary-600 hover:text-primary-800 text-xs font-medium">+ New Deposit</a>
+                    </div>
+                </div>
                 <button type="button" @click="addLine()" class="inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-primary-700 bg-primary-50 rounded-lg hover:bg-primary-100">
                     <svg class="h-3.5 w-3.5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Add Line
@@ -70,7 +98,7 @@
                     </thead>
                     <tbody>
                         <template x-for="(line, idx) in lines" :key="idx">
-                            <tr class="border-b border-gray-50">
+                            <tr class="border-b border-gray-50 align-top">
                                 <td class="py-2 pr-3">
                                     <input type="hidden" :name="'lines-'+idx+'-gl_account'" x-model="line.gl_id" :required="true">
                                     <div class="relative">
@@ -102,37 +130,40 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="py-2 pr-3" x-show="line.isCustomer">
-                                    <div class="relative">
-                                        <input type="text"
-                                               :name="'lines-'+idx+'-account_number'"
-                                               x-model="line.account_number"
-                                               placeholder="Type name or account no... *"
-                                               @input.debounce.300ms="searchAccount(idx)"
-                                               @focus="searchAccount(idx); line.showResults = true"
-                                               @click.away="setTimeout(() => line.showResults = false, 200)"
-                                               autocomplete="off"
-                                               required
-                                               :class="line.account_number ? 'block w-full border border-green-300 bg-green-50/30 rounded-lg px-2 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500' : 'block w-full border border-red-300 bg-red-50/30 rounded-lg px-2 py-1.5 text-sm focus:ring-red-500 focus:border-red-500'">
-                                        <div x-show="line.showResults && line.searchResults.length > 0"
-                                             class="absolute z-50 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                                            <template x-for="(r, ri) in line.searchResults" :key="ri">
-                                                <button type="button"
-                                                        @click="selectAccount(idx, r)"
-                                                        class="w-full text-left px-3 py-2 hover:bg-primary-50 text-sm border-b border-gray-100 last:border-0">
-                                                    <span class="font-medium" x-text="r.number"></span>
-                                                    <span class="text-gray-500" x-text="' — ' + r.name"></span>
-                                                    <span class="text-xs text-gray-400 block" x-text="'Bal: ₹' + parseFloat(r.balance).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
-                                                </button>
-                                            </template>
+                                <td class="py-2 pr-3 align-top">
+                                    <template x-if="line.isCustomer">
+                                        <div class="relative">
+                                            <input type="text"
+                                                   :name="'lines-'+idx+'-account_number'"
+                                                   x-model="line.account_number"
+                                                   placeholder="Type name or account no... *"
+                                                   @input.debounce.300ms="searchAccount(idx)"
+                                                   @focus="searchAccount(idx); line.showResults = true"
+                                                   @click.away="setTimeout(() => line.showResults = false, 200)"
+                                                   autocomplete="off"
+                                                   required
+                                                   :class="line.account_number ? 'block w-full border border-green-300 bg-green-50/30 rounded-lg px-2 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500' : 'block w-full border border-red-300 bg-red-50/30 rounded-lg px-2 py-1.5 text-sm focus:ring-red-500 focus:border-red-500'">
+                                            <div x-show="line.showResults && line.searchResults.length > 0"
+                                                 class="absolute z-50 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                                                <template x-for="(r, ri) in line.searchResults" :key="ri">
+                                                    <button type="button"
+                                                            @click="selectAccount(idx, r)"
+                                                            class="w-full text-left px-3 py-2 hover:bg-primary-50 text-sm border-b border-gray-100 last:border-0">
+                                                        <span class="font-medium" x-text="r.number"></span>
+                                                        <span class="text-gray-500" x-text="' — ' + r.name"></span>
+                                                        <span class="text-xs text-gray-400 block" x-text="'Bal: ₹' + parseFloat(r.balance).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                                                    </button>
+                                                </template>
+                                            </div>
+                                            <p x-show="line.accountName" class="text-xs text-green-600 mt-0.5 truncate" x-text="line.accountName"></p>
                                         </div>
-                                        <p x-show="!line.account_number" class="text-xs text-red-500 mt-0.5">Select a member account</p>
-                                    </div>
-                                    <p x-show="line.accountName" class="text-xs text-green-600 mt-0.5" x-text="line.accountName"></p>
-                                </td>
-                                <td class="py-2 pr-3" x-show="!line.isCustomer">
-                                    <span class="text-xs text-gray-400">N/A</span>
-                                    <input type="hidden" :name="'lines-'+idx+'-account_number'" value="">
+                                    </template>
+                                    <template x-if="!line.isCustomer">
+                                        <div>
+                                            <span class="text-xs text-gray-400 leading-[34px]">N/A</span>
+                                            <input type="hidden" :name="'lines-'+idx+'-account_number'" value="">
+                                        </div>
+                                    </template>
                                 </td>
                                 <td class="py-2 pr-3">
                                     <input type="text" :name="'lines-'+idx+'-description'" placeholder="Narration" class="block w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
@@ -194,6 +225,7 @@ function newLine() {
 
 function transactionForm() {
     return {
+        paymentMode: 'cash',
         lines: [newLine()],
         get total() { return this.lines.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0); },
         addLine() { this.lines.push(newLine()); },

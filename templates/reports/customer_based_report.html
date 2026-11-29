@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load currency_tags %}
+
+{% block title %}{% trans "Customer-Based Report" %} — InfoSociety{% endblock %}
+{% block page_title %}{% trans "Customer-Based Report" %}{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+    <div>
+        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+            <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            {% trans "All Reports" %}
+        </a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+        <form method="get" class="flex flex-wrap items-end gap-4">
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Account Head" %}</label>
+                <select name="head_id" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 min-w-[14rem]">
+                    <option value="">-- {% trans "Select Head" %} --</option>
+                    {% for h in heads %}
+                    <option value="{{ h.id }}" {% if head_id == h.id|stringformat:"d" %}selected{% endif %}>{{ h.code }} — {{ h.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "From Date" %}</label>
+                <input type="date" name="from_date" value="{{ from_date }}"
+                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "To Date" %}</label>
+                <input type="date" name="to_date" value="{{ to_date }}"
+                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+            </div>
+            <div>
+                <button type="submit" class="px-4 py-1.5 bg-primary-600 text-white rounded text-sm font-medium hover:bg-primary-700">{% trans "Show" %}</button>
+            </div>
+        </form>
+    </div>
+
+    {% if selected_head and accounts is not None %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-gray-900">
+                <span class="font-mono text-primary-700 bg-primary-50 px-1.5 py-0.5 rounded text-sm">{{ selected_head.code }}</span>
+                {{ selected_head.name }}
+            </h3>
+            <span class="text-sm text-gray-500">{{ accounts|length }} account{{ accounts|length|pluralize }}</span>
+        </div>
+        {% if accounts %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Account / Loan No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Balance / Outstanding" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Status" %}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for acct in accounts %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 text-sm font-mono text-gray-900">{{ acct.account_no|default:acct.loan_no|default:acct.fd_no|default:acct.rd_no }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700">{{ acct.member.name }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ acct.current_balance|default:acct.outstanding_balance|default:acct.amount|indian_currency }}</td>
+                        <td class="px-4 py-3 text-sm">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
+                                {% if acct.status == 'active' %}bg-green-100 text-green-800
+                                {% elif acct.status == 'closed' %}bg-gray-100 text-gray-800
+                                {% else %}bg-yellow-100 text-yellow-800{% endif %}">
+                                {{ acct.get_status_display }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="px-5 py-8 text-center text-sm text-gray-400">{% trans "No accounts found for this head and date range." %}</div>
+        {% endif %}
+    </div>
+    {% elif head_id %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-8 text-center text-sm text-gray-400">{% trans "Select a valid head and click Show." %}</div>
+    {% endif %}
+
+</div>
+{% endblock %}

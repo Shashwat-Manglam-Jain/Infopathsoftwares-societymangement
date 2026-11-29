@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Quick Edit Mobile" %} — InfoSociety{% endblock %}
+{% block page_title %}{% trans "Members" %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+
+    <div class="mb-4">
+        <h2 class="text-lg font-semibold text-gray-900">{% trans "Quick Edit Mobile Number" %}</h2>
+        <p class="text-sm text-gray-500">{% trans "Search for a member and update their phone number." %}</p>
+    </div>
+
+    <!-- Search Form -->
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
+        <div class="flex gap-3">
+            <input type="text" name="q" value="{{ q }}" placeholder="{% trans 'Search by member no, name, or phone...' %}"
+                   class="flex-1 rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                   autofocus>
+            <button type="submit" class="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition">
+                {% trans "Search" %}
+            </button>
+        </div>
+    </form>
+
+    {% if results is not None %}
+        {% if results %}
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50">
+                <p class="text-sm font-semibold text-gray-700">{{ results|length }} {% trans "member(s) found" %}</p>
+            </div>
+            <div class="divide-y divide-gray-100">
+                {% for member in results %}
+                <form method="post" class="px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-3 hover:bg-gray-50">
+                    {% csrf_token %}
+                    <input type="hidden" name="member_id" value="{{ member.pk }}">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-semibold text-gray-900">{{ member.name }}</p>
+                        <p class="text-xs text-gray-500">
+                            <span class="font-mono">{{ member.member_no }}</span>
+                            &middot; {{ member.branch.branch_name }}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="tel" name="phone" value="{{ member.phone }}"
+                               class="w-40 rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                               required maxlength="15">
+                        <button type="submit" class="px-3 py-1.5 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition whitespace-nowrap">
+                            {% trans "Update" %}
+                        </button>
+                    </div>
+                </form>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-8 text-center">
+            <svg class="mx-auto h-10 w-10 text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <p class="text-sm text-gray-400">{% trans "No members found for" %} "{{ q }}"</p>
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

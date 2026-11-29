@@ -5,7 +5,7 @@
 {% block page_title %}{% trans "Accounting Module" %}{% endblock %}
 
 {% block content %}
-<div>
+<div x-data="{ side: 'all' }">
 
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <p class="text-sm text-gray-600 font-medium">{% trans "Cash Transactions" %} — {{ cb_date|date:"d M Y" }}</p>
@@ -46,8 +46,28 @@
         </div>
     </div>
 
+    <!-- Side Tabs -->
+    <div class="flex items-center gap-1 mb-4 bg-white rounded-lg border border-gray-200 p-1 w-fit">
+        <button @click="side = 'all'"
+                :class="side === 'all' ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                class="px-4 py-1.5 rounded-md text-sm font-medium transition">
+            {% trans "All" %}
+        </button>
+        <button @click="side = 'credit'"
+                :class="side === 'credit' ? 'bg-green-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                class="px-4 py-1.5 rounded-md text-sm font-medium transition">
+            {% trans "Credit (Receipts)" %}
+        </button>
+        <button @click="side = 'debit'"
+                :class="side === 'debit' ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                class="px-4 py-1.5 rounded-md text-sm font-medium transition">
+            {% trans "Debit (Payments)" %}
+        </button>
+    </div>
+
     <!-- Receipts table -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-4">
+    <div x-show="side === 'all' || side === 'credit'" x-transition.opacity
+         class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-4">
         <div class="px-5 py-3 border-b border-gray-200 bg-green-50 flex flex-wrap items-center justify-between">
             <h3 class="text-xs font-bold text-green-800 uppercase flex items-center gap-2">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -93,7 +113,8 @@
     </div>
 
     <!-- Payments table -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div x-show="side === 'all' || side === 'debit'" x-transition.opacity
+         class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <div class="px-5 py-3 border-b border-gray-200 bg-red-50 flex flex-wrap items-center justify-between">
             <h3 class="text-xs font-bold text-red-800 uppercase flex items-center gap-2">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>

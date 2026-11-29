@@ -37,8 +37,19 @@
                     <option value="balance_with_last_txn" {% if report_type == 'balance_with_last_txn' %}selected{% endif %}>{% trans "Balance with Last Txn Date" %}</option>
                     <option value="balance_by_type" {% if report_type == 'balance_by_type' %}selected{% endif %}>{% trans "Balance by Account Type" %}</option>
                     <option value="balance_range" {% if report_type == 'balance_range' %}selected{% endif %}>{% trans "Balance Range-wise" %}</option>
+                    <option value="jotting" {% if report_type == 'jotting' %}selected{% endif %}>{% trans "Current Balance (Jotting)" %}</option>
                 </select>
             </div>
+            {% if report_type == 'jotting' %}
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "GL Account Code" %}</label>
+                <input type="text" name="gl_code" value="{{ gl_code }}" placeholder="e.g. 2001"
+                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 w-32">
+            </div>
+            <div>
+                <button type="submit" class="px-4 py-1.5 bg-primary-600 text-white rounded text-sm font-medium hover:bg-primary-700">{% trans "Show" %}</button>
+            </div>
+            {% endif %}
             {% if report_type == 'balance_range' %}
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Min Amount" %}</label>
@@ -96,6 +107,7 @@
                 {% elif report_type == 'dormant' %}{% trans "Dormant Accounts" %}
                 {% elif report_type == 'balance_with_last_txn' %}{% trans "Account Balances" %}
                 {% elif report_type == 'balance_range' %}{% trans "Balance Range Report" %}
+                {% elif report_type == 'jotting' %}{% trans "Current Balance (Jotting)" %}
                 {% endif %}
             </h3>
             <span class="text-sm text-gray-500">{{ accounts|length }} account{{ accounts|length|pluralize }}</span>
@@ -138,6 +150,47 @@
         {% else %}
         <div class="px-5 py-8 text-center text-sm text-gray-400">{% trans "No accounts found for this criteria." %}</div>
         {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Loan Accounts for Jotting -->
+    {% if loan_accounts %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-gray-900">{% trans "Loan Account Balances (Jotting)" %}</h3>
+            <span class="text-sm text-gray-500">{{ loan_accounts|length }} account{{ loan_accounts|length|pluralize }}</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Loan No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Sanctioned" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Outstanding" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Status" %}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for loan in loan_accounts %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 text-sm font-mono text-gray-900">{{ loan.loan_no }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700">{{ loan.member.name }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700">{{ loan.sanctioned_amount|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ loan.outstanding_balance|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
+                                {% if loan.status == 'active' %}bg-green-100 text-green-800
+                                {% elif loan.status == 'closed' %}bg-gray-100 text-gray-800
+                                {% else %}bg-yellow-100 text-yellow-800{% endif %}">
+                                {{ loan.get_status_display }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
     {% endif %}
 

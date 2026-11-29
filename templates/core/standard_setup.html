@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} — InfoSociety{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-full">
+
+    {% if form.errors %}
+    <div class="rounded-lg bg-red-50 border border-red-200 p-4 mb-5">
+        <h3 class="text-sm font-medium text-red-800 flex items-center gap-2">
+            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+            {% trans "Please correct the errors below" %}
+        </h3>
+        <ul class="mt-1 text-sm text-red-700 list-disc list-inside">
+            {% for field, errors in form.errors.items %}
+                {% for error in errors %}<li>{{ field|title }}: {{ error }}</li>{% endfor %}
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+
+            <!-- GL Head Codes -->
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
+                    {% trans "GL Head Codes" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Cash Balance Code" %}</label>
+                    {{ form.cash_balance_code }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Penal Interest Code" %}</label>
+                    {{ form.penal_interest_code }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Depreciation Fund Code" %}</label>
+                    {{ form.depreciation_fund_code }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Depreciation Account Code" %}</label>
+                    {{ form.depreciation_account_code }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Profit Provision Code" %}</label>
+                    {{ form.profit_provision_code }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Nominal Member Code" %}</label>
+                    {{ form.nominal_member_code }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Taran Loan Code" %}</label>
+                    {{ form.taran_loan_code }}
+                </div>
+            </div>
+
+            <!-- Rates & Charges -->
+            <div class="px-5 py-3 border-b border-t border-gray-200 bg-gray-50/50">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
+                    {% trans "Rates & Charges" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Share Rate" %}</label>
+                    {{ form.share_rate }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Penal Interest Rate %" %}</label>
+                    {{ form.penal_interest_rate }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Penal Charge After Days" %}</label>
+                    {{ form.penal_charge_after_days }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Nominal Member Fees" %}</label>
+                    {{ form.nominal_member_fees }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Max Guarantees Per Person" %}</label>
+                    {{ form.max_guarantees_per_person }}
+                </div>
+            </div>
+
+            <!-- Misc Settings -->
+            <div class="px-5 py-3 border-b border-t border-gray-200 bg-gray-50/50">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    {% trans "Miscellaneous" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Slip Printing Message" %}</label>
+                    {{ form.slip_printing_message }}
+                </div>
+                <div>
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        {{ form.penal_on_balance }}
+                        <span class="text-sm text-gray-700">{% trans "Penal on Balance" %}</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl flex flex-wrap items-center justify-end gap-3">
+                <a href="{% url 'dashboard:home' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Cancel" %}</a>
+                <button type="submit" class="px-6 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 shadow-sm">{% trans "Save" %}</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

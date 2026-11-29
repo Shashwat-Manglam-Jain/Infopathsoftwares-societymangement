@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Change Account Status" %} — InfoSociety{% endblock %}
+{% block page_title %}{% trans "Account Management" %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+
+    <div class="mb-4">
+        <h2 class="text-lg font-semibold text-gray-900">{% trans "Change Account Status" %}</h2>
+        <p class="text-sm text-gray-500">{% trans "Search by account number to view and change its status." %}</p>
+    </div>
+
+    <!-- Search Form -->
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
+        <div class="flex gap-3">
+            <input type="text" name="q" value="{{ q }}" placeholder="{% trans 'Enter account number (savings, loan, FD, or RD)...' %}"
+                   class="flex-1 rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                   autofocus>
+            <button type="submit" class="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition">
+                {% trans "Search" %}
+            </button>
+        </div>
+    </form>
+
+    {% if q and account %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <!-- Account Info -->
+        <div class="px-5 py-4 border-b border-gray-200 bg-gray-50">
+            <div class="flex items-center justify-between flex-wrap gap-3">
+                <div>
+                    <p class="text-sm font-semibold text-gray-900">{{ account.member.name }}</p>
+                    <p class="text-xs text-gray-500">
+                        <span class="font-mono">{{ account_no }}</span>
+                        &middot; {{ account_type_label }}
+                        &middot; {{ account.branch.branch_name }}
+                    </p>
+                </div>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium
+                    {% if account.status == 'active' or account.status == 'disbursed' %}bg-green-100 text-green-800
+                    {% elif account.status == 'closed' or account.status == 'rejected' or account.status == 'written_off' %}bg-red-100 text-red-800
+                    {% elif account.status == 'dormant' or account.status == 'frozen' or account.status == 'npa' %}bg-yellow-100 text-yellow-800
+                    {% else %}bg-gray-100 text-gray-800{% endif %}">
+                    {{ account.get_status_display }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Status Change Form -->
+        <form method="post" class="px-5 py-4">
+            {% csrf_token %}
+            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div class="flex-1">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">{% trans "New Status" %}</label>
+                    <select name="new_status"
+                            class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if value == account.status %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition">
+                    {% trans "Change Status" %}
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% elif q %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-8 text-center">
+        <svg class="mx-auto h-10 w-10 text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <p class="text-sm text-gray-400">{% trans "No account found with number" %} "{{ q }}"</p>
+        <p class="text-xs text-gray-400 mt-1">{% trans "Try searching with a savings, loan, FD, or RD account number." %}</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -413,6 +413,7 @@ def _build_groups(heads, cur_balances, prev_balances, group_filter):
         buckets[group_name]['items'].append(
             {
                 'name': head.name,
+                'head_name_regional': head.head_name_regional,
                 'code': head.code,
                 'current_amount': cur,
                 'prev_amount': prev,
@@ -1053,13 +1054,35 @@ def balance_reports(request):
             pass
         accounts = qs.annotate(last_txn=Max('transactions__txn_date')).order_by('-current_balance')
 
+    elif report_type == 'jotting':
+        from apps.accounting.models import ChartOfAccounts
+
+        gl_code = request.GET.get('gl_code', '')
+        jotting_head = None
+        loan_accounts = None
+        if gl_code:
+            jotting_head = ChartOfAccounts.objects.filter(code=gl_code).first()
+            if jotting_head and jotting_head.related_table_name in ('saving', 'current', 'security'):
+                accounts = base_qs.filter(gl_head=jotting_head, status='active').order_by('account_no')
+            elif jotting_head and jotting_head.related_table_name in ('loan', 'advance'):
+                from apps.loans.models import LoanAccount
+
+                loan_accounts = (
+                    LoanAccount.objects.filter(gl_head=jotting_head, status__in=['disbursed', 'npa'])
+                    .select_related('member')
+                    .order_by('loan_no')
+                )
+
     context = {
         'report_type': report_type,
         'accounts': accounts,
         'type_summary': type_summary,
         'min_amount': request.GET.get('min_amount', ''),
         'max_amount': request.GET.get('max_amount', ''),
+        'gl_code': request.GET.get('gl_code', ''),
     }
+    if report_type == 'jotting' and loan_accounts is not None:
+        context['loan_accounts'] = loan_accounts
 
     if request.GET.get('format') == 'csv':
         if accounts is not None:
@@ -1275,6 +1298,22 @@ def enquiry(request):
         context['holdings'] = holdings
         context['total_shares'] = holdings.aggregate(t=Sum('share_count'))['t'] or 0
         context['total_amount'] = holdings.aggregate(t=Sum('total_amount'))['t'] or Decimal('0')
+
+    elif report_type == 'guarantor_lookup':
+        loan_no = request.GET.get('loan_no', '').strip()
+        context['loan_no'] = loan_no
+        if loan_no:
+            from apps.loans.models import LoanAccount, LoanGuarantor
+
+            try:
+                loan = LoanAccount.objects.select_related('member', 'loan_product').get(loan_no=loan_no)
+                context['lookup_loan'] = loan
+                context['lookup_guarantors'] = (
+                    LoanGuarantor.objects.filter(loan=loan).select_related('guarantor_member').order_by('pk')
+                )
+            except LoanAccount.DoesNotExist:
+                context['lookup_loan'] = None
+                context['lookup_guarantors'] = []
 
     elif report_type == 'cheque_lookup':
         cheque_no = request.GET.get('cheque_no', '').strip()
@@ -2417,3 +2456,116 @@ def fixed_asset_report(request):
         )
 
     return render(request, 'reports/fixed_asset_report.html', context)
+
+
+@auditor_or_above
+def customer_based_report(request):
+    """Head-wise account list with balances filtered by date range."""
+    from apps.accounting.models import ChartOfAccounts
+    from apps.deposits.models import FixedDeposit, RecurringDeposit
+    from apps.loans.models import LoanAccount
+    from apps.savings.models import SavingsAccount
+
+    heads = ChartOfAccounts.objects.filter(
+        allow_transactions=True,
+        related_table_name__in=['saving', 'current', 'security', 'fixed', 'recurring', 'loan', 'advance', 'client'],
+    ).order_by('code')
+
+    head_id = request.GET.get('head_id', '')
+    from_date = request.GET.get('from_date', '')
+    to_date = request.GET.get('to_date', '')
+    accounts = None
+    selected_head = None
+
+    if head_id:
+        selected_head = ChartOfAccounts.objects.filter(id=head_id).first()
+        if selected_head:
+            rt = selected_head.related_table_name
+            if rt in ('saving', 'current', 'security'):
+                qs = SavingsAccount.objects.filter(gl_head=selected_head, status='active').select_related('member')
+                if from_date:
+                    qs = qs.filter(opening_date__gte=from_date)
+                if to_date:
+                    qs = qs.filter(opening_date__lte=to_date)
+                accounts = qs.order_by('account_no')
+            elif rt in ('loan', 'advance'):
+                qs = LoanAccount.objects.filter(gl_head=selected_head, status__in=['disbursed', 'npa']).select_related(
+                    'member'
+                )
+                if from_date:
+                    qs = qs.filter(disbursed_date__gte=from_date)
+                if to_date:
+                    qs = qs.filter(disbursed_date__lte=to_date)
+                accounts = qs.order_by('loan_no')
+            elif rt == 'fixed':
+                qs = FixedDeposit.objects.filter(gl_head=selected_head, status='active').select_related('member')
+                if from_date:
+                    qs = qs.filter(start_date__gte=from_date)
+                if to_date:
+                    qs = qs.filter(start_date__lte=to_date)
+                accounts = qs.order_by('fd_no')
+            elif rt == 'recurring':
+                qs = RecurringDeposit.objects.filter(gl_head=selected_head, status='active').select_related('member')
+                if from_date:
+                    qs = qs.filter(start_date__gte=from_date)
+                if to_date:
+                    qs = qs.filter(start_date__lte=to_date)
+                accounts = qs.order_by('rd_no')
+
+    return render(
+        request,
+        'reports/customer_based_report.html',
+        {
+            'heads': heads,
+            'head_id': head_id,
+            'selected_head': selected_head,
+            'from_date': from_date,
+            'to_date': to_date,
+            'accounts': accounts,
+        },
+    )
+
+
+@auditor_or_above
+def reprint_report(request):
+    """Backdated/reprint report — view head-wise transactions for a past date range."""
+    from apps.accounting.models import ChartOfAccounts, JournalEntry
+
+    heads = ChartOfAccounts.objects.filter(allow_transactions=True).order_by('code')
+    head_id = request.GET.get('head_id', '')
+    from_date = request.GET.get('from_date', '')
+    to_date = request.GET.get('to_date', '')
+    entries = None
+    selected_head = None
+
+    if head_id:
+        selected_head = ChartOfAccounts.objects.filter(id=head_id).first()
+        if selected_head:
+            qs = (
+                JournalEntry.objects.filter(
+                    is_posted=True,
+                    is_reversed=False,
+                    lines__gl_account=selected_head,
+                )
+                .distinct()
+                .select_related('branch', 'created_by')
+                .prefetch_related('lines__gl_account')
+            )
+            if from_date:
+                qs = qs.filter(entry_date__gte=from_date)
+            if to_date:
+                qs = qs.filter(entry_date__lte=to_date)
+            entries = qs.order_by('entry_date', 'created_at')
+
+    return render(
+        request,
+        'reports/reprint_report.html',
+        {
+            'heads': heads,
+            'head_id': head_id,
+            'selected_head': selected_head,
+            'from_date': from_date,
+            'to_date': to_date,
+            'entries': entries,
+        },
+    )

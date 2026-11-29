@@ -99,6 +99,13 @@ def voucher_list(request):
 
     paginator = Paginator(entries, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
+
+    from apps.dayend.models import WorkingDay
+
+    branch = getattr(request, 'current_branch', None)
+    wd = WorkingDay.objects.filter(branch=branch).order_by('-current_date').first() if branch else None
+    is_day_open = bool(wd and wd.is_day_open)
+
     return render(
         request,
         'accounting/vouchers.html',
@@ -113,6 +120,8 @@ def voucher_list(request):
             'voucher_type': voucher_type,
             'status_filter': status_filter,
             'pending_count': pending_count,
+            'is_day_open': is_day_open,
+            'working_date': wd.current_date if wd else None,
         },
     )
 
@@ -131,6 +140,13 @@ def voucher_detail(request, pk):
     lines = entry.lines.all()
     debit_total = sum(ln.debit_amount or 0 for ln in lines)
     credit_total = sum(ln.credit_amount or 0 for ln in lines)
+
+    from apps.dayend.models import WorkingDay
+
+    branch = getattr(request, 'current_branch', None)
+    wd = WorkingDay.objects.filter(branch=branch).order_by('-current_date').first() if branch else None
+    is_day_open = bool(wd and wd.is_day_open)
+
     return render(
         request,
         'accounting/voucher_detail.html',
@@ -138,6 +154,8 @@ def voucher_detail(request, pk):
             'entry': entry,
             'debit_total': debit_total,
             'credit_total': credit_total,
+            'is_day_open': is_day_open,
+            'working_date': wd.current_date if wd else None,
         },
     )
 
@@ -383,7 +401,10 @@ def _process_transaction(request, txn_type, heads):
     entry_date_str = request.POST.get('entry_date', '')
     narration = request.POST.get('narration', '')
     raw_mode = request.POST.get('payment_mode', 'cash')
-    payment_mode = 'cash' if raw_mode == 'cash' else 'transfer'
+    payment_mode = raw_mode if raw_mode in ('cash', 'transfer', 'cheque', 'upi') else 'cash'
+    cheque_no = request.POST.get('cheque_no', '').strip()
+    cheque_date_str = request.POST.get('cheque_date', '').strip()
+    bank_name = request.POST.get('bank_name', '').strip()
     try:
         total_forms = int(request.POST.get('lines-TOTAL_FORMS', 0))
     except (ValueError, TypeError):
@@ -515,6 +536,22 @@ def _process_transaction(request, txn_type, heads):
                 f'Warning: Payment of ₹{total_amount} exceeds available cash balance (₹{today_cb.closing_balance}).',
             )
 
+    cheque_date_val = None
+    if payment_mode == 'cheque' and cheque_date_str:
+        try:
+            cheque_date_val = date.fromisoformat(cheque_date_str)
+        except (ValueError, TypeError):
+            cheque_date_val = None
+
+    if payment_mode == 'cheque' and cheque_no:
+        cheque_info = f' [Cheque: {cheque_no}'
+        if bank_name:
+            cheque_info += f', Bank: {bank_name}'
+        if cheque_date_str:
+            cheque_info += f', Dt: {cheque_date_str}'
+        cheque_info += ']'
+        narration = (narration + cheque_info) if narration else cheque_info.strip()
+
     try:
         branch = request.current_branch
         with transaction.atomic():
@@ -527,6 +564,11 @@ def _process_transaction(request, txn_type, heads):
                 user=request.user,
                 payment_mode=payment_mode,
             )
+            if payment_mode == 'cheque':
+                entry.cheque_no = cheque_no
+                entry.cheque_date = cheque_date_val
+                entry.bank_name = bank_name
+                entry.save(update_fields=['cheque_no', 'cheque_date', 'bank_name'])
         messages.success(request, f'{txn_type.title()} {entry.voucher_no} created. Pending approval.')
         return redirect('accounting:vouchers')
     except ValueError as e:
@@ -700,7 +742,12 @@ def voucher_create(request):
     else:
         form = VoucherForm()
     txn_date = get_transaction_date(request.current_branch)
-    return render(request, 'accounting/voucher_create.html', {'form': form, 'txn_date': txn_date})
+    heads = ChartOfAccounts.objects.filter(allow_transactions=True, is_active=True).order_by('code')
+    return render(
+        request,
+        'accounting/voucher_create.html',
+        {'form': form, 'txn_date': txn_date, 'heads': heads},
+    )
 
 
 @auditor_or_above
@@ -929,6 +976,31 @@ def day_book(request):
         entries = entries.filter(branch=request.current_branch)
     entries = entries.order_by('voucher_type', 'created_at')
 
+    side = request.GET.get('side', 'all')
+
+    if side == 'credit':
+        entries = [e for e in entries if e.voucher_type == 'receipt']
+    elif side == 'debit':
+        entries = [e for e in entries if e.voucher_type == 'payment']
+
+    total_debit = sum(line.debit_amount for entry in entries for line in entry.lines.all())
+    total_credit = sum(line.credit_amount for entry in entries for line in entry.lines.all())
+
+    from collections import defaultdict
+
+    head_counts = defaultdict(
+        lambda: {'name': '', 'code': '', 'count': 0, 'debit': Decimal('0'), 'credit': Decimal('0')}
+    )
+    for entry in entries:
+        for line in entry.lines.all():
+            key = line.gl_account.code
+            head_counts[key]['name'] = line.gl_account.name
+            head_counts[key]['code'] = line.gl_account.code
+            head_counts[key]['debit'] += line.debit_amount
+            head_counts[key]['credit'] += line.credit_amount
+            head_counts[key]['count'] += 1
+    head_summary = sorted(head_counts.values(), key=lambda x: x['code'])
+
     if request.GET.get('format') == 'csv':
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="day_book_{book_date}.csv"'
@@ -956,6 +1028,10 @@ def day_book(request):
             'book_date': book_date,
             'entries': entries,
             'today': get_transaction_date(request.current_branch),
+            'side': side,
+            'total_debit': total_debit,
+            'total_credit': total_credit,
+            'head_summary': head_summary,
         },
     )
 

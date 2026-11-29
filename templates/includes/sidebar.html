@@ -51,35 +51,35 @@
     <div class="mt-3 mb-2">
         <span class="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">{% trans "Quick Actions" %}</span>
     </div>
-    <div class="grid grid-cols-2 gap-1.5 px-1">
+    <div class="grid grid-cols-3 gap-1 px-1 overflow-hidden">
         {% if request.user.is_cashier %}
-        <a href="{% url 'accounting:receipt' %}" class="flex flex-col items-center px-2 py-2.5 text-xs font-medium rounded-lg border border-gray-200 hover:bg-primary-50 hover:border-primary-200 hover:text-primary-700 text-gray-600 transition-colors">
-            <svg class="h-5 w-5 mb-1 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <a href="{% url 'accounting:receipt' %}" class="flex flex-col items-center min-w-0 px-1 py-2 text-[10px] font-medium rounded-lg border border-gray-200 hover:bg-primary-50 hover:border-primary-200 hover:text-primary-700 text-gray-600 transition-colors text-center leading-tight">
+            <svg class="h-4 w-4 mb-0.5 text-green-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             {% trans "Receipt" %}
         </a>
-        <a href="{% url 'accounting:payment' %}" class="flex flex-col items-center px-2 py-2.5 text-xs font-medium rounded-lg border border-gray-200 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-gray-600 transition-colors">
-            <svg class="h-5 w-5 mb-1 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
+        <a href="{% url 'accounting:payment' %}" class="flex flex-col items-center min-w-0 px-1 py-2 text-[10px] font-medium rounded-lg border border-gray-200 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-gray-600 transition-colors text-center leading-tight">
+            <svg class="h-4 w-4 mb-0.5 text-red-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
             {% trans "Payment" %}
         </a>
         {% endif %}
         {% if request.user.is_accountant %}
-        <a href="{% url 'accounting:voucher_create' %}" class="flex flex-col items-center px-2 py-2.5 text-xs font-medium rounded-lg border border-gray-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700 text-gray-600 transition-colors">
-            <svg class="h-5 w-5 mb-1 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <a href="{% url 'accounting:voucher_create' %}" class="flex flex-col items-center min-w-0 px-1 py-2 text-[10px] font-medium rounded-lg border border-gray-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700 text-gray-600 transition-colors text-center leading-tight">
+            <svg class="h-4 w-4 mb-0.5 text-blue-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             {% trans "Voucher" %}
         </a>
         {% endif %}
-        <a href="{% url 'reports:personal_ledger' %}" class="flex flex-col items-center px-2 py-2.5 text-xs font-medium rounded-lg border border-gray-200 hover:bg-purple-50 hover:border-purple-200 hover:text-purple-700 text-gray-600 transition-colors">
-            <svg class="h-5 w-5 mb-1 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            {% trans "Account Statement" %}
+        <a href="{% url 'reports:personal_ledger' %}" class="flex flex-col items-center min-w-0 px-1 py-2 text-[10px] font-medium rounded-lg border border-gray-200 hover:bg-purple-50 hover:border-purple-200 hover:text-purple-700 text-gray-600 transition-colors text-center leading-tight">
+            <svg class="h-4 w-4 mb-0.5 text-purple-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            {% trans "Statement" %}
         </a>
         {% if request.user.is_accountant %}
-        <a href="{% url 'accounting:cashbook' %}" class="flex flex-col items-center px-2 py-2.5 text-xs font-medium rounded-lg border border-gray-200 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700 text-gray-600 transition-colors">
-            <svg class="h-5 w-5 mb-1 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <a href="{% url 'accounting:cashbook' %}" class="flex flex-col items-center min-w-0 px-1 py-2 text-[10px] font-medium rounded-lg border border-gray-200 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700 text-gray-600 transition-colors text-center leading-tight">
+            <svg class="h-4 w-4 mb-0.5 text-amber-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
             {% trans "Cash Book" %}
         </a>
-        <a href="{% url 'dayend:index' %}" class="flex flex-col items-center px-2 py-2.5 text-xs font-medium rounded-lg border border-gray-200 hover:bg-teal-50 hover:border-teal-200 hover:text-teal-700 text-gray-600 transition-colors">
-            <svg class="h-5 w-5 mb-1 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-            {% trans "Day Operations" %}
+        <a href="{% url 'dayend:index' %}" class="flex flex-col items-center min-w-0 px-1 py-2 text-[10px] font-medium rounded-lg border border-gray-200 hover:bg-teal-50 hover:border-teal-200 hover:text-teal-700 text-gray-600 transition-colors text-center leading-tight">
+            <svg class="h-4 w-4 mb-0.5 text-teal-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            {% trans "Day Ops" %}
         </a>
         {% endif %}
     </div>
@@ -223,7 +223,7 @@
 
     {% if not request.user.is_member_only %}
     <!-- REPORTS -->
-    <button @click="toggle('reports')" class="w-full flex items-center justify-between px-3 py-2 mt-1 text-xs font-semibold text-gray-500 uppercase tracking-wider hover:text-gray-700 rounded-lg hover:bg-gray-100 transition-colors">
+    <button @click="toggle('reports')" class="w-full flex items-center justify-between px-3 py-2 mt-1 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors {% if request.resolver_match.app_name == 'reports' %}text-primary-700 bg-primary-50{% else %}text-gray-500 hover:text-gray-700 hover:bg-gray-100{% endif %}">
         <span class="flex items-center gap-2">
             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             {% trans "Reports" %}
@@ -231,39 +231,53 @@
         <svg class="h-4 w-4 transition-transform" :class="reports && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
     </button>
     <div x-show="reports" x-collapse class="space-y-0.5">
-        <a href="{% url 'reports:personal_ledger' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'personal-ledger' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Account Statement" %}
-        </a>
-        <a href="{% url 'reports:enquiry' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'enquiry' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Enquiry" %}
-        </a>
-        <a href="{% url 'reports:deposit_reports' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'deposit-reports' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Deposit Reports" %}
-        </a>
-        <a href="{% url 'reports:loan_reports' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'loan-reports' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Loan Reports" %}
-        </a>
-        <a href="{% url 'reports:balance_reports' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'balance-reports' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Current Balance" %}
-        </a>
-        <a href="{% url 'reports:pigmmy_reports' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'pigmmy-reports' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Pigmy Reports" %}
-        </a>
-        <a href="{% url 'reports:trial_balance' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'trial-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Trial Balance" %}
-        </a>
-        <a href="{% url 'reports:profit_loss' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'profit-loss' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Profit & Loss" %}
-        </a>
-        <a href="{% url 'reports:balance_sheet' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'balance-sheet' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Balance Sheet" %}
-        </a>
-        <a href="{% url 'reports:notices' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'notices' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Notice Printing" %}
-        </a>
-        <a href="{% url 'reports:calculator' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'calculator' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Ready Reckoner" %}
-        </a>
+        <!-- Financial Statements -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Financial Statements" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'reports:trial_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'trial-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Trial Balance" %}</a>
+                <a href="{% url 'reports:profit_loss' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'profit-loss' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Profit & Loss" %}</a>
+                <a href="{% url 'reports:balance_sheet' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'balance-sheet' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Balance Sheet" %}</a>
+                <a href="{% url 'reports:subsidiary_ledger' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'subsidiary-ledger' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Subsidiary Ledger" %}</a>
+                <a href="{% url 'reports:npa_report' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'npa-report' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "NPA Report" %}</a>
+            </div>
+        </div>
+        <!-- Account Reports -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Account Reports" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'reports:personal_ledger' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'personal-ledger' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Account Statement" %}</a>
+                <a href="{% url 'reports:deposit_reports' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'deposit-reports' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Deposit Reports" %}</a>
+                <a href="{% url 'reports:loan_reports' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'loan-reports' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Loan Reports" %}</a>
+                <a href="{% url 'reports:balance_reports' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'balance-reports' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Current Balance" %}</a>
+                <a href="{% url 'reports:pigmmy_reports' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'pigmmy-reports' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Pigmy Reports" %}</a>
+            </div>
+        </div>
+        <!-- Enquiry -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Enquiry" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'reports:enquiry' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'enquiry' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Enquiry" %}</a>
+                <a href="{% url 'reports:customer_based_report' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'customer-based' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Customer Based" %}</a>
+                <a href="{% url 'reports:reprint_report' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reprint' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Reprint / Backdate" %}</a>
+            </div>
+        </div>
+        <!-- Notices & Tools -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Notices & Tools" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'reports:notices' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'notices' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Notice Printing" %}</a>
+                <a href="{% url 'reports:calculator' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'calculator' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Ready Reckoner" %}</a>
+            </div>
+        </div>
         <a href="{% url 'reports:index' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.url_name == 'index' and request.resolver_match.app_name == 'reports' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "All Reports" %}
         </a>
@@ -272,7 +286,7 @@
 
     {% if request.user.is_accountant or request.user.is_manager or request.user.is_admin %}
     <!-- ADMINISTRATION -->
-    <button @click="toggle('admin')" class="w-full flex items-center justify-between px-3 py-2 mt-1 text-xs font-semibold text-gray-500 uppercase tracking-wider hover:text-gray-700 rounded-lg hover:bg-gray-100 transition-colors">
+    <button @click="toggle('admin')" class="w-full flex items-center justify-between px-3 py-2 mt-1 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors {% if request.resolver_match.app_name == 'dayend' or request.resolver_match.app_name == 'audit' or request.resolver_match.app_name == 'notifications' or request.resolver_match.app_name == 'core' or 'opening-balance' in request.path or 'quick-edit-mobile' in request.path or 'change-account-status' in request.path or 'society' in request.path %}text-primary-700 bg-primary-50{% else %}text-gray-500 hover:text-gray-700 hover:bg-gray-100{% endif %}">
         <span class="flex items-center gap-2">
             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             {% trans "Administration" %}
@@ -280,39 +294,64 @@
         <svg class="h-4 w-4 transition-transform" :class="admin && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
     </button>
     <div x-show="admin" x-collapse class="space-y-0.5">
-        <a href="{% url 'dayend:index' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'dayend' and request.resolver_match.url_name == 'index' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Day Operations" %}
-        </a>
-        <a href="{% url 'dayend:interest_calculate' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'interest-calculate' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Interest Calculate" %}
-        </a>
-        <a href="{% url 'dayend:interest_post' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'interest-post' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Interest Post" %}
-        </a>
+        <!-- Day Operations -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Day Operations" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'dayend:index' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if request.resolver_match.app_name == 'dayend' and request.resolver_match.url_name == 'index' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Day Operations" %}</a>
+                <a href="{% url 'dayend:interest_calculate' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'interest-calculate' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Interest Calculate" %}</a>
+                <a href="{% url 'dayend:interest_post' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'interest-post' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Interest Post" %}</a>
+            </div>
+        </div>
         {% if request.user.is_admin %}
-        <a href="{% url 'accounting:opening_balance' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'opening-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Opening Balance" %}
-        </a>
-        <a href="{% url 'dayend:reupdate_balance' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'reupdate-balance' in request.path and 'gl' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Reupdate A/c Balance" %}
-        </a>
-        <a href="{% url 'dayend:reupdate_gl_balance' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'reupdate-gl-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Reupdate GL Balance" %}
-        </a>
+        <!-- Setup -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Setup" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'core:standard_setup' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'core/setup' in request.path and 'setup-master' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Standard Setup" %}</a>
+                <a href="{% url 'core:setup_master' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'setup-master' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Setup Master" %}</a>
+                <a href="{% url 'core:description_list' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'descriptions' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Description Master" %}</a>
+            </div>
+        </div>
+        <!-- Balance & Reupdate -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Balance" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'accounting:opening_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'opening-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Opening Balance" %}</a>
+                <a href="{% url 'dayend:reupdate_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reupdate-balance' in request.path and 'gl' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Reupdate A/c Balance" %}</a>
+                <a href="{% url 'dayend:reupdate_gl_balance' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reupdate-gl-balance' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Reupdate GL Balance" %}</a>
+            </div>
+        </div>
+        <!-- Utilities -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Utilities" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'members:quick_edit_mobile' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'quick-edit-mobile' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Quick Edit Mobile" %}</a>
+                <a href="{% url 'members:change_account_status' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'change-account-status' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Change Account Status" %}</a>
+                <a href="{% url 'society_detail' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'society' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Society Settings" %}</a>
+            </div>
+        </div>
         {% endif %}
-        <a href="{% url 'audit:log' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'audit' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Audit Trail" %}
-        </a>
-        {% if request.user.is_admin %}
-        <a href="{% url 'society_detail' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'society' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Society Settings" %}
-        </a>
-        {% endif %}
-        {% if request.user.is_manager %}
-        <a href="{% url 'notifications:send_bulk' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'notifications' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Notifications" %}
-        </a>
-        {% endif %}
+        <!-- System -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "System" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'audit:log' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if request.resolver_match.app_name == 'audit' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Audit Trail" %}</a>
+                {% if request.user.is_manager %}
+                <a href="{% url 'notifications:send_bulk' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if request.resolver_match.app_name == 'notifications' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Notifications" %}</a>
+                {% endif %}
+            </div>
+        </div>
     </div>
     {% endif %}
 

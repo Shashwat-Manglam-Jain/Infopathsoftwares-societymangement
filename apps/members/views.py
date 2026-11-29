@@ -15,6 +15,7 @@ from apps.accounts.permissions import (
     ManagerRequiredMixin,
     auditor_or_above,
     has_branch_access,
+    manager_required,
     staff_required,
 )
 from apps.branches.models import Branch
@@ -548,3 +549,133 @@ def member_document_upload(request, pk):
         else:
             messages.error(request, 'Invalid document upload.')
     return redirect('members:detail', pk=member.pk)
+
+
+@staff_required
+def quick_edit_mobile(request):
+    q = request.GET.get('q', '').strip()
+    results = None
+    if q:
+        results = Member.objects.filter(
+            models.Q(name__icontains=q) | models.Q(member_no__icontains=q) | models.Q(phone__icontains=q)
+        ).select_related('branch')[:20]
+
+    if request.method == 'POST':
+        member_id = request.POST.get('member_id')
+        new_phone = request.POST.get('phone', '').strip()
+        if member_id and new_phone:
+            try:
+                member = Member.objects.get(pk=member_id)
+                if not has_branch_access(request, member.branch):
+                    messages.error(request, 'You do not have access to this member.')
+                    return redirect('members:quick_edit_mobile')
+                old_phone = member.phone
+                member.phone = new_phone
+                member.save(update_fields=['phone', 'updated_at'])
+                messages.success(
+                    request,
+                    f'Mobile number for {member.name} ({member.member_no}) updated: {old_phone} → {new_phone}',
+                )
+            except Member.DoesNotExist:
+                messages.error(request, 'Member not found.')
+        else:
+            messages.error(request, 'Please provide both member and phone number.')
+        return redirect(f'{request.path}?q={q}' if q else request.path)
+
+    return render(request, 'members/quick_edit_mobile.html', {'q': q, 'results': results})
+
+
+@manager_required
+def change_account_status(request):
+    q = request.GET.get('q', '').strip()
+    account = None
+    account_type = None
+    status_choices = []
+
+    if q:
+        from apps.deposits.models import FixedDeposit, RecurringDeposit
+        from apps.loans.models import LoanAccount
+        from apps.savings.models import SavingsAccount
+
+        sa = SavingsAccount.objects.filter(account_no=q).select_related('member', 'branch').first()
+        if sa:
+            account = sa
+            account_type = 'savings'
+            status_choices = SavingsAccount.STATUS_CHOICES
+
+        if not account:
+            la = LoanAccount.objects.filter(loan_no=q).select_related('member', 'branch', 'loan_product').first()
+            if la:
+                account = la
+                account_type = 'loan'
+                status_choices = LoanAccount.STATUS_CHOICES
+
+        if not account:
+            fd = FixedDeposit.objects.filter(fd_no=q).select_related('member', 'branch').first()
+            if fd:
+                account = fd
+                account_type = 'fd'
+                status_choices = FixedDeposit.STATUS_CHOICES
+
+        if not account:
+            rd = RecurringDeposit.objects.filter(rd_no=q).select_related('member', 'branch').first()
+            if rd:
+                account = rd
+                account_type = 'rd'
+                status_choices = RecurringDeposit.STATUS_CHOICES
+
+    if request.method == 'POST' and account:
+        new_status = request.POST.get('new_status', '')
+        valid_statuses = [c[0] for c in status_choices]
+        if new_status and new_status in valid_statuses:
+            if not has_branch_access(request, account.branch):
+                messages.error(request, 'You do not have access to this branch.')
+                return redirect(f'{request.path}?q={q}')
+            old_status = account.status
+            if old_status == new_status:
+                messages.warning(request, 'Status is already set to this value.')
+            else:
+                account.status = new_status
+                account.save(update_fields=['status'])
+                account_no = (
+                    getattr(account, 'account_no', None)
+                    or getattr(account, 'loan_no', None)
+                    or getattr(account, 'fd_no', None)
+                    or getattr(account, 'rd_no', None)
+                )
+                messages.success(
+                    request,
+                    f'Status for {account_type.upper()} account {account_no} changed: {old_status} → {new_status}',
+                )
+        else:
+            messages.error(request, 'Invalid status selected.')
+        return redirect(f'{request.path}?q={q}')
+
+    account_no = None
+    if account:
+        account_no = (
+            getattr(account, 'account_no', None)
+            or getattr(account, 'loan_no', None)
+            or getattr(account, 'fd_no', None)
+            or getattr(account, 'rd_no', None)
+        )
+
+    type_labels = {
+        'savings': 'Savings Account',
+        'loan': 'Loan Account',
+        'fd': 'Fixed Deposit',
+        'rd': 'Recurring Deposit',
+    }
+
+    return render(
+        request,
+        'members/change_account_status.html',
+        {
+            'q': q,
+            'account': account,
+            'account_type': account_type,
+            'account_type_label': type_labels.get(account_type, ''),
+            'account_no': account_no,
+            'status_choices': status_choices,
+        },
+    )

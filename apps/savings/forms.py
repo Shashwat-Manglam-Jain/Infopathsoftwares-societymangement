@@ -31,6 +31,7 @@ class SavingsAccountForm(forms.ModelForm):
             'member',
             'branch',
             'gl_head',
+            'ownership_type',
             'interest_rate',
             'minimum_balance',
             'interest_posting_frequency',
@@ -41,6 +42,7 @@ class SavingsAccountForm(forms.ModelForm):
             'member': forms.Select(attrs={'class': _tw_s}),
             'branch': forms.Select(attrs={'class': _tw}),
             'gl_head': forms.Select(attrs={'class': _tw}),
+            'ownership_type': forms.Select(attrs={'class': _tw}),
             'interest_rate': forms.NumberInput(
                 attrs={
                     'class': _tw + ' bg-gray-50 cursor-not-allowed',
@@ -121,51 +123,3 @@ class SavingsAccountEditForm(forms.ModelForm):
                 f'Current balance: ₹{self.instance.current_balance:,.2f}'
             )
         return status
-
-
-class DepositForm(forms.Form):
-    account_id = forms.IntegerField(widget=forms.HiddenInput())
-    amount = forms.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        min_value=1,
-        widget=forms.NumberInput(attrs={'class': _tw, 'step': '0.01'}),
-    )
-    payment_mode = forms.ChoiceField(
-        choices=[('cash', 'Cash'), ('cheque', 'Cheque'), ('transfer', 'Transfer'), ('upi', 'UPI')],
-        widget=forms.Select(attrs={'class': _tw}),
-    )
-    narration = forms.CharField(
-        required=False,
-        widget=forms.TextInput(attrs={'class': _tw}),
-    )
-    cheque_no = forms.CharField(
-        required=False,
-        widget=forms.TextInput(attrs={'class': _tw}),
-    )
-    cheque_date = forms.DateField(
-        required=False,
-        widget=forms.DateInput(attrs={'class': _tw, 'type': 'date'}),
-    )
-    bank_name = forms.CharField(
-        required=False,
-        widget=forms.TextInput(attrs={'class': _tw}),
-    )
-
-
-class WithdrawalForm(forms.Form):
-    account_id = forms.IntegerField(widget=forms.HiddenInput())
-    amount = forms.DecimalField(
-        max_digits=15,
-        decimal_places=2,
-        min_value=1,
-        widget=forms.NumberInput(attrs={'class': _tw, 'step': '0.01'}),
-    )
-    payment_mode = forms.ChoiceField(
-        choices=[('cash', 'Cash'), ('cheque', 'Cheque'), ('transfer', 'Transfer')],
-        widget=forms.Select(attrs={'class': _tw}),
-    )
-    narration = forms.CharField(
-        required=False,
-        widget=forms.TextInput(attrs={'class': _tw}),
-    )

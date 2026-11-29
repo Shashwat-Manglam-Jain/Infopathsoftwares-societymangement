@@ -370,6 +370,7 @@ def get_trial_balance(from_date=None, to_date=None, branch=None, as_of_date=None
         entry = {
             'code': account.code,
             'name': account.name,
+            'head_name_regional': account.head_name_regional,
             'group': account.account_group,
             'opening_balance': ob,
             'opening_debit': ob_dr,

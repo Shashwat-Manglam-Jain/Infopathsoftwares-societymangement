@@ -141,6 +141,12 @@ def loan_detail(request, pk):
         .order_by('-journal_entry__entry_date')[:20]
     )
 
+    from apps.dayend.models import WorkingDay
+
+    branch = getattr(request, 'current_branch', None)
+    wd = WorkingDay.objects.filter(branch=branch).order_by('-current_date').first() if branch else None
+    is_day_open = bool(wd and wd.is_day_open)
+
     return render(
         request,
         'loans/detail.html',
@@ -159,6 +165,8 @@ def loan_detail(request, pk):
             'standing_instructions': standing_instructions,
             'pending_vouchers': pending_vouchers,
             'posted_vouchers': posted_vouchers,
+            'is_day_open': is_day_open,
+            'working_date': wd.current_date if wd else None,
         },
     )
 

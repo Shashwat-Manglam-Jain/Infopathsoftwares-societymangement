@@ -20,6 +20,12 @@ class SavingsAccount(models.Model):
         ('director_security', 'Director Security Deposit'),
     ]
     account_type = models.CharField(max_length=20, choices=ACCOUNT_TYPE_CHOICES, default='savings', db_index=True)
+    OWNERSHIP_CHOICES = [
+        ('personal', 'Personal'),
+        ('joint', 'Joint'),
+        ('society', 'Society'),
+    ]
+    ownership_type = models.CharField(max_length=10, choices=OWNERSHIP_CHOICES, default='personal')
     GL_RELATED_TYPES = ('saving', 'current', 'security')
     manual_account_no = models.CharField(max_length=20, blank=True, help_text='Legacy manual account number')
     gl_head = models.ForeignKey(

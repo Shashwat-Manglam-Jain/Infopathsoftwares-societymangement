@@ -121,7 +121,7 @@ document.addEventListener('alpine:init', () => {
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Deposit Type" %} <span class="text-red-500">*</span></label>
-                        <select name="deposit_type" x-model="depositType" @change="autoFillRate()"
+                        <select name="deposit_type" x-model="depositType" @change="autoFillRate()" data-no-tomselect
                                 class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                             <option value="daily">{% trans "Daily" %}</option>
                             <option value="weekly">{% trans "Weekly" %}</option>

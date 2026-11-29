@@ -103,8 +103,20 @@ DEFAULT_CHART_OF_ACCOUNTS = [
         'parent': '1006', 'related': 'advance', 'report': 'balance_sheet', 'order': 169,
     },
     {
+        'code': '1007E', 'name': 'Data Entry Advance', 'group': 'asset', 'type': 'other',
+        'parent': '1006', 'related': 'advance', 'report': 'balance_sheet', 'order': 170,
+    },
+    {
+        'code': '1007F', 'name': 'Notice Fee Advance', 'group': 'asset', 'type': 'other',
+        'parent': '1006', 'related': 'advance', 'report': 'balance_sheet', 'order': 171,
+    },
+    {
+        'code': '1007G', 'name': 'ADR Office Advance', 'group': 'asset', 'type': 'other',
+        'parent': '1006', 'related': 'advance', 'report': 'balance_sheet', 'order': 172,
+    },
+    {
         'code': '1008', 'name': 'TDS Receivable', 'group': 'asset', 'type': 'other',
-        'parent': '1006', 'related': 'general', 'report': 'balance_sheet', 'order': 170,
+        'parent': '1006', 'related': 'general', 'report': 'balance_sheet', 'order': 175,
     },
     {
         'code': '1009', 'name': 'Investments', 'group': 'asset', 'type': 'bank',

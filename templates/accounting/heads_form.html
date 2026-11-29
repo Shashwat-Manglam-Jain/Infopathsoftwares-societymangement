@@ -87,6 +87,7 @@ function headForm() {
     return {
         parentGroup: '',
         parentGroupLabel: '',
+        lockedGroup: '',
         init() {
             const parentEl = this.$el.querySelector('[name="parent"]');
             const groupEl = this.$el.querySelector('[name="account_group"]');
@@ -94,24 +95,39 @@ function headForm() {
 
             parentEl.addEventListener('change', () => this.onParentChange(parentEl, groupEl));
 
+            groupEl.addEventListener('change', () => {
+                if (this.lockedGroup) {
+                    if (groupEl.tomselect) groupEl.tomselect.setValue(this.lockedGroup, true);
+                    else groupEl.value = this.lockedGroup;
+                }
+            });
+
             this.$el.closest('form').addEventListener('submit', () => {
-                groupEl.disabled = false;
                 if (groupEl.tomselect) groupEl.tomselect.enable();
+                groupEl.disabled = false;
             });
 
             {% if not head %}
-            if (parentEl.value) {
-                this.onParentChange(parentEl, groupEl);
-            }
+            if (parentEl.value) setTimeout(() => this.onParentChange(parentEl, groupEl), 100);
             {% endif %}
         },
+        setGroup(groupEl, value, lock) {
+            if (groupEl.tomselect) {
+                groupEl.tomselect.setValue(value, true);
+                if (lock) groupEl.tomselect.disable();
+                else groupEl.tomselect.enable();
+            } else {
+                groupEl.value = value;
+                groupEl.disabled = lock;
+            }
+        },
         onParentChange(parentEl, groupEl) {
-            const parentId = parentEl.value;
+            const parentId = parentEl.tomselect ? parentEl.tomselect.getValue() : parentEl.value;
             if (!parentId) {
                 this.parentGroup = '';
                 this.parentGroupLabel = '';
-                groupEl.disabled = false;
-                if (groupEl.tomselect) groupEl.tomselect.enable();
+                this.lockedGroup = '';
+                this.setGroup(groupEl, '', false);
                 return;
             }
             fetch('{% url "accounting:parent_head_info" %}?pk=' + parentId)
@@ -120,12 +136,8 @@ function headForm() {
                     if (d.group) {
                         this.parentGroup = d.group;
                         this.parentGroupLabel = groupLabels[d.group] || d.group;
-                        groupEl.value = d.group;
-                        groupEl.disabled = true;
-                        if (groupEl.tomselect) {
-                            groupEl.tomselect.setValue(d.group, true);
-                            groupEl.tomselect.disable();
-                        }
+                        this.lockedGroup = d.group;
+                        this.setGroup(groupEl, d.group, true);
                     }
                 });
         }

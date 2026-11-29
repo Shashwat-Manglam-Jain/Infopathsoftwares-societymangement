@@ -97,7 +97,7 @@
                         {% for item in group.items %}
                         <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                             <td class="pl-8 pr-4 py-1.5 text-sm text-gray-900 dark:text-gray-100">
-                                {% if item.code and item.code != '—' %}<span class="font-mono text-xs text-gray-400 dark:text-gray-500 mr-1">{{ item.code }}</span>{% endif %}{{ item.name }}
+                                {% if item.code and item.code != '—' %}<span class="font-mono text-xs text-gray-400 dark:text-gray-500 mr-1">{{ item.code }}</span>{% endif %}{{ item.name }}{% if item.head_name_regional %} <span class="text-xs text-gray-500 dark:text-gray-400">({{ item.head_name_regional }})</span>{% endif %}
                             </td>
                             <td class="px-4 py-1.5 text-sm text-right font-medium text-gray-900 dark:text-gray-100" style="font-variant-numeric:tabular-nums">{{ item.current_amount|floatformat:2 }}</td>
                             <td class="px-4 py-1.5 text-sm text-right text-gray-500 dark:text-gray-400" style="font-variant-numeric:tabular-nums">{{ item.prev_amount|floatformat:2 }}</td>
@@ -152,7 +152,7 @@
                         {% for item in group.items %}
                         <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                             <td class="pl-8 pr-4 py-1.5 text-sm text-gray-900 dark:text-gray-100">
-                                {% if item.code and item.code != '—' %}<span class="font-mono text-xs text-gray-400 dark:text-gray-500 mr-1">{{ item.code }}</span>{% endif %}{{ item.name }}
+                                {% if item.code and item.code != '—' %}<span class="font-mono text-xs text-gray-400 dark:text-gray-500 mr-1">{{ item.code }}</span>{% endif %}{{ item.name }}{% if item.head_name_regional %} <span class="text-xs text-gray-500 dark:text-gray-400">({{ item.head_name_regional }})</span>{% endif %}
                             </td>
                             <td class="px-4 py-1.5 text-sm text-right font-medium text-gray-900 dark:text-gray-100" style="font-variant-numeric:tabular-nums">{{ item.current_amount|floatformat:2 }}</td>
                             <td class="px-4 py-1.5 text-sm text-right text-gray-500 dark:text-gray-400" style="font-variant-numeric:tabular-nums">{{ item.prev_amount|floatformat:2 }}</td>

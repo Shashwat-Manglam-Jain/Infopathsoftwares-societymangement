@@ -105,7 +105,7 @@
                     {% for item in group.list %}
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                         <td class="px-3 py-2 text-sm font-mono text-gray-600 dark:text-gray-400 border-r border-gray-100 dark:border-gray-700">{{ item.code }}</td>
-                        <td class="px-3 py-2 text-sm text-gray-900 dark:text-gray-100 border-r border-gray-100 dark:border-gray-700">{{ item.name }}</td>
+                        <td class="px-3 py-2 text-sm text-gray-900 dark:text-gray-100 border-r border-gray-100 dark:border-gray-700">{{ item.name }}{% if item.head_name_regional %} <span class="text-xs text-gray-500">({{ item.head_name_regional }})</span>{% endif %}</td>
                         <td class="px-3 py-2 text-sm text-right font-medium border-r border-gray-50 dark:border-gray-700 {% if item.opening_debit %}text-gray-900 dark:text-gray-100{% else %}text-gray-300 dark:text-gray-600{% endif %}" style="font-variant-numeric:tabular-nums">{{ item.opening_debit|floatformat:2 }}</td>
                         <td class="px-3 py-2 text-sm text-right font-medium border-r border-gray-100 dark:border-gray-700 {% if item.opening_credit %}text-gray-900 dark:text-gray-100{% else %}text-gray-300 dark:text-gray-600{% endif %}" style="font-variant-numeric:tabular-nums">{{ item.opening_credit|floatformat:2 }}</td>
                         <td class="px-3 py-2 text-sm text-right font-medium border-r border-gray-50 dark:border-gray-700 {% if item.period_debit %}text-gray-900 dark:text-gray-100{% else %}text-gray-300 dark:text-gray-600{% endif %}" style="font-variant-numeric:tabular-nums">{{ item.period_debit|floatformat:2 }}</td>
