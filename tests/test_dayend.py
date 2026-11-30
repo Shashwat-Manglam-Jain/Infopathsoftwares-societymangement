@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from apps.accounting.models import ChartOfAccounts
+from apps.accounting.models import ChartOfAccounts, JournalEntry
 from apps.dayend.models import DayEndLog, FinancialYear, MonthEndLog, WorkingDay, YearEndLog
 from apps.dayend.services import (
     begin_working_day,
@@ -140,6 +140,7 @@ class DayEndProcessingTests(BaseTestCase):
         )
         approve_loan(loan, Decimal('100000.00'), self.manager_user)
         disburse_loan(loan, self.head_office, self.cashier_user)
+        JournalEntry.objects.filter(is_posted=False).update(is_posted=True)
 
         begin_working_day(self.head_office, date(2024, 6, 15), self.admin_user)
         run_day_end(self.head_office, self.admin_user)
@@ -175,6 +176,7 @@ class DayEndProcessingTests(BaseTestCase):
         )
         approve_loan(loan, Decimal('50000.00'), self.manager_user)
         disburse_loan(loan, self.head_office, self.cashier_user)
+        JournalEntry.objects.filter(is_posted=False).update(is_posted=True)
 
         # Set first EMI due date to the past
         first_emi = EMISchedule.objects.filter(loan=loan, installment_no=1).first()
