@@ -4,33 +4,33 @@
 {% block title %}{% trans "Deposit Reports" %} — InfoSociety{% endblock %}
 {% block page_title %}{% trans "Deposit Reports" %}{% endblock %}
 
+{% block extra_head %}
+<style>
+@media print {
+    .no-print { display: none !important; }
+    .print-only { display: block !important; }
+    body { font-size: 12px; }
+}
+.print-only { display: none; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="space-y-4">
 
-    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
-        <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <div class="flex-1">
-            <h3 class="text-sm font-semibold text-blue-800">{% trans "Deposit Reports" %}</h3>
-            <p class="text-xs text-blue-700 mt-0.5">{% trans "Track Fixed Deposits and Recurring Deposits — view maturity schedules, interest accrued, and deposit-wise summaries. Filter by status, date range, or maturity period." %}</p>
-        </div>
-        <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-    </div>
-
-    <div>
-        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+    <div class="no-print">
+        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300 font-medium">
             <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             {% trans "All Reports" %}
         </a>
     </div>
 
 <!-- Filter Bar -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-4">
         <form method="get" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-x-4 gap-y-3 items-end">
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Report Type" %}</label>
-                <select name="type" onchange="this.form.submit()" class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Report Type" %}</label>
+                <select name="type" onchange="this.form.submit()" class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     <option value="">{% trans "— Select —" %}</option>
                     <option value="period_wise" {% if report_type == 'period_wise' %}selected{% endif %}>{% trans "Period-wise" %}</option>
                     <option value="amount_wise" {% if report_type == 'amount_wise' %}selected{% endif %}>{% trans "Amount-wise" %}</option>
@@ -44,24 +44,24 @@
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Deposit Type" %}</label>
-                <select name="fd_or_rd" onchange="this.form.submit()" class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Deposit Type" %}</label>
+                <select name="fd_or_rd" onchange="this.form.submit()" class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     <option value="fd" {% if fd_or_rd == 'fd' %}selected{% endif %}>{% trans "Fixed Deposit" %}</option>
                     <option value="rd" {% if fd_or_rd == 'rd' %}selected{% endif %}>{% trans "Recurring Deposit" %}</option>
                     <option value="all" {% if fd_or_rd == 'all' %}selected{% endif %}>{% trans "Both" %}</option>
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "From Date" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "From Date" %}</label>
                 <input type="date" name="from_date" value="{{ from_date }}"
                        onchange="this.form.submit()"
-                       class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                       class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
             </div>
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "To Date" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "To Date" %}</label>
                 <input type="date" name="to_date" value="{{ to_date }}"
                        onchange="this.form.submit()"
-                       class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                       class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
             </div>
             <div class="flex items-end gap-2">
                 {% include "includes/export_csv.html" %}
@@ -71,12 +71,12 @@
 
     {% if report_type %}
     <!-- Results -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
 
         {% if groups %}
         <!-- Grouped Report (period_wise, amount_wise, interest_wise) -->
-        <div class="px-5 py-4 border-b border-gray-200">
-            <h3 class="text-base font-semibold text-gray-900">
+        <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">
                 {% if report_type == 'period_wise' %}{% trans "Period-wise Classification" %}
                 {% elif report_type == 'amount_wise' %}{% trans "Amount-wise Classification" %}
                 {% elif report_type == 'interest_wise' %}{% trans "Interest Rate-wise Classification" %}
@@ -84,30 +84,30 @@
             </h3>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Type" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Range" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Count" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Total Amount" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Type" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Range" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Count" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Total Amount" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for g in groups %}
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-3 text-sm text-gray-600">{{ g.deposit_type }}</td>
-                        <td class="px-4 py-3 text-sm font-medium text-gray-900">{{ g.label }}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-700">{{ g.count }}</td>
-                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ g.total|floatformat:2 }}</td>
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                        <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ g.deposit_type }}</td>
+                        <td class="px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">{{ g.label }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">{{ g.count }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-gray-100">{{ g.total|floatformat:2 }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
-                <tfoot class="bg-gray-50 font-semibold">
+                <tfoot class="bg-gray-50 dark:bg-gray-900 font-semibold">
                     <tr>
-                        <td colspan="2" class="px-4 py-3 text-sm text-gray-700">{% trans "Total" %}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-900">{{ total_count }}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-900">{{ total_amount|floatformat:2 }}</td>
+                        <td colspan="2" class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{% trans "Total" %}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-900 dark:text-gray-100">{{ total_count }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-900 dark:text-gray-100">{{ total_amount|floatformat:2 }}</td>
                     </tr>
                 </tfoot>
             </table>
@@ -115,8 +115,8 @@
 
         {% elif items %}
         <!-- Item-level Report -->
-        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-            <h3 class="text-base font-semibold text-gray-900">
+        <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">
                 {% if report_type == 'maturity_wise' %}{% trans "Maturity Date-wise Listing" %}
                 {% elif report_type == 'matured_not_paid' %}{% trans "Matured But Not Paid" %}
                 {% elif report_type == 'renewal_list' %}{% trans "Renewed Deposits" %}
@@ -125,105 +125,108 @@
                 {% elif report_type == 'rd_due' %}{% trans "RD Due Installments" %}
                 {% endif %}
             </h3>
-            <span class="text-sm text-gray-500">{{ items|length }} record{{ items|length|pluralize }}</span>
+            <span class="text-sm text-gray-500 dark:text-gray-400">{{ items|length }} record{{ items|length|pluralize }}</span>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
                         {% if report_type == 'loan_against_deposit' %}
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Loan No." %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Loan Amount" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Outstanding" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Deposit A/c" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Status" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Loan No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Loan Amount" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Outstanding" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Deposit A/c" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Status" %}</th>
                         {% elif report_type == 'rd_due' %}
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "RD No." %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Inst #" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Due Date" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Amount" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Status" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "RD No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Inst #" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Due Date" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Amount" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Status" %}</th>
                         {% else %}
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Type" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Account No." %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Amount" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Type" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Account No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Amount" %}</th>
                         {% if report_type == 'maturity_wise' or report_type == 'matured_not_paid' %}
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Maturity Date" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Maturity Amt" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Maturity Date" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Maturity Amt" %}</th>
                         {% endif %}
                         {% if report_type == 'matured_not_paid' %}
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Days Overdue" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Days Overdue" %}</th>
                         {% endif %}
                         {% if report_type == 'premature_list' %}
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Closure Date" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Premature Amt" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Closure Date" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Premature Amt" %}</th>
                         {% endif %}
                         {% if report_type == 'renewal_list' %}
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Start Date" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Maturity Date" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Start Date" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Maturity Date" %}</th>
                         {% endif %}
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Rate %" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Rate %" %}</th>
                         {% endif %}
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for item in items %}
-                    <tr class="hover:bg-gray-50">
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                         {% if report_type == 'loan_against_deposit' %}
-                        <td class="px-4 py-3 text-sm font-mono text-gray-900">{{ item.loan_no }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ item.member }}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-700">{{ item.loan_amount|floatformat:2 }}</td>
-                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ item.outstanding|floatformat:2 }}</td>
-                        <td class="px-4 py-3 text-sm font-mono text-gray-600">{{ item.mortgage_account_no|default:"—" }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-600">{{ item.status }}</td>
+                        <td class="px-4 py-3 text-sm font-mono text-gray-900 dark:text-gray-100">{{ item.loan_no }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ item.member }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">{{ item.loan_amount|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-gray-100">{{ item.outstanding|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm font-mono text-gray-600 dark:text-gray-400">{{ item.mortgage_account_no|default:"—" }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ item.status }}</td>
                         {% elif report_type == 'rd_due' %}
-                        <td class="px-4 py-3 text-sm font-mono text-gray-900">{{ item.rd_no }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ item.member }}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-700">#{{ item.installment_no }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ item.due_date|date:"d M Y" }}</td>
-                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ item.amount|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm font-mono text-gray-900 dark:text-gray-100">{{ item.rd_no }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ item.member }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">#{{ item.installment_no }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ item.due_date|date:"d M Y" }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-gray-100">{{ item.amount|floatformat:2 }}</td>
                         <td class="px-4 py-3 text-sm">
                             <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium {% if item.status == 'Overdue' %}bg-red-100 text-red-700{% else %}bg-yellow-100 text-yellow-700{% endif %}">{{ item.status }}</span>
                         </td>
                         {% else %}
-                        <td class="px-4 py-3 text-sm text-gray-600">{{ item.deposit_type }}</td>
-                        <td class="px-4 py-3 text-sm font-mono text-gray-900">{{ item.account_no }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ item.member }}</td>
-                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ item.amount|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ item.deposit_type }}</td>
+                        <td class="px-4 py-3 text-sm font-mono text-gray-900 dark:text-gray-100">{{ item.account_no }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ item.member }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-gray-100">{{ item.amount|floatformat:2 }}</td>
                         {% if report_type == 'maturity_wise' or report_type == 'matured_not_paid' %}
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ item.maturity_date|date:"d M Y" }}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-700">{{ item.maturity_amount|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ item.maturity_date|date:"d M Y" }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">{{ item.maturity_amount|floatformat:2 }}</td>
                         {% endif %}
                         {% if report_type == 'matured_not_paid' %}
                         <td class="px-4 py-3 text-sm text-right text-red-600 font-medium">{{ item.days_overdue }}</td>
                         {% endif %}
                         {% if report_type == 'premature_list' %}
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ item.closure_date|date:"d M Y" }}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-700">{{ item.premature_amount|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ item.closure_date|date:"d M Y" }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">{{ item.premature_amount|floatformat:2 }}</td>
                         {% endif %}
                         {% if report_type == 'renewal_list' %}
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ item.start_date|date:"d M Y" }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ item.maturity_date|date:"d M Y" }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ item.start_date|date:"d M Y" }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ item.maturity_date|date:"d M Y" }}</td>
                         {% endif %}
-                        <td class="px-4 py-3 text-sm text-right text-gray-700">{{ item.interest_rate }}%</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">{{ item.interest_rate }}%</td>
                         {% endif %}
                     </tr>
                     {% empty %}
-                    <tr><td colspan="8" class="px-4 py-8 text-center text-sm text-gray-400">{% trans "No records found." %}</td></tr>
+                    <tr><td colspan="8" class="px-4 py-8 text-center text-sm text-gray-400 dark:text-gray-500">{% trans "No records found." %}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
 
         {% elif report_type and not groups %}
-        <div class="px-5 py-8 text-center text-sm text-gray-400">
+        <div class="px-5 py-12 text-center">
+            <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
             {% if report_type == 'maturity_wise' or report_type == 'rd_due' %}
-            {% trans "Please select a date range and click Generate." %}
+            <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-3">{% trans "Select dates to generate report" %}</p>
+            <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Choose a date range and click Generate." %}</p>
             {% else %}
-            {% trans "No records found for the selected criteria." %}
+            <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-3">{% trans "No records found" %}</p>
+            <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Try adjusting the filters or date range." %}</p>
             {% endif %}
         </div>
         {% endif %}

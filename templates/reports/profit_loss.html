@@ -18,11 +18,11 @@
 {% block content %}
 <div class="space-y-4">
 
-    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3 no-print" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
+    <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/30 rounded-xl px-4 py-3 flex items-start gap-3 no-print" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
         <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <div class="flex-1">
-            <h3 class="text-sm font-semibold text-blue-800">{% trans "Profit & Loss Statement" %}</h3>
-            <p class="text-xs text-blue-700 mt-0.5">{% trans "Income vs expenditure statement for the selected financial year. Shows all income heads, expense heads, and the net profit or loss of the society." %}</p>
+            <h3 class="text-sm font-semibold text-blue-800 dark:text-blue-300">{% trans "Profit & Loss Statement" %}</h3>
+            <p class="text-xs text-blue-700 dark:text-blue-400 mt-0.5">{% trans "Shows income vs expenditure for a period. Compares current year with previous year. Use quick filters to view monthly, quarterly, or full financial year results." %}</p>
         </div>
         <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -215,8 +215,10 @@
         </div>
     </div>
     {% elif from_date %}
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-8 text-center">
-        <p class="text-gray-400 dark:text-gray-500 text-sm">{% trans "No data found for the selected period." %}</p>
+    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-12 text-center">
+        <svg class="mx-auto h-10 w-10 text-gray-300 dark:text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-3">{% trans "No income or expense entries found" %}</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Try selecting a different date range." %}</p>
     </div>
     {% endif %}
 </div>

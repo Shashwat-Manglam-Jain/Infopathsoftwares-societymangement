@@ -131,9 +131,9 @@ class PigmmyAccount(models.Model):
     deposit_period_months = models.IntegerField(help_text='Total deposit period in months')
     deposit_units = models.CharField(max_length=10, blank=True, help_text='Period unit: days/months/years')
     interest_rate = models.DecimalField(max_digits=5, decimal_places=2)
-    opening_date = models.DateField()
+    opening_date = models.DateField(db_index=True)
     expiry_date = models.DateField(null=True, blank=True, help_text='Expected expiry/maturity date')
-    maturity_date = models.DateField()
+    maturity_date = models.DateField(db_index=True)
     maturity_amount = models.DecimalField(
         max_digits=15,
         decimal_places=2,
@@ -214,7 +214,7 @@ class AgentCollection(models.Model):
 
     agent = models.ForeignKey(Agent, on_delete=models.PROTECT, related_name='collections')
     branch = models.ForeignKey('branches.Branch', on_delete=models.PROTECT)
-    collection_date = models.DateField()
+    collection_date = models.DateField(db_index=True)
     total_clients_visited = models.IntegerField(default=0)
     total_clients_collected = models.IntegerField(default=0)
     expected_amount = models.DecimalField(

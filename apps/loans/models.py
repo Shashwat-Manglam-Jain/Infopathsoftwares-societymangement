@@ -108,7 +108,7 @@ class LoanAccount(models.Model):
         related_name='loan_accounts',
         help_text='GL head this loan belongs to',
     )
-    applied_date = models.DateField()
+    applied_date = models.DateField(db_index=True)
     applied_amount = models.DecimalField(max_digits=15, decimal_places=2)
     approved_date = models.DateField(null=True, blank=True)
     approved_amount = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)
@@ -319,7 +319,7 @@ class EMISchedule(models.Model):
 class LoanRepayment(models.Model):
     loan = models.ForeignKey(LoanAccount, on_delete=models.PROTECT, related_name='repayments')
     branch = models.ForeignKey('branches.Branch', on_delete=models.PROTECT)
-    payment_date = models.DateField()
+    payment_date = models.DateField(db_index=True)
     amount = models.DecimalField(max_digits=15, decimal_places=2)
     principal_adjusted = models.DecimalField(max_digits=15, decimal_places=2)
     interest_adjusted = models.DecimalField(max_digits=15, decimal_places=2)

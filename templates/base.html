@@ -55,8 +55,7 @@
     <!-- Alpine.js + Collapse plugin -->
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.14.3/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+    {% block extra_head_js %}{% endblock %}
 
     <style>
         [x-cloak] { display: none !important; }
@@ -384,6 +383,105 @@
     <div id="page-loader"><div class="bar"></div></div>
 
     {% if user.is_authenticated %}
+    <!-- Global Import/Export Progress Notification -->
+    <div x-data="taskNotifier()" x-init="start()" x-cloak>
+        <template x-if="visible">
+            <a :href="taskUrl" class="fixed bottom-4 right-4 z-50 flex items-center gap-3 pl-4 pr-5 py-3 rounded-xl shadow-lg border backdrop-blur-sm max-w-sm transition-all duration-300 no-print"
+               :class="done ? 'bg-green-50/95 border-green-200 text-green-800 hover:bg-green-100' : failed ? 'bg-red-50/95 border-red-200 text-red-800 hover:bg-red-100' : 'bg-blue-50/95 border-blue-200 text-blue-800 hover:bg-blue-100'">
+                <template x-if="!done && !failed">
+                    <svg class="h-5 w-5 text-blue-500 animate-spin flex-shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                </template>
+                <template x-if="done">
+                    <svg class="h-5 w-5 text-green-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </template>
+                <template x-if="failed">
+                    <svg class="h-5 w-5 text-red-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </template>
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate" x-text="title"></p>
+                    <p class="text-xs opacity-75 truncate" x-text="detail"></p>
+                    <template x-if="!done && !failed && total > 0">
+                        <div class="mt-1.5 w-full bg-blue-200/50 rounded-full h-1.5 overflow-hidden">
+                            <div class="bg-blue-500 h-1.5 rounded-full transition-all duration-500" :style="'width:' + pct + '%'"></div>
+                        </div>
+                    </template>
+                </div>
+            </a>
+        </template>
+    </div>
+    <script>
+    function taskNotifier() {
+        var IMPORT_URL = '{% url "core:data_import" %}';
+        var EXPORT_URL = '{% url "core:data_export" %}';
+        return {
+            visible: false, done: false, failed: false,
+            title: '', detail: '', pct: 0, total: 0,
+            taskId: '', kind: '',
+            timer: null, dismissTimer: null, retries: 0,
+            get taskUrl() {
+                var base = this.kind === 'export' ? EXPORT_URL : IMPORT_URL;
+                return this.taskId ? base + '?task_id=' + this.taskId : base;
+            },
+            start() { this.poll(); },
+            poll() {
+                var self = this;
+                fetch('{% url "core:active_import_check" %}')
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        self.retries = 0;
+                        if (!d.active && d.state !== 'DONE' && d.state !== 'FAILED') {
+                            self.visible = false;
+                            return;
+                        }
+                        self.taskId = d.task_id || '';
+                        self.kind = d.kind || 'import';
+                        self.total = d.total || 0;
+                        var isExport = self.kind === 'export';
+                        if (d.state === 'DONE') {
+                            self.visible = true;
+                            self.done = true; self.failed = false;
+                            self.title = isExport ? '{% trans "Export Complete" %}' : '{% trans "Import Complete" %}';
+                            self.detail = d.summary || '';
+                            self.pct = 100;
+                            if (!self.dismissTimer) {
+                                self.dismissTimer = setTimeout(function() { self.visible = false; }, 8000);
+                            }
+                        } else if (d.state === 'FAILED') {
+                            self.visible = true;
+                            self.done = false; self.failed = true;
+                            self.title = isExport ? '{% trans "Export Failed" %}' : '{% trans "Import Failed" %}';
+                            self.detail = d.detail || '';
+                            if (!self.dismissTimer) {
+                                self.dismissTimer = setTimeout(function() { self.visible = false; }, 8000);
+                            }
+                        } else {
+                            self.visible = true;
+                            self.done = false; self.failed = false;
+                            self.dismissTimer = null;
+                            self.title = isExport ? '{% trans "Exporting Data..." %}' : '{% trans "Importing Data..." %}';
+                            if (d.state === 'READING') {
+                                self.detail = '{% trans "Reading file..." %}';
+                                self.pct = 15;
+                            } else if (d.state === 'PROCESSING' && self.total > 0) {
+                                self.detail = d.detail || '';
+                                self.pct = 10 + Math.round(((d.current || 0) / self.total) * 85);
+                            } else {
+                                self.detail = d.detail || '{% trans "Starting..." %}';
+                                self.pct = 5;
+                            }
+                            self.timer = setTimeout(function() { self.poll(); }, 2000);
+                        }
+                    })
+                    .catch(function() {
+                        self.retries++;
+                        if (self.retries < 3) {
+                            self.timer = setTimeout(function() { self.poll(); }, 10000);
+                        }
+                    });
+            }
+        };
+    }
+    </script>
     <div class="min-h-full">
 
         <!-- Mobile sidebar overlay -->

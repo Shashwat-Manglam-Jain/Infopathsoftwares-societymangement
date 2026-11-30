@@ -2,6 +2,7 @@ import csv
 from datetime import date
 from decimal import Decimal
 
+from django.core.paginator import Paginator
 from django.db.models import Count, Max, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -29,8 +30,9 @@ def personal_ledger(request):
     from apps.members.models import Member
 
     member_id = request.GET.get('member')
-    from_date = request.GET.get('from_date', '')
-    to_date = request.GET.get('to_date', '')
+    fy_start, today_str = _fy_dates()
+    from_date = request.GET.get('from_date', fy_start)
+    to_date = request.GET.get('to_date', today_str)
 
     members = Member.objects.filter(status='active').order_by('name')
 
@@ -717,8 +719,8 @@ def balance_sheet(request):
 @auditor_or_above
 def subsidiary_ledger(request):
     """Audit schedule: all accounts of a given type with closing balances."""
-    ledger_type = request.GET.get('type', '')
-    as_on_date = request.GET.get('as_on_date', '')
+    ledger_type = request.GET.get('type', 'savings')
+    as_on_date = request.GET.get('as_on_date', date.today().isoformat())
     branch = None if request.user.can_access_all_branches else request.current_branch
 
     ledger_types = [
@@ -1085,6 +1087,19 @@ def balance_reports(request):
                     .order_by('loan_no')
                 )
 
+    jotting_heads = None
+    if report_type == 'jotting':
+        from apps.accounting.models import ChartOfAccounts
+
+        jotting_heads = (
+            ChartOfAccounts.objects.filter(
+                related_table_name__in=['saving', 'current', 'security', 'loan', 'advance'],
+                is_active=True,
+            )
+            .order_by('code')
+            .values_list('code', 'name', named=True)
+        )
+
     context = {
         'report_type': report_type,
         'accounts': accounts,
@@ -1092,6 +1107,7 @@ def balance_reports(request):
         'min_amount': request.GET.get('min_amount', ''),
         'max_amount': request.GET.get('max_amount', ''),
         'gl_code': request.GET.get('gl_code', ''),
+        'jotting_heads': jotting_heads,
     }
     if report_type == 'jotting' and loan_accounts is not None:
         context['loan_accounts'] = loan_accounts
@@ -1129,17 +1145,17 @@ def enquiry(request):
     from apps.members.models import Member
 
     report_type = request.GET.get('type', 'shareholder_details')
-    members = Member.objects.filter(status='active').order_by('name')
     branch = None if request.user.can_access_all_branches else getattr(request, 'current_branch', None)
+    fy_start, today_str = _fy_dates()
 
     context = {
         'report_type': report_type,
-        'members': members,
-        'from_date': request.GET.get('from_date', ''),
-        'to_date': request.GET.get('to_date', ''),
+        'from_date': request.GET.get('from_date', fy_start),
+        'to_date': request.GET.get('to_date', today_str),
     }
 
     if report_type == 'all_accounts':
+        context['members'] = Member.objects.filter(status='active').only('id', 'name', 'member_no').order_by('name')
         member_id = request.GET.get('member', '')
         context['selected_member'] = member_id
         if member_id:
@@ -1231,7 +1247,12 @@ def enquiry(request):
                     }
                 )
             entries.sort(key=lambda e: e['date'])
-            context['entries'] = entries
+            paginator = Paginator(entries, 50)
+            page_obj = paginator.get_page(request.GET.get('page'))
+            context['entries'] = page_obj
+            context['page_obj'] = page_obj
+            context['is_paginated'] = page_obj.has_other_pages()
+            context['total_entries'] = len(entries)
 
     elif report_type == 'closing_register':
         from_date = request.GET.get('from_date', '')
@@ -1299,7 +1320,12 @@ def enquiry(request):
                     }
                 )
             entries.sort(key=lambda e: e['date'])
-            context['entries'] = entries
+            paginator = Paginator(entries, 50)
+            page_obj = paginator.get_page(request.GET.get('page'))
+            context['entries'] = page_obj
+            context['page_obj'] = page_obj
+            context['is_paginated'] = page_obj.has_other_pages()
+            context['total_entries'] = len(entries)
 
     elif report_type == 'shareholder_details':
         from apps.shares.models import ShareHolding
@@ -1307,9 +1333,14 @@ def enquiry(request):
         holdings = ShareHolding.objects.filter(status='active').select_related('member').order_by('member__name')
         if branch:
             holdings = holdings.filter(branch=branch)
-        context['holdings'] = holdings
         context['total_shares'] = holdings.aggregate(t=Sum('share_count'))['t'] or 0
         context['total_amount'] = holdings.aggregate(t=Sum('total_amount'))['t'] or Decimal('0')
+        context['total_holders'] = holdings.count()
+        paginator = Paginator(holdings, 50)
+        page_obj = paginator.get_page(request.GET.get('page'))
+        context['holdings'] = page_obj
+        context['page_obj'] = page_obj
+        context['is_paginated'] = page_obj.has_other_pages()
 
     elif report_type == 'guarantor_lookup':
         loan_no = request.GET.get('loan_no', '').strip()
@@ -1349,14 +1380,16 @@ def pigmmy_reports(request):
     report_type = request.GET.get('type', 'agent_clients')
     agents = Agent.objects.filter(status='active').order_by('agent_code')
     branch = None if request.user.can_access_all_branches else getattr(request, 'current_branch', None)
+    today = date.today()
+    month_start = today.replace(day=1).isoformat()
 
     context = {
         'report_type': report_type,
         'agents': agents,
         'selected_agent': request.GET.get('agent', ''),
-        'report_date': request.GET.get('date', ''),
-        'from_date': request.GET.get('from_date', ''),
-        'to_date': request.GET.get('to_date', ''),
+        'report_date': request.GET.get('date', today.isoformat()),
+        'from_date': request.GET.get('from_date', month_start),
+        'to_date': request.GET.get('to_date', today.isoformat()),
     }
 
     if report_type == 'agent_clients':
@@ -1483,10 +1516,12 @@ def deposit_reports(request):
     from apps.deposits.models import FixedDeposit, RDInstallment, RecurringDeposit
     from apps.loans.models import LoanAccount
 
-    report_type = request.GET.get('type', '')
+    report_type = request.GET.get('type', 'period_wise')
     fd_or_rd = request.GET.get('fd_or_rd', 'fd')
-    from_date = request.GET.get('from_date', '')
-    to_date = request.GET.get('to_date', '')
+    today = date.today()
+    month_start = today.replace(day=1).isoformat()
+    from_date = request.GET.get('from_date', month_start)
+    to_date = request.GET.get('to_date', today.isoformat())
 
     context = {
         'report_type': report_type,
@@ -1494,9 +1529,6 @@ def deposit_reports(request):
         'from_date': from_date,
         'to_date': to_date,
     }
-
-    if not report_type:
-        return render(request, 'reports/deposit_reports.html', context)
 
     if report_type == 'period_wise':
         groups = []
@@ -1801,18 +1833,17 @@ def deposit_reports(request):
 def loan_reports(request):
     from apps.loans.models import EMISchedule, LoanAccount, LoanGuarantor, LoanRepayment
 
-    report_type = request.GET.get('type', '')
-    from_date = request.GET.get('from_date', '')
-    to_date = request.GET.get('to_date', '')
+    report_type = request.GET.get('type', 'defaulter_list')
+    today = date.today()
+    month_start = today.replace(day=1).isoformat()
+    from_date = request.GET.get('from_date', month_start)
+    to_date = request.GET.get('to_date', today.isoformat())
 
     context = {
         'report_type': report_type,
         'from_date': from_date,
         'to_date': to_date,
     }
-
-    if not report_type:
-        return render(request, 'reports/loan_reports.html', context)
 
     active_statuses = ['disbursed', 'npa']
 

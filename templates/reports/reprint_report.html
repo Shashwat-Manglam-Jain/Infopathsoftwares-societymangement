@@ -15,11 +15,6 @@
         </a>
     </div>
 
-    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3">
-        <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <p class="text-xs text-blue-700">{% trans "View past-dated transactions for any GL head. Use this to reprint old vouchers/reports or review backdated entries." %}</p>
-    </div>
-
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
         <form method="get" class="flex flex-wrap items-end gap-4">
             <div>
@@ -99,11 +94,19 @@
             </table>
         </div>
         {% else %}
-        <div class="px-5 py-8 text-center text-sm text-gray-400">{% trans "No vouchers found for this head and date range." %}</div>
+        <div class="px-5 py-12 text-center">
+            <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <p class="text-sm font-medium text-gray-500 mt-3">{% trans "No vouchers found" %}</p>
+            <p class="text-xs text-gray-400 mt-1">{% trans "No entries for this head and date range." %}</p>
+        </div>
         {% endif %}
     </div>
     {% elif head_id %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-8 text-center text-sm text-gray-400">{% trans "Select a head and click Show." %}</div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-12 text-center">
+        <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+        <p class="text-sm font-medium text-gray-500 mt-3">{% trans "Select a GL head" %}</p>
+        <p class="text-xs text-gray-400 mt-1">{% trans "Choose a head and date range, then click Show to view entries." %}</p>
+    </div>
     {% endif %}
 
 </div>

@@ -18,19 +18,30 @@
 {% block content %}
 <div class="space-y-4">
 
+    <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/30 rounded-xl px-4 py-3 flex items-start gap-3 no-print" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
+        <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div class="flex-1">
+            <h3 class="text-sm font-semibold text-blue-800 dark:text-blue-300">{% trans "Subsidiary Ledger" %}</h3>
+            <p class="text-xs text-blue-700 dark:text-blue-400 mt-0.5">{% trans "Account-wise progressive balance schedule. Select savings, loan, FD, RD, or share accounts to see all individual account balances and their total — useful for GL reconciliation." %}</p>
+        </div>
+        <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+
     <div class="no-print">
-        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300 font-medium">
             <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             {% trans "All Reports" %}
         </a>
     </div>
 
     <!-- Filter -->
-    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 no-print">
+    <form method="get" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 no-print">
         <div class="flex flex-col sm:flex-row items-end gap-3">
             <div class="flex-1">
-                <label class="block text-sm font-medium text-gray-700 mb-1">{% trans "Account Type" %}</label>
-                <select name="type" onchange="this.form.submit()" class="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{% trans "Account Type" %}</label>
+                <select name="type" onchange="this.form.submit()" class="block w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     <option value="">— {% trans "Select Type" %} —</option>
                     {% for val, label in ledger_types %}
                     <option value="{{ val }}" {% if val == ledger_type %}selected{% endif %}>{{ label }}</option>
@@ -38,13 +49,13 @@
                 </select>
             </div>
             {% if ledger_type %}
-            <a href="{% url 'reports:subsidiary_ledger' %}" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+            <a href="{% url 'reports:subsidiary_ledger' %}" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 dark:text-gray-200 dark:bg-gray-700 dark:border-gray-600 dark:hover:bg-gray-600">
                 <svg class="h-4 w-4 mr-1.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 {% trans "Clear" %}
             </a>
             {% endif %}
             {% if items %}{% include "includes/export_csv.html" %}
-            <button onclick="window.print()" type="button" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+            <button onclick="window.print()" type="button" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 dark:text-gray-200 dark:bg-gray-700 dark:border-gray-600 dark:hover:bg-gray-600">
                 <svg class="h-4 w-4 mr-1.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 {% trans "Print" %}
             </button>{% endif %}
@@ -59,46 +70,48 @@
     </div>
 
     {% if items %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="px-4 py-3 bg-indigo-50 border-b border-indigo-100 flex items-center justify-between">
-            <h3 class="text-sm font-semibold text-indigo-800">{{ type_label }}</h3>
-            <span class="text-xs text-indigo-600 font-medium">{{ count }} {% trans "accounts" %}</span>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="px-4 py-3 bg-indigo-50 dark:bg-indigo-900/20 border-b border-indigo-100 dark:border-indigo-800/30 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-indigo-800 dark:text-indigo-300">{{ type_label }}</h3>
+            <span class="text-xs text-indigo-600 dark:text-indigo-400 font-medium">{{ count }} {% trans "accounts" %}</span>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
-                <thead class="bg-gray-50">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 w-12">#</th>
-                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600">{% trans "Account No" %}</th>
-                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600">{% trans "Member No" %}</th>
-                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600">{% trans "Member Name" %}</th>
-                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600">{% trans "Balance" %}</th>
+                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 w-12">#</th>
+                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Account No" %}</th>
+                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Member No" %}</th>
+                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Member Name" %}</th>
+                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Balance" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for item in items %}
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-2 text-gray-400">{{ forloop.counter }}</td>
-                        <td class="px-4 py-2 font-mono text-gray-900">{{ item.account_no }}</td>
-                        <td class="px-4 py-2 text-gray-600">{{ item.member_no }}</td>
-                        <td class="px-4 py-2 text-gray-900">{{ item.member }}</td>
-                        <td class="px-4 py-2 text-right font-medium text-gray-900">{{ item.balance|floatformat:2 }}</td>
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                        <td class="px-4 py-2 text-gray-400 dark:text-gray-500">{{ forloop.counter }}</td>
+                        <td class="px-4 py-2 font-mono text-gray-900 dark:text-gray-100">{{ item.account_no }}</td>
+                        <td class="px-4 py-2 text-gray-600 dark:text-gray-400">{{ item.member_no }}</td>
+                        <td class="px-4 py-2 text-gray-900 dark:text-gray-100">{{ item.member }}</td>
+                        <td class="px-4 py-2 text-right font-medium text-gray-900 dark:text-gray-100">{{ item.balance|floatformat:2 }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
-                <tfoot class="bg-indigo-50 border-t-2 border-indigo-200">
+                <tfoot class="bg-indigo-50 dark:bg-indigo-900/20 border-t-2 border-indigo-200 dark:border-indigo-800/50">
                     <tr>
-                        <td class="px-4 py-3 text-sm font-bold text-indigo-800" colspan="2">{% trans "Total" %} ({{ count }} {% trans "accounts" %})</td>
+                        <td class="px-4 py-3 text-sm font-bold text-indigo-800 dark:text-indigo-300" colspan="2">{% trans "Total" %} ({{ count }} {% trans "accounts" %})</td>
                         <td colspan="2"></td>
-                        <td class="px-4 py-3 text-sm text-right font-bold text-indigo-800">{{ total|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-bold text-indigo-800 dark:text-indigo-300">{{ total|floatformat:2 }}</td>
                     </tr>
                 </tfoot>
             </table>
         </div>
     </div>
     {% else %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-        <p class="text-gray-400 text-sm">{% trans "No accounts found for the selected type." %}</p>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-12 text-center">
+        <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-3">{% trans "No accounts found for the selected type" %}</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Try selecting a different account type." %}</p>
     </div>
     {% endif %}
     {% endif %}

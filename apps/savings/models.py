@@ -83,6 +83,10 @@ class SavingsAccount(models.Model):
 
     class Meta:
         ordering = ['account_no']
+        indexes = [
+            models.Index(fields=['opening_date'], name='sa_opening_date_idx'),
+            models.Index(fields=['closing_date'], name='sa_closing_date_idx'),
+        ]
 
     def __str__(self):
         return f'{self.account_no} - {self.member.name}'
@@ -187,7 +191,7 @@ class AccountTransaction(models.Model):
     voucher_no = models.CharField(max_length=30, blank=True)
     receipt_no = models.CharField(max_length=30, blank=True)
     payment_mode = models.CharField(max_length=10, choices=PAYMENT_MODE_CHOICES, default='cash')
-    cheque_no = models.CharField(max_length=20, blank=True)
+    cheque_no = models.CharField(max_length=20, blank=True, db_index=True)
     cheque_date = models.DateField(null=True, blank=True)
     bank_name = models.CharField(max_length=100, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='savings_txns')

@@ -43,7 +43,7 @@ class ChartOfAccounts(models.Model):
     code = models.CharField(max_length=10, unique=True)
     name = models.CharField(max_length=200)
     head_name_regional = models.CharField(max_length=200, blank=True, help_text='Name in regional language')
-    account_group = models.CharField(max_length=10, choices=ACCOUNT_GROUP_CHOICES)
+    account_group = models.CharField(max_length=10, choices=ACCOUNT_GROUP_CHOICES, db_index=True)
     account_type = models.CharField(max_length=50, blank=True)
     parent = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='children')
     account_code = models.CharField(

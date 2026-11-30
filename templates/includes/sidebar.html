@@ -311,6 +311,7 @@
             </a>
             <div x-show="sub" x-collapse class="space-y-0.5">
                 <a href="{% url 'core:data_import' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'data-import' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Data Import" %}</a>
+                <a href="{% url 'core:data_export' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'data-export' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Data Export" %}</a>
             </div>
         </div>
         <!-- Balance & Reupdate -->

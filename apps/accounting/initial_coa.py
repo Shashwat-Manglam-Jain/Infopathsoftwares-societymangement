@@ -795,9 +795,83 @@ DEFAULT_CHART_OF_ACCOUNTS = [
 # fmt: on
 
 
+def _bulk_setup_coa(branches):
+    """Fast path: bulk-insert all COA heads when the table is empty (fresh signup)."""
+    from apps.accounting.models import ChartOfAccounts
+
+    code_to_parent_code = {}
+    code_to_int_code = {}
+    objects = []
+
+    for item in DEFAULT_CHART_OF_ACCOUNTS:
+        allow_txn = item.get('allow_txn', True)
+        base_attrs = {
+            'account_group': item['group'],
+            'account_type': item['type'],
+            'is_system': True,
+            'related_table_name': item.get('related', 'general'),
+            'interest_affected': item.get('interest_affected', False),
+            'overdue_affected': item.get('overdue_affected', False),
+            'interest_given': item.get('interest_given', False),
+            'report_position': item.get('report', 'balance_sheet'),
+            'display_order': item.get('order', 0),
+            'allow_transactions': allow_txn,
+            'default_code': True,
+            'account_code': item.get('ac_code', ''),
+        }
+
+        if item.get('per_branch') and branches:
+            for branch in branches:
+                code = f'{item["code"]}-{branch.branch_code}'
+                obj = ChartOfAccounts(
+                    code=code,
+                    name=f'{item["name"]} ({branch.branch_name})',
+                    branch=branch,
+                    **base_attrs,
+                )
+                objects.append(obj)
+                code_to_parent_code[code] = item['parent']
+                if item.get('int_code'):
+                    code_to_int_code[code] = item['int_code']
+        else:
+            obj = ChartOfAccounts(code=item['code'], name=item['name'], **base_attrs)
+            objects.append(obj)
+            code_to_parent_code[item['code']] = item.get('parent')
+            if item.get('int_code'):
+                code_to_int_code[item['code']] = item['int_code']
+
+    ChartOfAccounts.objects.bulk_create(objects)
+
+    code_to_obj = {obj.code: obj for obj in objects}
+
+    to_update = []
+    for obj in objects:
+        parent_code = code_to_parent_code.get(obj.code)
+        if parent_code and parent_code in code_to_obj:
+            obj.parent_id = code_to_obj[parent_code].id
+            to_update.append(obj)
+    if to_update:
+        ChartOfAccounts.objects.bulk_update(to_update, ['parent_id'])
+
+    int_updates = []
+    for code, int_code in code_to_int_code.items():
+        head = code_to_obj.get(code)
+        interest_head = code_to_obj.get(int_code)
+        if head and interest_head:
+            head.interest_code_id = interest_head.id
+            int_updates.append(head)
+    if int_updates:
+        ChartOfAccounts.objects.bulk_update(int_updates, ['interest_code_id'])
+
+    return {obj.code: obj for obj in objects}
+
+
 def setup_chart_of_accounts(branches=None, force=False):
     """Create default COA heads. With force=True, updates existing heads to match defaults."""
     from apps.accounting.models import ChartOfAccounts
+
+    if not force and not ChartOfAccounts.objects.exists():
+        return _bulk_setup_coa(branches)
 
     parent_map = {}
     created_objects = {}

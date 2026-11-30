@@ -5,11 +5,91 @@
 {% block page_title %}{{ title }}{% endblock %}
 
 {% block content %}
-<div class="w-full" x-data="{ activeTab: '{% if results %}results{% else %}upload{% endif %}' }">
+<div class="w-full" x-data="importApp()" x-init="init()">
 
-    {% if not results %}
+    {% if task_id %}
+    <!-- Background task progress -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
+        <div class="text-center mb-6">
+            <div class="w-16 h-16 bg-primary-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <svg class="h-8 w-8 text-primary-600 animate-spin" x-show="state !== 'DONE' && state !== 'FAILED'" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                <svg class="h-8 w-8 text-green-600" x-show="state === 'DONE'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <svg class="h-8 w-8 text-red-600" x-show="state === 'FAILED'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h2 class="text-lg font-bold text-gray-900" x-text="stateLabel"></h2>
+            <p class="text-sm text-gray-500 mt-1" x-text="detail"></p>
+        </div>
+
+        <!-- Progress bar -->
+        <template x-if="state !== 'DONE' && state !== 'FAILED'">
+            <div class="max-w-md mx-auto">
+                <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                    <div class="bg-primary-600 h-3 rounded-full transition-all duration-500 ease-out"
+                         :style="'width:' + progressPercent + '%'">
+                    </div>
+                </div>
+                <p class="text-xs text-gray-400 text-center mt-2" x-text="progressText"></p>
+            </div>
+        </template>
+
+        <!-- Results -->
+        <template x-if="state === 'DONE' && taskResults">
+            <div class="mt-6 space-y-4">
+                <div class="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
+                    <p class="text-sm font-semibold text-green-800" x-text="summary"></p>
+                </div>
+
+                <template x-for="[key, result] in Object.entries(taskResults)" :key="key">
+                    <div class="bg-white rounded-lg border border-gray-200 p-4">
+                        <h4 class="text-sm font-semibold text-gray-800 mb-3" x-text="result.label"></h4>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="text-center p-2 rounded bg-green-50 border border-green-200">
+                                <div class="text-xl font-bold text-green-700" x-text="result.created"></div>
+                                <div class="text-xs text-green-600">{% trans "Created" %}</div>
+                            </div>
+                            <div class="text-center p-2 rounded bg-blue-50 border border-blue-200">
+                                <div class="text-xl font-bold text-blue-700" x-text="result.updated"></div>
+                                <div class="text-xs text-blue-600">{% trans "Updated" %}</div>
+                            </div>
+                            <div class="text-center p-2 rounded bg-gray-50 border border-gray-200">
+                                <div class="text-xl font-bold text-gray-700" x-text="result.skipped"></div>
+                                <div class="text-xs text-gray-600">{% trans "Skipped" %}</div>
+                            </div>
+                        </div>
+                        <template x-if="result.errors && result.errors.length">
+                            <div class="mt-3 bg-red-50 border border-red-200 rounded p-3">
+                                <p class="text-xs font-medium text-red-800 mb-1">{% trans "Errors" %}:</p>
+                                <ul class="text-xs text-red-700 space-y-0.5 max-h-32 overflow-y-auto">
+                                    <template x-for="err in result.errors" :key="err">
+                                        <li class="flex items-start gap-1"><span class="text-red-400">&bull;</span><span x-text="err"></span></li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <div class="flex justify-center gap-3 pt-2">
+                    <a href="{% url 'core:data_import' %}" class="px-4 py-2 text-sm font-medium text-primary-600 bg-primary-50 rounded-lg hover:bg-primary-100">{% trans "Import Again" %}</a>
+                    <a href="{% url 'dashboard:index' %}" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">{% trans "Dashboard" %}</a>
+                </div>
+            </div>
+        </template>
+
+        <!-- Error -->
+        <template x-if="state === 'FAILED'">
+            <div class="mt-4 text-center">
+                <a href="{% url 'core:data_import' %}" class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700">{% trans "Try Again" %}</a>
+            </div>
+        </template>
+    </div>
+
+    {% else %}
     <!-- Upload Form -->
-    <form method="post" enctype="multipart/form-data">
+    <form method="post" enctype="multipart/form-data" @submit="onSubmit($event)">
         {% csrf_token %}
         <div class="bg-white rounded-xl shadow-sm border border-gray-200">
 
@@ -28,8 +108,22 @@
                         <span class="text-sm text-gray-500"> {% trans "or drag and drop" %}</span>
                         <input type="file" name="excel_file" accept=".xlsx,.xls" required class="hidden" @change="fileName = $event.target.files[0]?.name || ''">
                     </label>
-                    <p class="text-xs text-gray-400 mt-1" x-show="!fileName">{% trans ".xlsx files only (SawitriBai legacy format)" %}</p>
+                    <p class="text-xs text-gray-400 mt-1" x-show="!fileName">{% trans ".xlsx files up to 100 MB" %}</p>
                     <p class="text-sm text-primary-600 font-medium mt-1" x-show="fileName" x-text="fileName"></p>
+                </div>
+            </div>
+
+            <!-- Upload progress bar (hidden by default) -->
+            <div class="px-5 pb-4" x-show="uploading" x-cloak>
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm font-medium text-blue-800">{% trans "Uploading..." %}</span>
+                        <span class="text-sm font-bold text-blue-700" x-text="uploadPercent + '%'"></span>
+                    </div>
+                    <div class="w-full bg-blue-200 rounded-full h-2.5 overflow-hidden">
+                        <div class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" :style="'width:' + uploadPercent + '%'"></div>
+                    </div>
+                    <p class="text-xs text-blue-600 mt-1.5">{% trans "Please do not close this page while uploading." %}</p>
                 </div>
             </div>
 
@@ -66,96 +160,130 @@
 
             <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl flex items-center justify-end gap-3">
                 <a href="{% url 'dashboard:index' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Cancel" %}</a>
-                <button type="submit" class="px-6 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 shadow-sm flex items-center gap-2">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                    {% trans "Import Data" %}
+                <button type="submit" :disabled="uploading" class="px-6 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <svg class="h-4 w-4" x-show="!uploading" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <svg class="h-4 w-4 animate-spin" x-show="uploading" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    <span x-text="uploading ? '{% trans "Uploading..." %}' : '{% trans "Import Data" %}'"></span>
                 </button>
             </div>
         </div>
     </form>
 
-    {% else %}
-    <!-- Results -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
-        <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
-            <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                <svg class="h-4 w-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                {% trans "Import Results" %}
-            </h3>
-        </div>
-
-        <!-- Tabs -->
-        <div class="border-b border-gray-200">
-            <nav class="flex px-5 -mb-px gap-1 overflow-x-auto">
-                {% for key, result in results.items %}
-                <button
-                    @click="activeTab = '{{ key }}'"
-                    :class="activeTab === '{{ key }}' ? 'border-primary-500 text-primary-600 bg-primary-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                    class="whitespace-nowrap py-2.5 px-3 border-b-2 text-xs font-medium rounded-t-lg transition-colors"
-                >
-                    {{ result.label }}
-                    {% if result.errors %}
-                    <span class="ml-1 inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-xs bg-red-100 text-red-700">{{ result.errors|length }}</span>
-                    {% endif %}
-                </button>
-                {% endfor %}
-            </nav>
-        </div>
-
-        <!-- Tab content -->
-        {% for key, result in results.items %}
-        <div x-show="activeTab === '{{ key }}'" class="px-5 py-4">
-            <!-- Summary -->
-            <div class="grid grid-cols-3 gap-4 mb-4">
-                <div class="text-center p-3 rounded-lg bg-green-50 border border-green-200">
-                    <div class="text-2xl font-bold text-green-700">{{ result.created }}</div>
-                    <div class="text-xs text-green-600 font-medium">{% trans "Created" %}</div>
-                </div>
-                <div class="text-center p-3 rounded-lg bg-blue-50 border border-blue-200">
-                    <div class="text-2xl font-bold text-blue-700">{{ result.updated }}</div>
-                    <div class="text-xs text-blue-600 font-medium">{% trans "Updated" %}</div>
-                </div>
-                <div class="text-center p-3 rounded-lg bg-gray-50 border border-gray-200">
-                    <div class="text-2xl font-bold text-gray-700">{{ result.skipped }}</div>
-                    <div class="text-xs text-gray-600 font-medium">{% trans "Skipped" %}</div>
-                </div>
-            </div>
-
-            {% if result.errors %}
-            <div class="rounded-lg bg-red-50 border border-red-200 p-3">
-                <h4 class="text-sm font-medium text-red-800 mb-2 flex items-center gap-1">
-                    <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
-                    {% trans "Errors" %} ({{ result.errors|length }})
-                </h4>
-                <div class="max-h-48 overflow-y-auto">
-                    <ul class="text-xs text-red-700 space-y-0.5">
-                        {% for error in result.errors %}
-                        <li class="flex items-start gap-1">
-                            <span class="text-red-400 mt-0.5">&bull;</span>
-                            {{ error }}
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-            {% else %}
-            <p class="text-sm text-green-600 flex items-center gap-1">
-                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                {% trans "No errors" %}
-            </p>
-            {% endif %}
-        </div>
-        {% endfor %}
-
-        <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl flex items-center justify-between">
-            <a href="{% url 'core:data_import' %}" class="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center gap-1">
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                {% trans "Import Again" %}
-            </a>
-            <a href="{% url 'dashboard:index' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Done" %}</a>
-        </div>
-    </div>
     {% endif %}
 
 </div>
+
+<script>
+function importApp() {
+    return {
+        uploading: false,
+        uploadPercent: 0,
+        // Task polling state
+        taskId: '{{ task_id|default:"" }}',
+        state: 'PENDING',
+        detail: '{% trans "Starting import..." %}',
+        stateLabel: '{% trans "Processing..." %}',
+        summary: '',
+        taskResults: null,
+        pollTimer: null,
+        sheetCurrent: 0,
+        sheetTotal: 1,
+
+        get progressPercent() {
+            if (this.state === 'PENDING') return 5;
+            if (this.state === 'READING') return 15;
+            if (this.state === 'PROCESSING' && this.sheetTotal > 0) {
+                return 20 + Math.round((this.sheetCurrent / this.sheetTotal) * 75);
+            }
+            return 50;
+        },
+
+        get progressText() {
+            if (this.state === 'PENDING') return '{% trans "Waiting to start..." %}';
+            if (this.state === 'READING') return '{% trans "Reading file..." %}';
+            if (this.state === 'PROCESSING') return this.detail || '{% trans "Processing..." %}';
+            return '{% trans "Please keep this page open." %}';
+        },
+
+        init() {
+            if (this.taskId) {
+                this.pollStatus();
+            }
+        },
+
+        onSubmit(event) {
+            this.uploading = true;
+            this.uploadPercent = 0;
+
+            const form = event.target;
+            const formData = new FormData(form);
+            const xhr = new XMLHttpRequest();
+
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    this.uploadPercent = Math.round((e.loaded / e.total) * 100);
+                }
+            });
+
+            xhr.addEventListener('load', () => {
+                this.uploading = false;
+                if (xhr.responseURL) {
+                    window.location.href = xhr.responseURL;
+                } else {
+                    window.location.reload();
+                }
+            });
+
+            xhr.addEventListener('error', () => {
+                this.uploading = false;
+                alert('{% trans "Upload failed. The file may be too large or the connection was lost." %}');
+            });
+
+            xhr.open('POST', form.action || window.location.href);
+            xhr.send(formData);
+
+            event.preventDefault();
+        },
+
+        pollStatus() {
+            const url = '{% url "core:import_status" task_id="__TID__" %}'.replace('__TID__', this.taskId);
+            let errorCount = 0;
+            const poll = () => {
+                fetch(url)
+                    .then(r => r.json())
+                    .then(data => {
+                        errorCount = 0;
+                        this.state = data.state;
+                        this.detail = data.detail || '';
+                        if (data.current !== undefined) this.sheetCurrent = data.current;
+                        if (data.total !== undefined) this.sheetTotal = data.total;
+                        if (data.state === 'DONE') {
+                            this.stateLabel = '{% trans "Import Complete" %}';
+                            this.summary = data.summary || '';
+                            this.taskResults = data.results || null;
+                        } else if (data.state === 'FAILED') {
+                            this.stateLabel = '{% trans "Import Failed" %}';
+                            this.detail = data.detail || '{% trans "Import failed. Please try again." %}';
+                        } else {
+                            this.stateLabel = data.state === 'READING'
+                                ? '{% trans "Reading file..." %}'
+                                : '{% trans "Processing data..." %}';
+                            this.pollTimer = setTimeout(poll, 1500);
+                        }
+                    })
+                    .catch(() => {
+                        errorCount++;
+                        if (errorCount < 5) {
+                            this.pollTimer = setTimeout(poll, 3000);
+                        } else {
+                            this.stateLabel = '{% trans "Connection lost" %}';
+                            this.detail = '{% trans "Unable to check import status. Please refresh the page." %}';
+                        }
+                    });
+            };
+            poll();
+        }
+    };
+}
+</script>
 {% endblock %}

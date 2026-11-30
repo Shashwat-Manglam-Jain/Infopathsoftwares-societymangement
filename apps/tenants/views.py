@@ -96,8 +96,12 @@ class SocietySignupView(View):
         subdomain = schema_name.replace('_', '-')
         domain_name = f'{subdomain}.{parent_domain}'
 
+        from django_tenants.utils import schema_exists
+
+        use_template = schema_exists('_tenant_template')
+
         with transaction.atomic():
-            society = Society.objects.create(
+            society = Society(
                 schema_name=schema_name,
                 name=society_name,
                 registration_no=form.cleaned_data.get('registration_no', ''),
@@ -112,6 +116,10 @@ class SocietySignupView(View):
                 tan_no=form.cleaned_data.get('tan_no', ''),
                 gst_no=form.cleaned_data.get('gst_no', ''),
             )
+            if use_template:
+                society.auto_create_schema = False
+            society.save()
+
             file_fields = {}
             for key in ('logo', 'pan_doc', 'tan_doc', 'gst_doc'):
                 if request.FILES.get(key):
@@ -127,6 +135,11 @@ class SocietySignupView(View):
                 is_primary=True,
             )
 
+        if use_template:
+            from django_tenants.clone import CloneSchema
+
+            CloneSchema().clone_schema('_tenant_template', schema_name)
+
         import logging
 
         logger = logging.getLogger(__name__)
@@ -135,6 +148,9 @@ class SocietySignupView(View):
                 self._setup_tenant(form, society)
             except Exception:
                 logger.exception('Tenant setup failed for %s — COA or seed data may be missing', schema_name)
+
+        if not use_template:
+            self._ensure_template_exists(schema_name)
 
         scheme = 'https' if request.is_secure() else 'http'
         is_proxied = request.META.get('HTTP_X_FORWARDED_PROTO') or request.META.get('HTTP_X_FORWARDED_FOR')
@@ -155,6 +171,37 @@ class SocietySignupView(View):
                 'port': port_suffix,
             },
         )
+
+    @staticmethod
+    def _ensure_template_exists(source_schema):
+        """Clone structure from a freshly-migrated tenant to _tenant_template for future fast clones."""
+        import logging
+
+        from django.db import connection as conn
+        from django_tenants.clone import CloneSchema
+        from django_tenants.utils import schema_exists
+
+        logger = logging.getLogger(__name__)
+        if schema_exists('_tenant_template'):
+            return
+        try:
+            cs = CloneSchema()
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT 'clone_schema'::regproc")
+            except Exception:
+                cs._create_clone_schema_function()
+                transaction.commit()
+
+            with conn.cursor() as cur:
+                cur.execute(
+                    'SELECT clone_schema(%s, %s, false, false)',
+                    [source_schema, '_tenant_template'],
+                )
+        except Exception:
+            logger.exception('Failed to create _tenant_template from %s', source_schema)
+            with conn.cursor() as cur:
+                cur.execute('DROP SCHEMA IF EXISTS "_tenant_template" CASCADE')
 
     def _setup_tenant(self, form, society):
         import logging
@@ -226,96 +273,103 @@ class SocietySignupView(View):
             for head in ChartOfAccounts.objects.filter(related_table_name='loan', account_code__gt=''):
                 gl_map[head.account_code] = head
 
-            default_products = [
-                {
-                    'name': 'Personal Loan',
-                    'interest_rate': Decimal('12.00'),
-                    'max_amount': Decimal('500000'),
-                    'max_tenure_months': 60,
-                    'interest_type': 'reducing_monthly',
-                    'loan_category': 'regular',
-                    'gl_head': gl_map.get('026'),
-                },
-                {
-                    'name': 'Emergency Loan',
-                    'interest_rate': Decimal('14.00'),
-                    'max_amount': Decimal('100000'),
-                    'max_tenure_months': 24,
-                    'interest_type': 'flat',
-                    'loan_category': 'emergency',
-                    'gl_head': gl_map.get('027'),
-                },
-                {
-                    'name': 'Gold Loan',
-                    'interest_rate': Decimal('10.00'),
-                    'max_amount': Decimal('1000000'),
-                    'max_tenure_months': 36,
-                    'interest_type': 'reducing_monthly',
-                    'loan_category': 'mortgage',
-                    'mortgage_type': 'gold',
-                    'allow_multiple': True,
-                    'requires_collateral': True,
-                    'gl_head': gl_map.get('092'),
-                },
-                {
-                    'name': 'Loan Against FD',
-                    'interest_rate': Decimal('10.00'),
-                    'max_amount': Decimal('500000'),
-                    'max_tenure_months': 60,
-                    'interest_type': 'reducing_monthly',
-                    'loan_category': 'mortgage',
-                    'mortgage_type': 'fixed_deposit',
-                    'allow_multiple': True,
-                    'max_loan_to_deposit_ratio': Decimal('90.00'),
-                    'gl_head': gl_map.get('028'),
-                },
-                {
-                    'name': 'Loan Against Pigmmy',
-                    'interest_rate': Decimal('10.00'),
-                    'max_amount': Decimal('500000'),
-                    'max_tenure_months': 60,
-                    'interest_type': 'reducing_monthly',
-                    'loan_category': 'mortgage',
-                    'mortgage_type': 'pigmmy',
-                    'allow_multiple': True,
-                    'max_loan_to_deposit_ratio': Decimal('90.00'),
-                    'gl_head': gl_map.get('029'),
-                },
-                {
-                    'name': 'Property Mortgage Loan',
-                    'interest_rate': Decimal('11.00'),
-                    'max_amount': Decimal('2000000'),
-                    'max_tenure_months': 120,
-                    'interest_type': 'reducing_monthly',
-                    'loan_category': 'mortgage',
-                    'mortgage_type': 'property',
-                    'allow_multiple': True,
-                    'requires_collateral': True,
-                    'gl_head': gl_map.get('063'),
-                },
-                {
-                    'name': 'Loan Against RD',
-                    'interest_rate': Decimal('10.00'),
-                    'max_amount': Decimal('500000'),
-                    'max_tenure_months': 60,
-                    'interest_type': 'reducing_monthly',
-                    'loan_category': 'mortgage',
-                    'mortgage_type': 'recurring_deposit',
-                    'allow_multiple': True,
-                    'max_loan_to_deposit_ratio': Decimal('90.00'),
-                    'gl_head': gl_map.get('033'),
-                },
-            ]
-            for prod in default_products:
-                LoanProduct.objects.create(
-                    requires_guarantor=True,
-                    max_guarantors=2,
-                    processing_fee_percent=Decimal('1.00'),
-                    penal_interest_rate=Decimal('18.00'),
-                    npa_days_threshold=90,
-                    is_active=True,
-                    **prod,
-                )
+            shared = {
+                'requires_guarantor': True,
+                'max_guarantors': 2,
+                'processing_fee_percent': Decimal('1.00'),
+                'penal_interest_rate': Decimal('18.00'),
+                'npa_days_threshold': 90,
+                'is_active': True,
+            }
+            LoanProduct.objects.bulk_create(
+                [
+                    LoanProduct(
+                        name='Personal Loan',
+                        interest_rate=Decimal('12.00'),
+                        max_amount=Decimal('500000'),
+                        max_tenure_months=60,
+                        interest_type='reducing_monthly',
+                        loan_category='regular',
+                        gl_head=gl_map.get('026'),
+                        **shared,
+                    ),
+                    LoanProduct(
+                        name='Emergency Loan',
+                        interest_rate=Decimal('14.00'),
+                        max_amount=Decimal('100000'),
+                        max_tenure_months=24,
+                        interest_type='flat',
+                        loan_category='emergency',
+                        gl_head=gl_map.get('027'),
+                        **shared,
+                    ),
+                    LoanProduct(
+                        name='Gold Loan',
+                        interest_rate=Decimal('10.00'),
+                        max_amount=Decimal('1000000'),
+                        max_tenure_months=36,
+                        interest_type='reducing_monthly',
+                        loan_category='mortgage',
+                        mortgage_type='gold',
+                        allow_multiple=True,
+                        requires_collateral=True,
+                        gl_head=gl_map.get('092'),
+                        **shared,
+                    ),
+                    LoanProduct(
+                        name='Loan Against FD',
+                        interest_rate=Decimal('10.00'),
+                        max_amount=Decimal('500000'),
+                        max_tenure_months=60,
+                        interest_type='reducing_monthly',
+                        loan_category='mortgage',
+                        mortgage_type='fixed_deposit',
+                        allow_multiple=True,
+                        max_loan_to_deposit_ratio=Decimal('90.00'),
+                        gl_head=gl_map.get('028'),
+                        **shared,
+                    ),
+                    LoanProduct(
+                        name='Loan Against Pigmmy',
+                        interest_rate=Decimal('10.00'),
+                        max_amount=Decimal('500000'),
+                        max_tenure_months=60,
+                        interest_type='reducing_monthly',
+                        loan_category='mortgage',
+                        mortgage_type='pigmmy',
+                        allow_multiple=True,
+                        max_loan_to_deposit_ratio=Decimal('90.00'),
+                        gl_head=gl_map.get('029'),
+                        **shared,
+                    ),
+                    LoanProduct(
+                        name='Property Mortgage Loan',
+                        interest_rate=Decimal('11.00'),
+                        max_amount=Decimal('2000000'),
+                        max_tenure_months=120,
+                        interest_type='reducing_monthly',
+                        loan_category='mortgage',
+                        mortgage_type='property',
+                        allow_multiple=True,
+                        requires_collateral=True,
+                        gl_head=gl_map.get('063'),
+                        **shared,
+                    ),
+                    LoanProduct(
+                        name='Loan Against RD',
+                        interest_rate=Decimal('10.00'),
+                        max_amount=Decimal('500000'),
+                        max_tenure_months=60,
+                        interest_type='reducing_monthly',
+                        loan_category='mortgage',
+                        mortgage_type='recurring_deposit',
+                        allow_multiple=True,
+                        max_loan_to_deposit_ratio=Decimal('90.00'),
+                        gl_head=gl_map.get('033'),
+                        **shared,
+                    ),
+                ]
+            )
 
         from apps.deposits.models import FDProduct
 

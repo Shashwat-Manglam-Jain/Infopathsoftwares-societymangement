@@ -1080,8 +1080,9 @@ def interest_master_create(request):
 def cashbook_report(request):
     from .models import CashbookMaster
 
-    from_date = request.GET.get('from_date')
-    to_date = request.GET.get('to_date')
+    today = date.today()
+    from_date = request.GET.get('from_date', today.replace(day=1).isoformat())
+    to_date = request.GET.get('to_date', today.isoformat())
     branch = None if request.user.can_access_all_branches else request.current_branch
 
     context = {'from_date': from_date, 'to_date': to_date}

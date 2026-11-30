@@ -4,6 +4,10 @@
 {% block title %}{% trans "Dashboard" %} — InfoSociety{% endblock %}
 {% block page_title %}{% trans "Dashboard" %}{% endblock %}
 
+{% block extra_head_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+{% endblock %}
+
 {% block content %}
 <div class="space-y-5">
 
@@ -222,6 +226,20 @@
             </div>
             <span class="text-xs font-semibold text-gray-700 group-hover:text-purple-700">{% trans "Statement" %}</span>
         </a>
+        {% if is_manager_role %}
+        <a href="{% url 'core:data_import' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-cyan-50 hover:border-cyan-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-cyan-50 group-hover:bg-cyan-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-cyan-700">{% trans "Data Import" %}</span>
+        </a>
+        <a href="{% url 'core:data_export' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-emerald-50 hover:border-emerald-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 group-hover:bg-emerald-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-emerald-700">{% trans "Data Export" %}</span>
+        </a>
+        {% endif %}
     </div>
     {% endif %}
 

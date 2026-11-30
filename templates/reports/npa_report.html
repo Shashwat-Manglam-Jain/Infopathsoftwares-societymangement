@@ -18,37 +18,11 @@
 {% block content %}
 <div class="space-y-4">
 
-    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3 no-print" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
+    <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/30 rounded-xl px-4 py-3 flex items-start gap-3 no-print" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
         <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <div class="flex-1">
-            <h3 class="text-sm font-semibold text-blue-800">{% trans "What is NPA?" %}</h3>
-            <p class="text-xs text-blue-700 mt-0.5">{% trans "NPA (Non-Performing Asset) classifies loans based on RBI norms by how long repayments are overdue. Each category requires the society to set aside a provision amount as a safeguard against potential losses." %}</p>
-            <div class="mt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
-                <div class="bg-green-50 border border-green-200 rounded-lg px-2 py-1.5">
-                    <p class="font-semibold text-green-800">{% trans "Standard" %}</p>
-                    <p class="text-green-600">{% trans "0-90 days" %} &middot; 0.25%</p>
-                </div>
-                <div class="bg-yellow-50 border border-yellow-200 rounded-lg px-2 py-1.5">
-                    <p class="font-semibold text-yellow-800">{% trans "Sub-Standard" %}</p>
-                    <p class="text-yellow-600">{% trans "91-365 days" %} &middot; 6%</p>
-                </div>
-                <div class="bg-orange-50 border border-orange-200 rounded-lg px-2 py-1.5">
-                    <p class="font-semibold text-orange-800">{% trans "Doubtful 1" %}</p>
-                    <p class="text-orange-600">{% trans "1-2 years" %} &middot; 20-70%</p>
-                </div>
-                <div class="bg-red-50 border border-red-200 rounded-lg px-2 py-1.5">
-                    <p class="font-semibold text-red-700">{% trans "Doubtful 2" %}</p>
-                    <p class="text-red-600">{% trans "2-3 years" %} &middot; 25-80%</p>
-                </div>
-                <div class="bg-red-50 border border-red-200 rounded-lg px-2 py-1.5">
-                    <p class="font-semibold text-red-800">{% trans "Doubtful 3" %}</p>
-                    <p class="text-red-600">{% trans "3+ years" %} &middot; 30-90%</p>
-                </div>
-                <div class="bg-red-100 border border-red-300 rounded-lg px-2 py-1.5">
-                    <p class="font-semibold text-red-900">{% trans "Loss" %}</p>
-                    <p class="text-red-700">{% trans "Irrecoverable" %} &middot; 100%</p>
-                </div>
-            </div>
+            <h3 class="text-sm font-semibold text-blue-800 dark:text-blue-300">{% trans "NPA Classification" %}</h3>
+            <p class="text-xs text-blue-700 dark:text-blue-400 mt-0.5">{% trans "Non-Performing Asset classification of all active loans based on overdue days. Shows provision percentages as per RBI norms. Click Reclassify NPA to recalculate categories." %}</p>
         </div>
         <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -56,7 +30,7 @@
     </div>
 
     <div class="no-print flex items-center justify-between">
-        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300 font-medium">
             <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             {% trans "All Reports" %}
         </a>
@@ -71,7 +45,7 @@
             </form>
             {% if report.total_loans %}
             {% include "includes/export_csv.html" %}
-            <button onclick="window.print()" type="button" class="inline-flex items-center px-4 py-1.5 border border-gray-300 rounded text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+            <button onclick="window.print()" type="button" class="inline-flex items-center px-4 py-1.5 border border-gray-300 dark:border-gray-600 rounded text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
                 <svg class="h-4 w-4 mr-1.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 {% trans "Print" %}
             </button>
@@ -87,24 +61,24 @@
 
     {% if report.total_loans %}
     <!-- Category Summary -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="px-4 py-3 bg-gray-50 border-b border-gray-200">
-            <h3 class="text-sm font-semibold text-gray-800">{% trans "NPA Classification Summary" %}</h3>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="px-4 py-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-sm font-semibold text-gray-800 dark:text-gray-200">{% trans "NPA Classification Summary" %}</h3>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
-                <thead class="bg-gray-50">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Category" %}</th>
-                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Provision %" %}</th>
-                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Loans" %}</th>
-                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Outstanding" %}</th>
-                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Provision Amount" %}</th>
+                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Category" %}</th>
+                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Provision %" %}</th>
+                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Loans" %}</th>
+                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Outstanding" %}</th>
+                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Provision Amount" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for row in category_rows %}
-                    <tr class="hover:bg-gray-50">
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                         <td class="px-4 py-2">
                             {% if row.color == 'green' %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">{{ row.label }}</span>
                             {% elif row.color == 'yellow' %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">{{ row.label }}</span>
@@ -113,19 +87,19 @@
                             {% else %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">{{ row.label }}</span>
                             {% endif %}
                         </td>
-                        <td class="px-4 py-2 text-right text-gray-600">{{ row.pct_range }}</td>
-                        <td class="px-4 py-2 text-right font-medium text-gray-900">{{ row.count }}</td>
-                        <td class="px-4 py-2 text-right font-medium text-gray-900">{{ row.outstanding|floatformat:2 }}</td>
-                        <td class="px-4 py-2 text-right font-medium text-gray-900">{{ row.provision|floatformat:2 }}</td>
+                        <td class="px-4 py-2 text-right text-gray-600 dark:text-gray-400">{{ row.pct_range }}</td>
+                        <td class="px-4 py-2 text-right font-medium text-gray-900 dark:text-gray-100">{{ row.count }}</td>
+                        <td class="px-4 py-2 text-right font-medium text-gray-900 dark:text-gray-100">{{ row.outstanding|floatformat:2 }}</td>
+                        <td class="px-4 py-2 text-right font-medium text-gray-900 dark:text-gray-100">{{ row.provision|floatformat:2 }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
-                <tfoot class="bg-gray-100 border-t-2 border-gray-300">
+                <tfoot class="bg-gray-100 dark:bg-gray-900 border-t-2 border-gray-300 dark:border-gray-600">
                     <tr>
-                        <td colspan="2" class="px-4 py-3 text-sm font-bold text-gray-800">{% trans "Total" %}</td>
-                        <td class="px-4 py-3 text-right font-bold text-gray-800">{{ report.total_loans }}</td>
-                        <td class="px-4 py-3 text-right font-bold text-gray-800">{{ report.total_outstanding|floatformat:2 }}</td>
-                        <td class="px-4 py-3 text-right font-bold text-gray-800">{{ report.total_provision|floatformat:2 }}</td>
+                        <td colspan="2" class="px-4 py-3 text-sm font-bold text-gray-800 dark:text-gray-200">{% trans "Total" %}</td>
+                        <td class="px-4 py-3 text-right font-bold text-gray-800 dark:text-gray-200">{{ report.total_loans }}</td>
+                        <td class="px-4 py-3 text-right font-bold text-gray-800 dark:text-gray-200">{{ report.total_outstanding|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-right font-bold text-gray-800 dark:text-gray-200">{{ report.total_provision|floatformat:2 }}</td>
                     </tr>
                 </tfoot>
             </table>
@@ -134,36 +108,36 @@
 
     <!-- Product-wise Breakdown -->
     {% for product_name, loans in report.by_product.items %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="px-4 py-3 bg-blue-50 border-b border-blue-100">
-            <h3 class="text-sm font-semibold text-blue-800">{{ product_name }}</h3>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="px-4 py-3 bg-blue-50 dark:bg-blue-900/20 border-b border-blue-100 dark:border-blue-800/30">
+            <h3 class="text-sm font-semibold text-blue-800 dark:text-blue-300">{{ product_name }}</h3>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
-                <thead class="bg-gray-50">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600">{% trans "Loan No" %}</th>
-                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600">{% trans "Member" %}</th>
-                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">{% trans "Sanction Amt" %}</th>
-                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">{% trans "Principal" %}</th>
-                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">{% trans "Interest" %}</th>
-                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">{% trans "Penal" %}</th>
-                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">{% trans "Overdue Days" %}</th>
-                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600">{% trans "NPA Category" %}</th>
-                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">{% trans "Prov. %" %}</th>
-                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600">{% trans "Provision Amt" %}</th>
+                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Loan No" %}</th>
+                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Member" %}</th>
+                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Sanction Amt" %}</th>
+                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Principal" %}</th>
+                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Interest" %}</th>
+                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Penal" %}</th>
+                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Overdue Days" %}</th>
+                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "NPA Category" %}</th>
+                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Prov. %" %}</th>
+                        <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Provision Amt" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for loan in loans %}
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-3 py-2 font-mono text-gray-900">{{ loan.loan_no }}</td>
-                        <td class="px-3 py-2 text-gray-900">{{ loan.member.name }}</td>
-                        <td class="px-3 py-2 text-right text-gray-700">{{ loan.disbursed_amount|default:loan.approved_amount|floatformat:2 }}</td>
-                        <td class="px-3 py-2 text-right font-medium text-gray-900">{{ loan.outstanding_principal|floatformat:2 }}</td>
-                        <td class="px-3 py-2 text-right text-gray-700">{{ loan.bal_interest|floatformat:2 }}</td>
-                        <td class="px-3 py-2 text-right text-gray-700">{{ loan.bal_penal|floatformat:2 }}</td>
-                        <td class="px-3 py-2 text-right text-gray-700">{{ loan.overdue_days }}</td>
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                        <td class="px-3 py-2 font-mono text-gray-900 dark:text-gray-100">{{ loan.loan_no }}</td>
+                        <td class="px-3 py-2 text-gray-900 dark:text-gray-100">{{ loan.member.name }}</td>
+                        <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-300">{{ loan.disbursed_amount|default:loan.approved_amount|floatformat:2 }}</td>
+                        <td class="px-3 py-2 text-right font-medium text-gray-900 dark:text-gray-100">{{ loan.outstanding_principal|floatformat:2 }}</td>
+                        <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-300">{{ loan.bal_interest|floatformat:2 }}</td>
+                        <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-300">{{ loan.bal_penal|floatformat:2 }}</td>
+                        <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-300">{{ loan.overdue_days }}</td>
                         <td class="px-3 py-2">
                             {% if loan.computed_category == 'standard' %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Standard</span>
                             {% elif loan.computed_category == 'sub_standard' %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Sub-Standard</span>
@@ -173,8 +147,8 @@
                             {% elif loan.computed_category == 'loss' %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-600 text-white">Loss</span>
                             {% endif %}
                         </td>
-                        <td class="px-3 py-2 text-right text-gray-700">{{ loan.computed_provision_pct }}%</td>
-                        <td class="px-3 py-2 text-right font-medium text-gray-900">{{ loan.computed_provision_amt|floatformat:2 }}</td>
+                        <td class="px-3 py-2 text-right text-gray-700 dark:text-gray-300">{{ loan.computed_provision_pct }}%</td>
+                        <td class="px-3 py-2 text-right font-medium text-gray-900 dark:text-gray-100">{{ loan.computed_provision_amt|floatformat:2 }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -184,11 +158,11 @@
     {% endfor %}
 
     {% else %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-10 text-center">
-        <svg class="mx-auto h-12 w-12 text-gray-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-        <h3 class="text-sm font-semibold text-gray-700 mb-1">{% trans "No Active Loans to Classify" %}</h3>
-        <p class="text-sm text-gray-500 max-w-md mx-auto">{% trans "NPA classification runs on disbursed loans only. Currently all imported loans are marked as closed." %}</p>
-        <p class="text-xs text-gray-400 mt-2">{% trans "Once new loans are disbursed, use the Reclassify NPA button above to run the classification." %}</p>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-10 text-center">
+        <svg class="mx-auto h-12 w-12 text-gray-300 dark:text-gray-600 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{% trans "No Active Loans to Classify" %}</h3>
+        <p class="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">{% trans "NPA classification runs on disbursed loans only. Currently all imported loans are marked as closed." %}</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-2">{% trans "Once new loans are disbursed, use the Reclassify NPA button above to run the classification." %}</p>
     </div>
     {% endif %}
 </div>

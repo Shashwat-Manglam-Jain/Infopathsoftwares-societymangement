@@ -432,18 +432,18 @@ def reupdate_gl_balance(request):
     if request.method == 'POST':
         results = []
         heads = ChartOfAccounts.objects.filter(is_active=True, allow_transactions=True)
+        gl_map = {}
+        for row in JournalLine.objects.filter(
+            journal_entry__is_reversed=False,
+            journal_entry__is_posted=True,
+        ).values('gl_account_id').annotate(
+            total_debit=Sum('debit_amount', default=Decimal('0')),
+            total_credit=Sum('credit_amount', default=Decimal('0')),
+        ):
+            gl_map[row['gl_account_id']] = (row['total_debit'], row['total_credit'])
         with transaction.atomic():
             for head in heads:
-                totals = JournalLine.objects.filter(
-                    gl_account=head,
-                    journal_entry__is_reversed=False,
-                    journal_entry__is_posted=True,
-                ).aggregate(
-                    total_debit=Sum('debit_amount', default=Decimal('0')),
-                    total_credit=Sum('credit_amount', default=Decimal('0')),
-                )
-                total_dr = totals['total_debit']
-                total_cr = totals['total_credit']
+                total_dr, total_cr = gl_map.get(head.pk, (Decimal('0'), Decimal('0')))
                 if head.account_group in ('asset', 'expense'):
                     expected = head.opening_balance + total_dr - total_cr
                 else:

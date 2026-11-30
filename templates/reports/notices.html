@@ -4,33 +4,34 @@
 {% block title %}{% trans "Notices" %} — InfoSociety{% endblock %}
 {% block page_title %}{% trans "Notices" %}{% endblock %}
 
+{% block extra_head %}
+<style>
+@media print {
+    .no-print { display: none !important; }
+    .print-only { display: block !important; }
+    body { font-size: 12px; }
+    nav, header, aside { display: none !important; }
+}
+.print-only { display: none; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="space-y-4">
 
-    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
-        <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <div class="flex-1">
-            <h3 class="text-sm font-semibold text-blue-800">{% trans "Notice Printing" %}</h3>
-            <p class="text-xs text-blue-700 mt-0.5">{% trans "Generate and print loan recovery notices, overdue reminders, and deposit maturity intimations. Select notice type, filter by overdue days, and bulk print for dispatch." %}</p>
-        </div>
-        <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-    </div>
-
-    <div>
-        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+    <div class="no-print">
+        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300 font-medium">
             <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             {% trans "All Reports" %}
         </a>
     </div>
 
 <!-- Filter Bar -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-4">
         <form method="get" class="flex flex-wrap items-end gap-4">
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Notice Type" %}</label>
-                <select name="type" onchange="this.form.submit()" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Notice Type" %}</label>
+                <select name="type" onchange="this.form.submit()" class="border border-gray-300 dark:border-gray-600 rounded px-2.5 py-1.5 text-sm dark:bg-gray-700 dark:text-white focus:ring-primary-500 focus:border-primary-500">
                     <option value="balance_confirmation" {% if notice_type == 'balance_confirmation' %}selected{% endif %}>{% trans "Balance Confirmation Certificate" %}</option>
                     <option value="fd_maturity" {% if notice_type == 'fd_maturity' %}selected{% endif %}>{% trans "FD Maturity / Renewal Notice" %}</option>
                     <option value="dividend_certificate" {% if notice_type == 'dividend_certificate' %}selected{% endif %}>{% trans "Dividend Certificate" %}</option>
@@ -39,8 +40,8 @@
 
             {% if notice_type == 'balance_confirmation' %}
             <div class="flex-1 min-w-[200px]">
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Member" %}</label>
-                <select name="member" onchange="this.form.submit()" class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Member" %}</label>
+                <select name="member" onchange="this.form.submit()" class="w-full border border-gray-300 dark:border-gray-600 rounded px-2.5 py-1.5 text-sm dark:bg-gray-700 dark:text-white focus:ring-primary-500 focus:border-primary-500">
                     <option value="">{% trans "— Select Member —" %}</option>
                     {% for m in members %}
                     <option value="{{ m.pk }}" {% if selected_member == m.pk|stringformat:"d" %}selected{% endif %}>{{ m.member_no }} — {{ m.name }}</option>
@@ -51,30 +52,30 @@
 
             {% if notice_type == 'fd_maturity' %}
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Maturing in (days)" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Maturing in (days)" %}</label>
                 <input type="number" name="days" value="{{ days|default:30 }}" min="1" max="365"
                        onchange="this.form.submit()"
-                       class="w-32 border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                       class="w-32 border border-gray-300 dark:border-gray-600 rounded px-2.5 py-1.5 text-sm dark:bg-gray-700 dark:text-white focus:ring-primary-500 focus:border-primary-500">
             </div>
             {% endif %}
 
             {% if notice_type == 'dividend_certificate' %}
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "From Date" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "From Date" %}</label>
                 <input type="date" name="from_date" value="{{ from_date }}"
                        onchange="this.form.submit()"
-                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                       class="border border-gray-300 dark:border-gray-600 rounded px-2.5 py-1.5 text-sm dark:bg-gray-700 dark:text-white focus:ring-primary-500 focus:border-primary-500">
             </div>
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "To Date" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "To Date" %}</label>
                 <input type="date" name="to_date" value="{{ to_date }}"
                        onchange="this.form.submit()"
-                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                       class="border border-gray-300 dark:border-gray-600 rounded px-2.5 py-1.5 text-sm dark:bg-gray-700 dark:text-white focus:ring-primary-500 focus:border-primary-500">
             </div>
             {% endif %}
 
             {% if member or fds or dividend_txns %}
-            <button type="button" onclick="window.print()" class="px-4 py-1.5 bg-gray-600 text-white text-sm font-medium rounded-lg hover:bg-gray-700 shadow-sm print:hidden">
+            <button type="button" onclick="window.print()" class="px-4 py-1.5 bg-gray-600 dark:bg-gray-500 text-white text-sm font-medium rounded-lg hover:bg-gray-700 dark:hover:bg-gray-400 shadow-sm print:hidden">
                 {% trans "Print" %}
             </button>
             {% endif %}
@@ -83,10 +84,10 @@
 
     <!-- Balance Confirmation Certificate -->
     {% if notice_type == 'balance_confirmation' and member %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 print:shadow-none print:border-none">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8 print:shadow-none print:border-none">
         <div class="text-center mb-6 border-b pb-4">
-            <h3 class="text-lg font-bold text-gray-900">{% trans "Balance Confirmation Certificate" %}</h3>
-            <p class="text-sm text-gray-600 mt-1">{% trans "As on" %} {{ today|date:"d M Y" }}</p>
+            <h3 class="text-lg font-bold text-gray-900 dark:text-gray-100">{% trans "Balance Confirmation Certificate" %}</h3>
+            <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">{% trans "As on" %} {{ today|date:"d M Y" }}</p>
         </div>
 
         <div class="mb-6">
@@ -96,9 +97,9 @@
         </div>
 
         <div class="overflow-x-auto">
-        <table class="min-w-full text-sm border border-gray-300">
+        <table class="min-w-full text-sm border border-gray-300 dark:border-gray-600">
             <thead>
-                <tr class="bg-gray-100">
+                <tr class="bg-gray-100 dark:bg-gray-800">
                     <th class="px-4 py-2 text-left border-b">{% trans "Account Type" %}</th>
                     <th class="px-4 py-2 text-left border-b">{% trans "Account No." %}</th>
                     <th class="px-4 py-2 text-right border-b">{% trans "Balance (₹)" %}</th>
@@ -118,11 +119,11 @@
 
         <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div>
-                <p class="text-gray-500">{% trans "Date:" %} _______________</p>
+                <p class="text-gray-500 dark:text-gray-400">{% trans "Date:" %} _______________</p>
             </div>
             <div class="text-right">
-                <p class="text-gray-500">{% trans "Authorized Signatory" %}</p>
-                <p class="mt-8 text-gray-500">___________________</p>
+                <p class="text-gray-500 dark:text-gray-400">{% trans "Authorized Signatory" %}</p>
+                <p class="mt-8 text-gray-500 dark:text-gray-400">___________________</p>
             </div>
         </div>
     </div>
@@ -130,26 +131,26 @@
 
     <!-- FD Maturity Notice -->
     {% if notice_type == 'fd_maturity' and fds %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div class="px-5 py-4 border-b border-gray-200">
-            <h3 class="text-base font-semibold text-gray-900">{% trans "FDs Maturing within" %} {{ days }} {% trans "Days" %}</h3>
-            <p class="text-sm text-gray-500">{{ fds|length }} deposit{{ fds|length|pluralize }}</p>
+            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">{% trans "FDs Maturing within" %} {{ days }} {% trans "Days" %}</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ fds|length }} deposit{{ fds|length|pluralize }}</p>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 text-sm">
-                <thead class="bg-gray-50">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "FD No." %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Amount" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Rate %" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Maturity Date" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Maturity Amount" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "FD No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Amount" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Rate %" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Maturity Date" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Maturity Amount" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for fd in fds %}
-                    <tr class="hover:bg-gray-50">
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                         <td class="px-4 py-3 font-mono">{{ fd.fd_no }}</td>
                         <td class="px-4 py-3">{{ fd.member.name }}</td>
                         <td class="px-4 py-3 text-right">{{ fd.deposit_amount|floatformat:2 }}</td>
@@ -163,37 +164,39 @@
         </div>
     </div>
     {% elif notice_type == 'fd_maturity' and not fds %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-sm text-gray-400">
-        {% trans "No FDs maturing in the specified period." %}
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-12 text-center">
+        <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-3">{% trans "No FDs maturing in this period" %}</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Try increasing the number of days." %}</p>
     </div>
     {% endif %}
 
     <!-- Dividend Certificate -->
     {% if notice_type == 'dividend_certificate' and dividend_txns %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
         <div class="px-5 py-4 border-b border-gray-200">
-            <h3 class="text-base font-semibold text-gray-900">{% trans "Dividend Certificates" %}</h3>
-            <p class="text-sm text-gray-500">{{ from_date }} to {{ to_date }}</p>
+            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">{% trans "Dividend Certificates" %}</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ from_date }} to {{ to_date }}</p>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 text-sm">
-                <thead class="bg-gray-50">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member No." %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Date" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Shares" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Dividend Amount" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Member No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Date" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Shares" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Dividend Amount" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for t in dividend_txns %}
-                    <tr class="hover:bg-gray-50">
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                         <td class="px-4 py-3">{{ t.member.name }}</td>
                         <td class="px-4 py-3 font-mono">{{ t.member.member_no }}</td>
                         <td class="px-4 py-3">{{ t.txn_date|date:"d M Y" }}</td>
                         <td class="px-4 py-3 text-right">{{ t.shares_count }}</td>
-                        <td class="px-4 py-3 text-right font-medium text-green-700">₹{{ t.amount|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-right font-medium text-green-700 dark:text-green-400">₹{{ t.amount|floatformat:2 }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -201,18 +204,12 @@
         </div>
     </div>
     {% elif notice_type == 'dividend_certificate' and from_date and to_date and not dividend_txns %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-sm text-gray-400">
-        {% trans "No dividend transactions found in this period." %}
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-12 text-center">
+        <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-3">{% trans "No dividend transactions found" %}</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Try selecting a different date range." %}</p>
     </div>
     {% endif %}
 
 </div>
-
-<style>
-    @media print {
-        nav, .print\\:hidden, header, aside { display: none !important; }
-        .print\\:shadow-none { box-shadow: none !important; }
-        .print\\:border-none { border: none !important; }
-    }
-</style>
 {% endblock %}

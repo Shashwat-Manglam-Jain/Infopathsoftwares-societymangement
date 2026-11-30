@@ -4,33 +4,33 @@
 {% block title %}{% trans "Current Balance Reports" %} — InfoSociety{% endblock %}
 {% block page_title %}{% trans "Current Balance Reports" %}{% endblock %}
 
+{% block extra_head %}
+<style>
+@media print {
+    .no-print { display: none !important; }
+    .print-only { display: block !important; }
+    body { font-size: 12px; }
+}
+.print-only { display: none; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="space-y-4">
 
-    <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
-        <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <div class="flex-1">
-            <h3 class="text-sm font-semibold text-blue-800">{% trans "Current Balance Reports" %}</h3>
-            <p class="text-xs text-blue-700 mt-0.5">{% trans "View real-time balances across all account types — savings, current, security deposits, loans, and shares. Export account-wise or summary balances for any branch." %}</p>
-        </div>
-        <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-    </div>
-
-    <div>
-        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+    <div class="no-print">
+        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300 font-medium">
             <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             {% trans "All Reports" %}
         </a>
     </div>
 
     <!-- Filter Bar -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-4">
         <form method="get" class="flex flex-wrap items-end gap-4">
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Report Type" %}</label>
-                <select name="type" onchange="this.form.submit()" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Report Type" %}</label>
+                <select name="type" onchange="this.form.submit()" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     <option value="nil_balance" {% if report_type == 'nil_balance' %}selected{% endif %}>{% trans "Nil Balance Accounts" %}</option>
                     <option value="non_operated" {% if report_type == 'non_operated' %}selected{% endif %}>{% trans "Non-Operated (6+ months)" %}</option>
                     <option value="dormant" {% if report_type == 'dormant' %}selected{% endif %}>{% trans "Dormant Accounts" %}</option>
@@ -42,9 +42,9 @@
             </div>
             {% if report_type == 'jotting' %}
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "GL Account Code" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "GL Account Code" %}</label>
                 <input type="text" name="gl_code" value="{{ gl_code }}" placeholder="e.g. 2001"
-                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 w-32">
+                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white w-32">
             </div>
             <div>
                 <button type="submit" class="px-4 py-1.5 bg-primary-600 text-white rounded text-sm font-medium hover:bg-primary-700">{% trans "Show" %}</button>
@@ -52,16 +52,16 @@
             {% endif %}
             {% if report_type == 'balance_range' %}
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Min Amount" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Min Amount" %}</label>
                 <input type="number" name="min_amount" value="{{ min_amount }}" step="0.01" placeholder="0.00"
                        onchange="this.form.submit()"
-                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 w-32">
+                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white w-32">
             </div>
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Max Amount" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Max Amount" %}</label>
                 <input type="number" name="max_amount" value="{{ max_amount }}" step="0.01" placeholder="999999.00"
                        onchange="this.form.submit()"
-                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 w-32">
+                       class="border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white w-32">
             </div>
             {% endif %}
             {% include "includes/export_csv.html" %}
@@ -70,25 +70,25 @@
 
     <!-- Balance By Type Summary -->
     {% if report_type == 'balance_by_type' and type_summary %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="px-5 py-4 border-b border-gray-200">
-            <h3 class="text-base font-semibold text-gray-900">{% trans "Balance Summary by Account Type" %}</h3>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">{% trans "Balance Summary by Account Type" %}</h3>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Account Type" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Count" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Total Balance" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Account Type" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Count" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Total Balance" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for row in type_summary %}
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-3 text-sm font-medium text-gray-900">{{ row.account_type|title }}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-700">{{ row.count }}</td>
-                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ row.total|floatformat:2 }}</td>
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                        <td class="px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">{{ row.account_type|title }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">{{ row.count }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-gray-100">{{ row.total|floatformat:2 }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -99,9 +99,9 @@
 
     <!-- Account List Table -->
     {% if accounts is not None and report_type != 'balance_by_type' %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-            <h3 class="text-base font-semibold text-gray-900">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">
                 {% if report_type == 'nil_balance' %}{% trans "Nil Balance Accounts" %}
                 {% elif report_type == 'non_operated' %}{% trans "Non-Operated Accounts (6+ months)" %}
                 {% elif report_type == 'dormant' %}{% trans "Dormant Accounts" %}
@@ -110,27 +110,27 @@
                 {% elif report_type == 'jotting' %}{% trans "Current Balance (Jotting)" %}
                 {% endif %}
             </h3>
-            <span class="text-sm text-gray-500">{{ accounts|length }} account{{ accounts|length|pluralize }}</span>
+            <span class="text-sm text-gray-500 dark:text-gray-400">{{ accounts|length }} account{{ accounts|length|pluralize }}</span>
         </div>
         {% if accounts %}
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Account No." %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Type" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Status" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Balance" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Last Transaction" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Account No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Type" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Status" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Balance" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Last Transaction" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for acct in accounts %}
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-3 text-sm font-mono text-gray-900">{{ acct.account_no }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ acct.member.name }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-600">{{ acct.get_account_type_display }}</td>
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                        <td class="px-4 py-3 text-sm font-mono text-gray-900 dark:text-gray-100">{{ acct.account_no }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ acct.member.name }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ acct.get_account_type_display }}</td>
                         <td class="px-4 py-3 text-sm">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
                                 {% if acct.status == 'active' %}bg-green-100 text-green-800
@@ -140,44 +140,48 @@
                                 {{ acct.get_status_display }}
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ acct.current_balance|floatformat:2 }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-600">{{ acct.last_txn|date:"d M Y"|default:"Never" }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-gray-100">{{ acct.current_balance|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{{ acct.last_txn|date:"d M Y"|default:"Never" }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         {% else %}
-        <div class="px-5 py-8 text-center text-sm text-gray-400">{% trans "No accounts found for this criteria." %}</div>
+        <div class="px-5 py-12 text-center">
+            <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+            <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-3">{% trans "No accounts found" %}</p>
+            <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Try selecting a different account type or branch." %}</p>
+        </div>
         {% endif %}
     </div>
     {% endif %}
 
     <!-- Loan Accounts for Jotting -->
     {% if loan_accounts %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-            <h3 class="text-base font-semibold text-gray-900">{% trans "Loan Account Balances (Jotting)" %}</h3>
-            <span class="text-sm text-gray-500">{{ loan_accounts|length }} account{{ loan_accounts|length|pluralize }}</span>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">{% trans "Loan Account Balances (Jotting)" %}</h3>
+            <span class="text-sm text-gray-500 dark:text-gray-400">{{ loan_accounts|length }} account{{ loan_accounts|length|pluralize }}</span>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Loan No." %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Member" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Sanctioned" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase">{% trans "Outstanding" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">{% trans "Status" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Loan No." %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Sanctioned" %}</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Outstanding" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Status" %}</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     {% for loan in loan_accounts %}
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-3 text-sm font-mono text-gray-900">{{ loan.loan_no }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ loan.member.name }}</td>
-                        <td class="px-4 py-3 text-sm text-right text-gray-700">{{ loan.sanctioned_amount|floatformat:2 }}</td>
-                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900">{{ loan.outstanding_balance|floatformat:2 }}</td>
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
+                        <td class="px-4 py-3 text-sm font-mono text-gray-900 dark:text-gray-100">{{ loan.loan_no }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ loan.member.name }}</td>
+                        <td class="px-4 py-3 text-sm text-right text-gray-700 dark:text-gray-300">{{ loan.sanctioned_amount|floatformat:2 }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium text-gray-900 dark:text-gray-100">{{ loan.outstanding_balance|floatformat:2 }}</td>
                         <td class="px-4 py-3 text-sm">
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
                                 {% if loan.status == 'active' %}bg-green-100 text-green-800
