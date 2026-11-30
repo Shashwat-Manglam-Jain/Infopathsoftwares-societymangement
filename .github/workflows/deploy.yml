@@ -31,7 +31,14 @@ jobs:
             set -a; source .env; set +a
             pip install -r requirements.txt
             python manage.py migrate_schemas --shared
-            python manage.py migrate_schemas --tenant
+            for schema in $(python manage.py shell -c "
+            from django_tenants.utils import get_tenant_model
+            for t in get_tenant_model().objects.exclude(schema_name='public'):
+                print(t.schema_name)
+            "); do
+              echo "Migrating tenant: $schema"
+              python manage.py migrate_schemas --schema "$schema"
+            done
             python manage.py collectstatic --noinput || echo "WARNING: collectstatic failed, continuing deploy"
             if ! diff -q infrastructure/nginx.conf /etc/nginx/sites-available/society 2>/dev/null; then
               sudo cp infrastructure/nginx.conf /etc/nginx/sites-available/society
