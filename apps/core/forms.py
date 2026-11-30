@@ -16,5 +16,3 @@ class JointAccountHolderForm(forms.ModelForm):
             'phone': forms.TextInput(attrs={'class': _tw, 'placeholder': 'Phone number'}),
             'pincode': forms.TextInput(attrs={'class': _tw, 'placeholder': 'Pincode'}),
         }
-
-
