@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('accounting', '0013_alter_chartofaccounts_account_group'),
         ('branches', '0002_branch_address_line_2_branch_country_and_more'),

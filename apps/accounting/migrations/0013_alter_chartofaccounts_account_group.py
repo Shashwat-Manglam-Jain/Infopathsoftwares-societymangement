@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('accounting', '0012_add_cheque_upi_payment_modes'),
     ]
@@ -13,6 +12,16 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='chartofaccounts',
             name='account_group',
-            field=models.CharField(choices=[('asset', 'Asset'), ('liability', 'Liability'), ('income', 'Income'), ('expense', 'Expense'), ('equity', 'Equity')], db_index=True, max_length=10),
+            field=models.CharField(
+                choices=[
+                    ('asset', 'Asset'),
+                    ('liability', 'Liability'),
+                    ('income', 'Income'),
+                    ('expense', 'Expense'),
+                    ('equity', 'Equity'),
+                ],
+                db_index=True,
+                max_length=10,
+            ),
         ),
     ]

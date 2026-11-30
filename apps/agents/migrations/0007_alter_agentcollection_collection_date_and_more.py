@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('agents', '0006_alter_agent_status_alter_agentcollection_status_and_more'),
     ]

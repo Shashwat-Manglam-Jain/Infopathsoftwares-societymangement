@@ -116,8 +116,14 @@ def import_head_master(ws, _branch):
     objects_to_create = []
     objects_to_update = []
     update_fields = [
-        'name', 'head_name_regional', 'account_group', 'related_table_name',
-        'allow_transactions', 'opening_balance', 'is_active', 'sub_group',
+        'name',
+        'head_name_regional',
+        'account_group',
+        'related_table_name',
+        'allow_transactions',
+        'opening_balance',
+        'is_active',
+        'sub_group',
     ]
 
     for row_num, vals in rows:
@@ -200,9 +206,20 @@ def import_customer_master(ws, branch, user):
     to_create = []
     to_update = []
     update_fields = [
-        'branch', 'name', 'prefix', 'address', 'phone', 'pincode', 'city',
-        'occupation', 'join_date', 'is_director', 'is_employee',
-        'is_nominal_member', 'status', 'created_by',
+        'branch',
+        'name',
+        'prefix',
+        'address',
+        'phone',
+        'pincode',
+        'city',
+        'occupation',
+        'join_date',
+        'is_director',
+        'is_employee',
+        'is_nominal_member',
+        'status',
+        'created_by',
     ]
 
     for i, row in enumerate(ws.iter_rows(values_only=True), 1):
@@ -308,8 +325,15 @@ def import_savings_accounts(ws, branch, user):
     to_create = []
     to_update = []
     update_fields = [
-        'member', 'branch', 'account_type', 'ownership_type', 'gl_head',
-        'opening_date', 'current_balance', 'status', 'created_by',
+        'member',
+        'branch',
+        'account_type',
+        'ownership_type',
+        'gl_head',
+        'opening_date',
+        'current_balance',
+        'status',
+        'created_by',
     ]
 
     for i, row in enumerate(ws.iter_rows(values_only=True), 1):
@@ -396,9 +420,17 @@ def import_deposits(ws, branch, user, *, account_balances=None):
     to_create = []
     to_update = []
     update_fields = [
-        'member', 'branch', 'gl_head', 'deposit_amount', 'interest_rate',
-        'start_date', 'maturity_date', 'tenure_days', 'maturity_amount',
-        'status', 'created_by',
+        'member',
+        'branch',
+        'gl_head',
+        'deposit_amount',
+        'interest_rate',
+        'start_date',
+        'maturity_date',
+        'tenure_days',
+        'maturity_amount',
+        'status',
+        'created_by',
     ]
 
     for i, row in enumerate(ws.iter_rows(values_only=True), 1):
@@ -536,11 +568,24 @@ def import_loans(ws, branch, user, *, account_balances=None):
     to_create = []
     to_update = []
     update_fields = [
-        'member', 'branch', 'loan_product', 'gl_head', 'applied_date',
-        'applied_amount', 'approved_date', 'approved_amount', 'disbursed_date',
-        'disbursed_amount', 'interest_rate', 'penal_interest_rate',
-        'tenure_months', 'emi_amount', 'loan_expiry_date',
-        'outstanding_principal', 'status', 'created_by',
+        'member',
+        'branch',
+        'loan_product',
+        'gl_head',
+        'applied_date',
+        'applied_amount',
+        'approved_date',
+        'approved_amount',
+        'disbursed_date',
+        'disbursed_amount',
+        'interest_rate',
+        'penal_interest_rate',
+        'tenure_months',
+        'emi_amount',
+        'loan_expiry_date',
+        'outstanding_principal',
+        'status',
+        'created_by',
     ]
 
     for i, row in enumerate(ws.iter_rows(values_only=True), 1):
@@ -659,8 +704,13 @@ def import_agents(ws, branch, user):
     to_create = []
     to_update = []
     update_fields = [
-        'agent_code', 'branch', 'savings_account', 'joining_date',
-        'phone', 'status', 'created_by',
+        'agent_code',
+        'branch',
+        'savings_account',
+        'joining_date',
+        'phone',
+        'status',
+        'created_by',
     ]
 
     for i, row in enumerate(ws.iter_rows(values_only=True), 1):
@@ -757,9 +807,18 @@ def import_pigmmy_accounts(ws, branch, user):
     to_create = []
     to_update = []
     update_fields = [
-        'member', 'branch', 'agent', 'client_type', 'deposit_type',
-        'installment_amount', 'deposit_period_months', 'interest_rate',
-        'opening_date', 'maturity_date', 'status', 'created_by',
+        'member',
+        'branch',
+        'agent',
+        'client_type',
+        'deposit_type',
+        'installment_amount',
+        'deposit_period_months',
+        'interest_rate',
+        'opening_date',
+        'maturity_date',
+        'status',
+        'created_by',
     ]
 
     for i, row in enumerate(ws.iter_rows(values_only=True), 1):
@@ -879,10 +938,7 @@ def import_shares(ws, branch, user):
     config = ShareConfig.objects.filter(is_active=True).first()
     face_value = config.face_value_per_share if config else Decimal('100')
     members_by_no = {m.member_no: m for m in Member.objects.all()}
-    existing_holdings = {
-        sh.member_id: sh
-        for sh in ShareHolding.objects.filter(status='active')
-    }
+    existing_holdings = {sh.member_id: sh for sh in ShareHolding.objects.filter(status='active')}
 
     to_create = []
     to_bulk_update = []
@@ -929,16 +985,18 @@ def import_shares(ws, branch, user):
                 existing.status = status
                 to_bulk_update.append(existing)
             else:
-                to_create.append(ShareHolding(
-                    member=member,
-                    branch=branch,
-                    share_count=share_count,
-                    face_value_per_share=face_value,
-                    total_amount=balance,
-                    purchase_date=purchase_date,
-                    status=status,
-                    created_by=user,
-                ))
+                to_create.append(
+                    ShareHolding(
+                        member=member,
+                        branch=branch,
+                        share_count=share_count,
+                        face_value_per_share=face_value,
+                        total_amount=balance,
+                        purchase_date=purchase_date,
+                        status=status,
+                        created_by=user,
+                    )
+                )
         except Exception as e:
             errors.append(f'Row {i} (shares member {member_no}): {e}')
 

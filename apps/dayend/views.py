@@ -433,12 +433,16 @@ def reupdate_gl_balance(request):
         results = []
         heads = ChartOfAccounts.objects.filter(is_active=True, allow_transactions=True)
         gl_map = {}
-        for row in JournalLine.objects.filter(
-            journal_entry__is_reversed=False,
-            journal_entry__is_posted=True,
-        ).values('gl_account_id').annotate(
-            total_debit=Sum('debit_amount', default=Decimal('0')),
-            total_credit=Sum('credit_amount', default=Decimal('0')),
+        for row in (
+            JournalLine.objects.filter(
+                journal_entry__is_reversed=False,
+                journal_entry__is_posted=True,
+            )
+            .values('gl_account_id')
+            .annotate(
+                total_debit=Sum('debit_amount', default=Decimal('0')),
+                total_credit=Sum('credit_amount', default=Decimal('0')),
+            )
         ):
             gl_map[row['gl_account_id']] = (row['total_debit'], row['total_credit'])
         with transaction.atomic():

@@ -7,13 +7,12 @@ import uuid
 import openpyxl
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import cache_control
-
-from django.contrib.auth.decorators import login_required
 
 from apps.accounts.permissions import admin_required
 
