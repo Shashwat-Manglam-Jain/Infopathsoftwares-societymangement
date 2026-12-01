@@ -333,3 +333,27 @@ def rollback_collection(collection, user):
     collection.save(update_fields=['status', 'reconciled_by'])
 
     return total_amount
+
+
+def calculate_agent_commission(agent, month_start, month_end):
+    total = PigmmyTransaction.objects.filter(
+        collected_by=agent,
+        txn_date__gte=month_start,
+        txn_date__lte=month_end,
+        is_reversed=False,
+    ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+
+    commission = (total * agent.commission_rate / 100).quantize(Decimal('0.01'))
+
+    tds = Decimal('0.00')
+    yearly_commission = commission * 12
+    if yearly_commission > Decimal('15000'):
+        tds = (commission * Decimal('0.10')).quantize(Decimal('0.01'))
+
+    return {
+        'total_collection': total,
+        'commission_rate': agent.commission_rate,
+        'commission_amount': commission,
+        'tds_amount': tds,
+        'net_amount': commission - tds,
+    }

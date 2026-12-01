@@ -1,4 +1,5 @@
-from decimal import Decimal
+import calendar
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 
@@ -40,6 +41,86 @@ def deposit(
         )
 
         _create_deposit_journal(account, amount, branch, user, txn)
+        return txn
+
+
+def withdraw(account, amount, branch, user, payment_mode='cash', narration=''):
+    amount = Decimal(str(amount))
+    if account.status != 'active':
+        raise ValueError('Account is not active')
+    if amount <= 0:
+        raise ValueError('Amount must be positive')
+
+    with transaction.atomic():
+        account = SavingsAccount.objects.select_for_update().get(pk=account.pk)
+        if account.current_balance - amount < account.minimum_balance:
+            raise ValueError(f'Insufficient balance. Minimum balance: {account.minimum_balance}')
+        account.current_balance -= amount
+        account.save(update_fields=['current_balance', 'updated_at'])
+
+        txn_date = get_transaction_date(branch)
+        receipt_no = _generate_receipt_no(branch, 'withdrawal')
+        txn = AccountTransaction.objects.create(
+            account=account,
+            branch=branch,
+            txn_date=txn_date,
+            value_date=txn_date,
+            txn_type='withdrawal',
+            amount=amount,
+            running_balance=account.current_balance,
+            narration=narration or 'Cash withdrawal',
+            receipt_no=receipt_no,
+            payment_mode=payment_mode,
+            created_by=user,
+        )
+
+        _create_withdrawal_journal(account, amount, branch, user, txn)
+        return txn
+
+
+def calculate_daily_interest(account, for_date):
+    if account.current_balance <= 0 or account.interest_rate <= 0:
+        return Decimal('0.00')
+
+    year = for_date.year
+    days_in_year = Decimal(str(366 if calendar.isleap(year) else 365))
+    daily_rate = account.interest_rate / (Decimal('100') * days_in_year)
+    interest = (account.current_balance * daily_rate).quantize(
+        Decimal('0.01'),
+        rounding=ROUND_HALF_UP,
+    )
+    return interest
+
+
+def post_interest(account, from_date, to_date, user):
+    if account.status != 'active':
+        raise ValueError('Account is not active')
+
+    with transaction.atomic():
+        account = SavingsAccount.objects.select_for_update().get(pk=account.pk)
+        total_interest = (account.accrued_interest or Decimal('0')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        if total_interest <= 0:
+            return None
+
+        account.current_balance += total_interest
+        account.accrued_interest = Decimal('0')
+        account.last_interest_posted_date = to_date
+        account.save(update_fields=['current_balance', 'accrued_interest', 'last_interest_posted_date', 'updated_at'])
+
+        txn = AccountTransaction.objects.create(
+            account=account,
+            branch=account.branch,
+            txn_date=to_date,
+            value_date=to_date,
+            txn_type='interest_credit',
+            amount=total_interest,
+            running_balance=account.current_balance,
+            narration=f'Interest credit {from_date} to {to_date}',
+            payment_mode='transfer',
+            created_by=user,
+        )
+
+        _create_interest_journal(account, total_interest, account.branch, user, txn)
         return txn
 
 
@@ -122,6 +203,50 @@ def _create_deposit_journal(account, amount, branch, user, txn):
         ],
         user=user,
         reference_type='savings_txn',
+        reference_id=txn.pk,
+        is_posted=False,
+    )
+
+
+def _create_withdrawal_journal(account, amount, branch, user, txn):
+    from apps.accounting.services import create_journal_entry
+    from apps.core.gl_utils import get_account_gl_code
+
+    savings_code = get_account_gl_code(account, 'saving', '2001')
+    create_journal_entry(
+        entry_date=txn.txn_date,
+        voucher_type='payment',
+        branch=branch,
+        narration=f'Withdrawal from {account.account_no}',
+        lines=[
+            {'account_code': savings_code, 'debit': amount, 'credit': Decimal('0')},
+            {'account_code': _get_cash_code(branch), 'debit': Decimal('0'), 'credit': amount},
+        ],
+        user=user,
+        reference_type='savings_txn',
+        reference_id=txn.pk,
+        is_posted=False,
+    )
+
+
+def _create_interest_journal(account, amount, branch, user, txn):
+    from apps.accounting.services import create_journal_entry
+    from apps.core.gl_utils import get_account_gl_code, get_gl_code, get_interest_head_code
+
+    savings_code = get_account_gl_code(account, 'saving', '2001')
+    gl_head = account.gl_head if hasattr(account, 'gl_head') and account.gl_head_id else None
+    interest_expense_code = get_interest_head_code(gl_head, get_gl_code('interest_paid', '4001'))
+    create_journal_entry(
+        entry_date=txn.txn_date,
+        voucher_type='journal',
+        branch=branch,
+        narration=f'Interest on savings {account.account_no}',
+        lines=[
+            {'account_code': interest_expense_code, 'debit': amount, 'credit': Decimal('0')},
+            {'account_code': savings_code, 'debit': Decimal('0'), 'credit': amount},
+        ],
+        user=user,
+        reference_type='interest_posting',
         reference_id=txn.pk,
         is_posted=False,
     )

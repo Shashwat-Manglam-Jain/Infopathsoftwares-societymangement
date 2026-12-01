@@ -221,6 +221,14 @@ def reject_journal_entry(entry, user):
     return entry
 
 
+def batch_post_entries(queryset, user):
+    posted_count = 0
+    for entry in queryset.filter(is_posted=False, is_reversed=False, is_rejected=False):
+        post_journal_entry(entry, user)
+        posted_count += 1
+    return posted_count
+
+
 def update_cashbook(branch, txn_date, receipt_amount=Decimal('0'), payment_amount=Decimal('0'), payment_mode='cash'):
     from django.db.models import F
 
