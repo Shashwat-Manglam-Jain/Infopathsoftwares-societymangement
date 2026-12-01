@@ -206,6 +206,44 @@ NOMINEE_MASTER_HEADERS = [
     ('nj_type', 'Type (N/J)', 'प्रकार (नॉमिनी/जॉइंट)', 'प्रकार (नॉमिनी/जॉइंट)'),
 ]
 
+LEDGER_MASTER_HEADERS = [
+    ('voucher_no', 'Voucher No', 'वाउचर क्र.', 'व्हाउचर क्र.'),
+    ('entry_date', 'Date', 'तिथि', 'तारीख'),
+    ('voucher_type', 'Type', 'प्रकार', 'प्रकार'),
+    ('gl_code', 'GL Code', 'जीएल कोड', 'जीएल कोड'),
+    ('gl_name', 'GL Head', 'जीएल खाता', 'जीएल खाते'),
+    ('debit_amount', 'Debit', 'नामे', 'नावे'),
+    ('credit_amount', 'Credit', 'जमा', 'जमा'),
+    ('payment_mode', 'Mode', 'माध्यम', 'माध्यम'),
+    ('narration', 'Narration', 'विवरण', 'वर्णन'),
+    ('account_number', 'Account No', 'खाता क्र.', 'खाते क्र.'),
+    ('cheque_no', 'Cheque No', 'चेक क्र.', 'चेक क्र.'),
+    ('cheque_date', 'Cheque Date', 'चेक तिथि', 'चेक तारीख'),
+    ('is_posted', 'Posted', 'पोस्ट', 'पोस्ट'),
+]
+
+CASHBOOK_MASTER_HEADERS = [
+    ('gl_code', 'GL Code', 'जीएल कोड', 'जीएल कोड'),
+    ('gl_name', 'GL Head', 'जीएल खाता', 'जीएल खाते'),
+    ('entry_date', 'Date', 'तिथि', 'तारीख'),
+    ('dr_cr', 'DR/CR', 'नामे/जमा', 'नावे/जमा'),
+    ('payment_mode', 'Mode', 'माध्यम', 'माध्यम'),
+    ('amount', 'Amount', 'राशि', 'रक्कम'),
+    ('narration', 'Narration', 'विवरण', 'वर्णन'),
+    ('voucher_no', 'Voucher No', 'वाउचर क्र.', 'व्हाउचर क्र.'),
+    ('cheque_no', 'Cheque No', 'चेक क्र.', 'चेक क्र.'),
+    ('is_posted', 'Posted', 'पोस्ट', 'पोस्ट'),
+]
+
+DAYEND_MASTER_HEADERS = [
+    ('processing_date', 'Date', 'तिथि', 'तारीख'),
+    ('status', 'Status', 'स्थिति', 'स्थिती'),
+    ('cashbook_posted', 'Cashbook Posted', 'कॅशबुक पोस्ट', 'कॅशबुक पोस्ट'),
+    ('run_by', 'Run By', 'द्वारा', 'द्वारे'),
+    ('completed_at', 'Completed At', 'पूर्ण तिथि', 'पूर्ण तारीख'),
+]
+
+
 # ---------------------------------------------------------------------------
 # Sheet definitions
 # ---------------------------------------------------------------------------
@@ -222,6 +260,9 @@ EXPORT_SHEETS = [
     'pigmmy_master',
     'guarantor_master',
     'nominee_master',
+    'ledger_master',
+    'cashbook_master',
+    'dayend_master',
 ]
 
 SHEET_CONFIG = {
@@ -236,6 +277,9 @@ SHEET_CONFIG = {
     'pigmmy_master': ('Pigmmy_master', 'Pigmmy Accounts', PIGMMY_MASTER_HEADERS),
     'guarantor_master': ('Guarantor_master', 'Guarantors', GUARANTOR_MASTER_HEADERS),
     'nominee_master': ('Nominee_master', 'Nominees', NOMINEE_MASTER_HEADERS),
+    'ledger_master': ('Ledger_master', 'Ledger Entries', LEDGER_MASTER_HEADERS),
+    'cashbook_master': ('Cashbook_master', 'Cashbook Entries', CASHBOOK_MASTER_HEADERS),
+    'dayend_master': ('Dayend_master', 'Day-End Records', DAYEND_MASTER_HEADERS),
 }
 
 
@@ -486,6 +530,75 @@ def _fetch_nominee_master():
         )
 
 
+def _fetch_ledger_master():
+    from apps.accounting.models import JournalLine
+
+    qs = JournalLine.objects.select_related('journal_entry', 'journal_entry__branch', 'gl_account').order_by(
+        'journal_entry__entry_date', 'journal_entry__voucher_no'
+    )
+    for obj in qs.iterator():
+        je = obj.journal_entry
+        yield (
+            je.voucher_no,
+            _fmt(je.entry_date),
+            je.voucher_type,
+            obj.gl_account.code if obj.gl_account_id else '',
+            obj.gl_account.name if obj.gl_account_id else '',
+            obj.debit_amount,
+            obj.credit_amount,
+            je.payment_mode,
+            obj.narration or je.narration,
+            obj.account_number,
+            je.cheque_no,
+            _fmt(je.cheque_date),
+            _fmt(je.is_posted),
+        )
+
+
+def _fetch_cashbook_master():
+    from apps.accounting.models import JournalEntry
+
+    qs = (
+        JournalEntry.objects.filter(is_posted=True, is_reversed=False)
+        .prefetch_related('lines', 'lines__gl_account')
+        .order_by('entry_date', 'voucher_no')
+    )
+    for je in qs.iterator(chunk_size=500):
+        for line in je.lines.all():
+            if line.debit_amount > 0:
+                dr_cr = 'DR'
+                amount = line.debit_amount
+            else:
+                dr_cr = 'CR'
+                amount = line.credit_amount
+            yield (
+                line.gl_account.code if line.gl_account_id else '',
+                line.gl_account.name if line.gl_account_id else '',
+                _fmt(je.entry_date),
+                dr_cr,
+                je.payment_mode,
+                amount,
+                line.narration or je.narration,
+                je.voucher_no,
+                je.cheque_no,
+                _fmt(je.is_posted),
+            )
+
+
+def _fetch_dayend_master():
+    from apps.dayend.models import DayEndLog
+
+    qs = DayEndLog.objects.select_related('run_by').order_by('processing_date')
+    for obj in qs.iterator():
+        yield (
+            _fmt(obj.processing_date),
+            obj.status,
+            _fmt(obj.status == 'completed'),
+            obj.run_by.username if obj.run_by_id else '',
+            _fmt(obj.completed_at),
+        )
+
+
 SHEET_FETCHERS = {
     'head_master': _fetch_head_master,
     'customer_master': _fetch_customer_master,
@@ -498,6 +611,9 @@ SHEET_FETCHERS = {
     'pigmmy_master': _fetch_pigmmy_master,
     'guarantor_master': _fetch_guarantor_master,
     'nominee_master': _fetch_nominee_master,
+    'ledger_master': _fetch_ledger_master,
+    'cashbook_master': _fetch_cashbook_master,
+    'dayend_master': _fetch_dayend_master,
 }
 
 

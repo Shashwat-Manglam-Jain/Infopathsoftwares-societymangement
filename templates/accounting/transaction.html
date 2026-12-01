@@ -212,7 +212,7 @@
 </div>
 
 <script>
-const CUSTOMER_TYPES = ['saving', 'current', 'recurring', 'fixed', 'security', 'loan', 'advance', 'agent', 'client'];
+const CUSTOMER_TYPES = ['saving', 'current', 'recurring', 'fixed', 'security', 'loan', 'advance', 'agent', 'client', 'shares'];
 const SEARCH_URL = '{% url "accounting:account_search" %}';
 const GL_HEADS = [
     {% for h in heads %}{ id: '{{ h.id }}', code: '{{ h.code }}', name: '{{ h.name|escapejs }}', rt: '{{ h.related_table_name|default:"" }}' }{% if not forloop.last %},{% endif %}

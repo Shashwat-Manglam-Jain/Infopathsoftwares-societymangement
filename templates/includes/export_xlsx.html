@@ -1,0 +1,12 @@
+{% load i18n %}
+<script>
+function exportXlsxUrl() {
+    var params = new URLSearchParams(window.location.search);
+    params.set('format', 'xlsx');
+    return '?' + params.toString();
+}
+</script>
+<a onclick="window.location.href=exportXlsxUrl(); return false;" href="#" class="inline-flex items-center px-4 py-1.5 border border-green-300 rounded text-sm font-medium text-green-700 bg-green-50 hover:bg-green-100 cursor-pointer no-print dark:bg-green-900/30 dark:text-green-300 dark:border-green-700 dark:hover:bg-green-900/50">
+    <svg class="h-4 w-4 mr-1.5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+    {% trans "Export Excel" %}
+</a>

@@ -222,9 +222,7 @@ Example: 001-01-201-0000001
 ### 12. Day End (`apps/dayend/`)
 - Per-branch day-end batch processing
 - Working day management (open/close)
-- **Interest Calculate** — Daily interest accrual on savings accounts (daily product method: balance × rate / 365)
-- **Interest Post** — Credit accrued interest to savings balance, create journal entries
-- Day End — Accrue interest, mark overdue loans, post cashbook, close day
+- **Day End** — Automatically accrues savings interest (daily product method: balance × rate / 365), accrues loan interest, marks overdue loans, classifies NPAs, posts cashbook, and closes the working day. Interest calculation and posting are fully automatic — no manual steps required.
 - Month End — Generate EMI demand for loans, mark RD installments due
 - Year End — Close financial year, zero P&L accounts, carry forward balances
 - Financial year management with year-end closing
@@ -264,6 +262,18 @@ Example: 001-01-201-0000001
 - Serializers for members, savings, loans
 - Tenant-aware API permissions
 - API docs via Swagger/OpenAPI at `/api/docs/`
+
+### Data Import / Export (`apps/core/`)
+- **14-Sheet Legacy Import** — Import all master data from legacy society software. Supported sheets: Head Master, Member, Savings, Fixed Deposit, Recurring Deposit, Loan, Pigmmy, Share, Agent, Interest Master, Opening Balance, Loan Product, FD Product, RD Product.
+- Supports both `.xls` (legacy) and `.xlsx` formats via `xlrd` and `openpyxl`.
+- Background processing via Celery with real-time progress polling (AJAX).
+- Duplicate detection: skips existing records by primary key (member_no, account_no, etc.).
+- Row-level error reporting with sheet name and row number.
+- **Full Data Export** — Exports all society data as a single multi-sheet `.xlsx` workbook. Background task with download notification.
+
+### Account Master (`apps/accounting/`)
+- Unified read-only view of **all** account types: Savings, Current, Security Deposit, Fixed Deposit, Recurring Deposit, Loan, Pigmmy, Shares, Agent.
+- Single searchable, filterable page. Linked from the Accounts dropdown in the top navbar.
 
 ---
 
@@ -779,19 +789,24 @@ All reports are generated in English. Hindi and Marathi localization will be add
 3. Branch is now open for transactions
 ```
 
-### Day End Process
+### Day End Process (Fully Automatic)
 
 ```
 For each branch:
-  1. Accrue savings interest (daily product method)
-     - Daily product = balance x 1 day
-     - Accumulated over the period
-  2. Accrue loan interest on outstanding balances
-  3. Mark overdue EMIs (due date < current date, unpaid)
-  4. Classify NPA loans (90+ consecutive days overdue)
-  5. Auto-post cashbook (aggregate day's transactions into GL)
-  6. Close the working day
-  7. Write DayEndLog with summary and any errors
+  1. Post pending vouchers (unposted journal entries)
+  2. Accrue savings interest automatically (daily product method)
+     - Daily product = balance x rate / 365
+     - Accumulated in accrued_interest field
+  3. Accrue loan interest on outstanding balances automatically
+  4. Mark overdue EMIs (due date < current date, unpaid)
+  5. Classify NPA loans (90+ consecutive days overdue)
+     - Sub-Standard, Doubtful 1-3 per RBI norms
+  6. Auto-post cashbook (aggregate day's transactions into GL)
+  7. Close the working day
+  8. Write DayEndLog with summary and any errors
+
+Note: Interest calculation and posting are fully automatic.
+No manual "Interest Calculate" or "Interest Post" steps exist.
 ```
 
 ### Month End Process
@@ -983,7 +998,7 @@ society_software/
 | **Pigmy / Agents** | Agents, Pigmy Accounts, Daily Collection, Collection Posting |
 | **Transactions** | Receipt, Payment, Cashbook, New Voucher, All Vouchers |
 | **Reports** | Ledgers (Personal, General, Day Book, Cashbook Summary) · Financial (Trial Balance, P&L, Balance Sheet) · Account Reports (Deposits, Loans, Balances, Pigmy) · Tools (Enquiry, Calculator, Customer 360) |
-| **Day End & Admin** | Day Operations, Interest Calculate, Interest Post, Opening Balance, Repair Balances, Repair GL Balances, Audit Trail, Notifications |
+| **Day End & Admin** | Day Operations (Begin Day, Day End, Month End, Year End, Rollback), Opening Balance, Repair Balances, Repair GL Balances, Audit Trail, Notifications |
 
 ### URL Patterns
 
@@ -1019,9 +1034,8 @@ society_software/
 | `/accounting/cashbook-report/` | accounting | Cashbook summary report |
 | `/accounting/interest-master/` | accounting | Interest rate slabs |
 | `/accounting/opening-balance/` | accounting | Set opening balances |
+| `/accounting/account-master/` | accounting | Unified view of all accounts (SB, FD, RD, Loan, Pigmmy, Shares, Agent) |
 | `/dayend/` | dayend | Day operations (begin/end/month/year) |
-| `/dayend/interest-calculate/` | dayend | Calculate savings interest |
-| `/dayend/interest-post/` | dayend | Post accrued interest |
 | `/dayend/reupdate-balance/` | dayend | Repair account balances |
 | `/dayend/reupdate-gl-balance/` | dayend | Repair GL balances |
 | `/reports/trial-balance/` | reports | Trial Balance |
@@ -1036,6 +1050,9 @@ society_software/
 | `/reports/ready-reckoner/` | reports | Interest calculator |
 | `/reports/customer-accounts/` | reports | Customer 360 view |
 | `/audit/` | audit | Audit trail |
+| `/core/data-import/` | core | Legacy Excel data import (14 sheets) |
+| `/core/data-export/` | core | Full data export as Excel workbook |
+| `/core/data-import/legacy-sheets/` | core | Legacy .xls sheet-by-sheet import |
 | `/notifications/send-bulk/` | notifications | Bulk SMS |
 | `/accounts/login/` | accounts | Login |
 | `/accounts/profile/` | accounts | User profile |
@@ -1044,7 +1061,7 @@ society_software/
 
 ---
 
-## Key Model Reference (47 models across 14 apps)
+## Key Model Reference (51 models across 15 apps)
 
 ### Field Name Quick Reference
 
@@ -1074,18 +1091,18 @@ These field names have been corrected and verified against the codebase. Use the
 |-----|--------|-------------|
 | loans | 7 | LoanProduct, LoanAccount, LoanGuarantor, LoanCollateral, EMISchedule, LoanRepayment, StandingInstruction |
 | agents | 5 | Agent, PigmmyAccount, PigmmyTransaction, AgentCollection, AgentCommission |
-| accounting | 5 | ChartOfAccounts, JournalEntry, JournalLine, InterestMaster, CashbookMaster |
+| accounting | 7 | ChartOfAccounts, JournalEntry, JournalLine, InterestMaster, CashbookMaster, FixedAsset, InterBranchTransfer |
 | dayend | 5 | FinancialYear, WorkingDay, DayEndLog, MonthEndLog, YearEndLog |
 | deposits | 5 | FDProduct, RDProduct, FixedDeposit, RecurringDeposit, RDInstallment |
 | members | 4 | Member, MemberNominee, AccountNominee, MemberDocument |
-| core | 4 | StandardSetup, SetupMaster, DescriptionMaster, JointAccountHolder |
+| core | 1 | JointAccountHolder |
 | shares | 3 | ShareConfig, ShareHolding, ShareTransaction |
-| notifications | 3 | SMSTemplate, SMSLog, BulkSMSBatch |
+| notifications | 3 | NotificationTemplate, SMSLog, EmailLog |
 | savings | 2 | SavingsAccount, AccountTransaction |
-| tenants | 2 | Society, Domain |
+| tenants | 4 | Society, Domain, SubscriptionPlan, Subscription |
 | branches | 1 | Branch |
 | audit | 1 | AuditTrail |
-| **Total** | **47** | |
+| **Total** | **51** | |
 
 ---
 

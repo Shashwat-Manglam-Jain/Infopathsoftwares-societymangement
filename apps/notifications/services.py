@@ -3,9 +3,8 @@ import re
 import uuid
 
 from django.conf import settings
-from django.core.mail import send_mail
 
-from .models import EmailLog, NotificationTemplate, SMSLog
+from .models import NotificationTemplate, SMSLog
 
 logger = logging.getLogger(__name__)
 
@@ -62,47 +61,6 @@ def send_sms(phone, message, member=None, message_type='custom'):
         logger.exception('Failed to send SMS to %s', phone)
 
     return log
-
-
-def send_email(email, subject, body, member=None):
-    log = EmailLog.objects.create(
-        member=member,
-        email_address=email,
-        subject=subject,
-        body=body,
-        status='queued',
-    )
-
-    try:
-        send_mail(
-            subject=subject,
-            message=body,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[email],
-            fail_silently=False,
-        )
-        log.status = 'sent'
-        log.save()
-    except Exception as e:
-        log.status = 'failed'
-        log.error_message = str(e)
-        log.save()
-        logger.exception('Failed to send email to %s', email)
-
-    return log
-
-
-def send_transaction_alert(member, txn_type, amount, balance):
-    template_name = 'deposit_confirmation' if txn_type == 'deposit' else 'withdrawal_confirmation'
-    context = {
-        'member_name': member.name,
-        'amount': f'{amount:,.2f}',
-        'balance': f'{balance:,.2f}',
-    }
-    message = render_template(template_name, context)
-    if message and member.phone:
-        return send_sms(member.phone, message, member=member, message_type='txn_alert')
-    return None
 
 
 def send_emi_reminder(member, loan_no, emi_amount, due_date):

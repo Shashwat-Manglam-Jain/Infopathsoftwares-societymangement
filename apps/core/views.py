@@ -17,7 +17,15 @@ from django.views.decorators.cache import cache_control
 from apps.accounts.permissions import admin_required
 
 from .avatar import generate_avatar
-from .import_service import IMPORT_ORDER, SHEET_IMPORTERS, run_import
+from .import_service import (
+    IMPORT_ORDER,
+    SHEET_IMPORTERS,
+    detect_legacy_format,
+    get_legacy_sheets_info,
+    run_combined_import,
+    run_import,
+    run_legacy_import,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +133,131 @@ def _run_import_in_thread(task_id, file_path, selected_sheets, branch_id, user_i
         connection.close()
 
 
+def _run_legacy_import_in_thread(task_id, file_path, selected_sheets, branch_id, user_id, schema_name):
+    """Run legacy .xls import in a background thread."""
+    from django.db import connection
+
+    connection.set_schema(schema_name)
+
+    from apps.accounts.models import CustomUser
+    from apps.branches.models import Branch
+
+    cache_key = f'import_progress_{task_id}'
+
+    def on_progress(current, total, label):
+        cache.set(
+            cache_key,
+            {
+                'state': 'PROCESSING',
+                'current': current,
+                'total': total,
+                'detail': f'Importing {label}... ({current + 1}/{total})',
+            },
+            IMPORT_CACHE_TTL,
+        )
+
+    try:
+        cache.set(cache_key, {'state': 'READING', 'detail': 'Opening workbook...'}, IMPORT_CACHE_TTL)
+        branch = Branch.objects.get(pk=branch_id)
+        user = CustomUser.objects.get(pk=user_id)
+
+        results = run_legacy_import(file_path, selected_sheets, branch, user, progress_cb=on_progress)
+
+        total_created = sum(r.get('created', 0) for r in results.values())
+        total_updated = sum(r.get('updated', 0) for r in results.values())
+
+        serializable = {}
+        for k, v in results.items():
+            serializable[k] = {
+                'label': v.get('label', k),
+                'created': v.get('created', 0),
+                'updated': v.get('updated', 0),
+                'skipped': v.get('skipped', 0),
+                'errors': v.get('errors', []),
+            }
+
+        cache.set(
+            cache_key,
+            {
+                'state': 'DONE',
+                'results': serializable,
+                'summary': f'{total_created} created, {total_updated} updated',
+            },
+            IMPORT_CACHE_TTL,
+        )
+
+    except Exception as exc:
+        logger.exception('Background legacy import thread failed')
+        cache.set(cache_key, {'state': 'FAILED', 'detail': f'Import failed: {exc}'}, IMPORT_CACHE_TTL)
+    finally:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        connection.close()
+
+
+def _run_combined_import_in_thread(task_id, xlsx_path, xls_path, branch_id, user_id, schema_name):
+    """Run combined xlsx+xls import in a background thread."""
+    from django.db import connection
+
+    connection.set_schema(schema_name)
+
+    from apps.accounts.models import CustomUser
+    from apps.branches.models import Branch
+
+    cache_key = f'import_progress_{task_id}'
+
+    def on_progress(current, total, label):
+        cache.set(
+            cache_key,
+            {
+                'state': 'PROCESSING',
+                'current': current,
+                'total': total,
+                'detail': f'Importing {label}... ({current + 1}/{total})',
+            },
+            IMPORT_CACHE_TTL,
+        )
+
+    try:
+        cache.set(cache_key, {'state': 'READING', 'detail': 'Opening files...'}, IMPORT_CACHE_TTL)
+        branch = Branch.objects.get(pk=branch_id)
+        user = CustomUser.objects.get(pk=user_id)
+
+        results = run_combined_import(xlsx_path, xls_path, branch, user, progress_cb=on_progress)
+
+        total_created = sum(r.get('created', 0) for r in results.values())
+        total_updated = sum(r.get('updated', 0) for r in results.values())
+
+        serializable = {}
+        for k, v in results.items():
+            serializable[k] = {
+                'label': v.get('label', k),
+                'created': v.get('created', 0),
+                'updated': v.get('updated', 0),
+                'skipped': v.get('skipped', 0),
+                'errors': v.get('errors', []),
+            }
+
+        cache.set(
+            cache_key,
+            {
+                'state': 'DONE',
+                'results': serializable,
+                'summary': f'{total_created} created, {total_updated} updated',
+            },
+            IMPORT_CACHE_TTL,
+        )
+
+    except Exception as exc:
+        logger.exception('Background combined import thread failed')
+        cache.set(cache_key, {'state': 'FAILED', 'detail': f'Import failed: {exc}'}, IMPORT_CACHE_TTL)
+    finally:
+        for path in [xlsx_path, xls_path]:
+            if os.path.exists(path):
+                os.remove(path)
+        connection.close()
+
+
 @admin_required
 def data_import(request):
     sheets_info = [
@@ -139,38 +272,84 @@ def data_import(request):
             {'title': _('Data Import'), 'sheets_info': sheets_info, 'task_id': task_id},
         )
 
-    if request.method == 'POST' and request.FILES.get('excel_file'):
-        excel_file = request.FILES['excel_file']
-        if not excel_file.name.endswith(('.xlsx', '.xls')):
-            messages.error(request, _('Please upload an Excel file (.xlsx)'))
-            return redirect('core:data_import')
+    if request.method == 'POST':
+        master_file = request.FILES.get('master_file')
+        balance_file = request.FILES.get('balance_file')
+        excel_file = request.FILES.get('excel_file')
 
-        selected = request.POST.getlist('sheets')
-        if not selected:
-            messages.error(request, _('Please select at least one sheet to import.'))
+        if not (master_file or balance_file or excel_file):
+            messages.error(request, _('Please upload at least one Excel file.'))
             return redirect('core:data_import')
 
         upload_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
         os.makedirs(upload_dir, exist_ok=True)
-        fd, tmp_path = tempfile.mkstemp(suffix='.xlsx', dir=upload_dir)
-        with os.fdopen(fd, 'wb') as tmp:
-            for chunk in excel_file.chunks():
-                tmp.write(chunk)
-
         schema_name = request.tenant.schema_name
         branch_id = request.current_branch.pk
         user_id = request.user.pk
 
-        task_id = _try_celery_import(tmp_path, selected, branch_id, user_id, schema_name)
+        if master_file and balance_file:
+            fd1, xlsx_path = tempfile.mkstemp(suffix='.xlsx', dir=upload_dir)
+            with os.fdopen(fd1, 'wb') as tmp:
+                for chunk in master_file.chunks():
+                    tmp.write(chunk)
 
-        if not task_id:
+            fd2, xls_path = tempfile.mkstemp(suffix='.xls', dir=upload_dir)
+            with os.fdopen(fd2, 'wb') as tmp:
+                for chunk in balance_file.chunks():
+                    tmp.write(chunk)
+
             task_id = uuid.uuid4().hex
             thread = threading.Thread(
-                target=_run_import_in_thread,
-                args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
+                target=_run_combined_import_in_thread,
+                args=(task_id, xlsx_path, xls_path, branch_id, user_id, schema_name),
                 daemon=True,
             )
             thread.start()
+
+        else:
+            single_file = master_file or excel_file or balance_file
+            is_xls = single_file.name.endswith('.xls') and not single_file.name.endswith('.xlsx')
+
+            if not single_file.name.endswith(('.xlsx', '.xls')):
+                messages.error(request, _('Please upload an Excel file (.xlsx or .xls)'))
+                return redirect('core:data_import')
+
+            suffix = '.xls' if is_xls else '.xlsx'
+            fd, tmp_path = tempfile.mkstemp(suffix=suffix, dir=upload_dir)
+            with os.fdopen(fd, 'wb') as tmp:
+                for chunk in single_file.chunks():
+                    tmp.write(chunk)
+
+            if is_xls and detect_legacy_format(tmp_path):
+                selected = request.POST.getlist('balance_sheets')
+                if not selected:
+                    selected = [s['key'] for s in get_legacy_sheets_info(tmp_path)]
+                if not selected:
+                    os.remove(tmp_path)
+                    messages.error(request, _('No importable sheets found in the file.'))
+                    return redirect('core:data_import')
+                task_id = uuid.uuid4().hex
+                thread = threading.Thread(
+                    target=_run_legacy_import_in_thread,
+                    args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
+                    daemon=True,
+                )
+                thread.start()
+            else:
+                selected = request.POST.getlist('sheets') or request.POST.getlist('master_sheets')
+                if not selected:
+                    os.remove(tmp_path)
+                    messages.error(request, _('Please select at least one sheet to import.'))
+                    return redirect('core:data_import')
+                task_id = _try_celery_import(tmp_path, selected, branch_id, user_id, schema_name)
+                if not task_id:
+                    task_id = uuid.uuid4().hex
+                    thread = threading.Thread(
+                        target=_run_import_in_thread,
+                        args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
+                        daemon=True,
+                    )
+                    thread.start()
 
         from django.urls import reverse
 
@@ -185,6 +364,34 @@ def data_import(request):
             'sheets_info': sheets_info,
         },
     )
+
+
+@admin_required
+def legacy_import_sheets(request):
+    """AJAX endpoint: return available sheets from an uploaded legacy .xls file."""
+    if request.method != 'POST' or not request.FILES.get('excel_file'):
+        return JsonResponse({'sheets': []})
+
+    excel_file = request.FILES['excel_file']
+    if not excel_file.name.endswith('.xls') or excel_file.name.endswith('.xlsx'):
+        return JsonResponse({'sheets': [], 'legacy': False})
+
+    upload_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
+    os.makedirs(upload_dir, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(suffix='.xls', dir=upload_dir)
+    with os.fdopen(fd, 'wb') as tmp:
+        for chunk in excel_file.chunks():
+            tmp.write(chunk)
+
+    try:
+        is_legacy = detect_legacy_format(tmp_path)
+        if is_legacy:
+            sheets = get_legacy_sheets_info(tmp_path)
+            return JsonResponse({'legacy': True, 'sheets': sheets})
+        return JsonResponse({'legacy': False, 'sheets': []})
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
 
 @admin_required
@@ -349,7 +556,7 @@ def export_status(request, task_id):
     if progress:
         resp = {k: v for k, v in progress.items() if k != 'file_path'}
         return JsonResponse(resp)
-    return JsonResponse({'state': 'PENDING', 'detail': 'Preparing export...'})
+    return JsonResponse({'state': 'DONE', 'detail': 'Export completed.', 'summary': ''})
 
 
 @admin_required

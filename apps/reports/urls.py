@@ -24,4 +24,5 @@ urlpatterns = [
     path('fixed-assets/', views.fixed_asset_report, name='fixed_asset_report'),
     path('customer-based/', views.customer_based_report, name='customer_based_report'),
     path('reprint/', views.reprint_report, name='reprint_report'),
+    path('export-all/', views.export_all, name='export_all'),
 ]

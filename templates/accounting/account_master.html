@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Account Master" %} — InfoSociety{% endblock %}
+{% block page_title %}{% trans "Account Master" %}{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-bold text-gray-900">{% trans "Account Master" %}</h2>
+            <p class="text-sm text-gray-500 mt-1">{{ total_count }} account{{ total_count|pluralize }}</p>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <form method="get" class="relative">
+            {% if type_filter %}<input type="hidden" name="type" value="{{ type_filter }}">{% endif %}
+            {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+            <svg class="absolute left-3 top-2.5 h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" name="q" value="{{ q }}" placeholder="{% trans 'Search by account no, member name or number...' %}" class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-primary-500 focus:border-primary-500">
+        </form>
+    </div>
+
+    <div class="flex flex-wrap gap-1.5">
+        <span class="text-xs text-gray-400 self-center mr-1">{% trans "Type" %}:</span>
+        <a href="?{% if q %}q={{ q }}&{% endif %}{% if status_filter %}status={{ status_filter }}{% endif %}"
+           class="px-3 py-1 rounded-full text-xs font-medium {% if not type_filter %}bg-primary-100 text-primary-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            {% trans "All" %}
+        </a>
+        {% for key, label in type_labels.items %}
+        <a href="?{% if q %}q={{ q }}&{% endif %}type={{ key }}{% if status_filter %}&status={{ status_filter }}{% endif %}"
+           class="px-3 py-1 rounded-full text-xs font-medium {% if type_filter == key %}bg-primary-100 text-primary-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            {{ label }}
+        </a>
+        {% endfor %}
+    </div>
+
+    <div class="flex flex-wrap gap-1.5">
+        <span class="text-xs text-gray-400 self-center mr-1">{% trans "Status" %}:</span>
+        <a href="?{% if q %}q={{ q }}&{% endif %}{% if type_filter %}type={{ type_filter }}{% endif %}"
+           class="px-3 py-1 rounded-full text-xs font-medium {% if not status_filter %}bg-primary-100 text-primary-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            {% trans "All" %}
+        </a>
+        <a href="?{% if q %}q={{ q }}&{% endif %}{% if type_filter %}type={{ type_filter }}&{% endif %}status=running"
+           class="px-3 py-1 rounded-full text-xs font-medium {% if status_filter == 'running' %}bg-green-100 text-green-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            {% trans "Running" %}
+        </a>
+        <a href="?{% if q %}q={{ q }}&{% endif %}{% if type_filter %}type={{ type_filter }}&{% endif %}status=closed"
+           class="px-3 py-1 rounded-full text-xs font-medium {% if status_filter == 'closed' %}bg-gray-200 text-gray-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            {% trans "Closed" %}
+        </a>
+        <a href="?{% if q %}q={{ q }}&{% endif %}{% if type_filter %}type={{ type_filter }}&{% endif %}status=frozen"
+           class="px-3 py-1 rounded-full text-xs font-medium {% if status_filter == 'frozen' %}bg-blue-100 text-blue-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            {% trans "Frozen" %}
+        </a>
+        <a href="?{% if q %}q={{ q }}&{% endif %}{% if type_filter %}type={{ type_filter }}&{% endif %}status=npa"
+           class="px-3 py-1 rounded-full text-xs font-medium {% if status_filter == 'npa' %}bg-red-100 text-red-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            {% trans "NPA" %}
+        </a>
+    </div>
+
+    <!-- Mobile Card View -->
+    <div class="md:hidden space-y-3">
+        {% for a in accounts %}
+        <a href="{{ a.detail_url }}" class="block bg-white rounded-xl shadow-sm border border-gray-200 p-4 hover:border-primary-300 transition-colors">
+            <div class="flex items-start justify-between mb-2">
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-gray-900 truncate">{{ a.member_name }}</p>
+                    <p class="text-xs font-mono text-primary-600 mt-0.5">{{ a.account_no }}</p>
+                </div>
+                <div class="ml-2 flex-shrink-0 flex items-center gap-1.5">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700">{{ a.type_label }}</span>
+                    {% if a.gl_code %}<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-gray-100 text-gray-600">{{ a.gl_code }}</span>{% endif %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium {{ a.status_css }}">{{ a.status_label }}</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                <div>
+                    <span class="text-xs text-gray-400">{% trans "Balance" %}</span>
+                    <p class="font-semibold text-gray-900" style="font-variant-numeric:tabular-nums">&#8377;{{ a.balance|floatformat:2 }}</p>
+                </div>
+                <div>
+                    <span class="text-xs text-gray-400">{% trans "Member No" %}</span>
+                    <p class="text-gray-600">{{ a.member_no }}</p>
+                </div>
+            </div>
+        </a>
+        {% empty %}
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-sm text-gray-400">{% trans "No accounts found." %}</div>
+        {% endfor %}
+    </div>
+
+    <!-- Desktop Table View -->
+    <div class="hidden md:block bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-[900px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">{% trans "Account No" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">{% trans "Member" %}</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">{% trans "Member No" %}</th>
+                        <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">{% trans "Type" %}</th>
+                        <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap hidden lg:table-cell">{% trans "Head Code" %}</th>
+                        <th class="px-5 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">{% trans "Balance" %}</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap hidden lg:table-cell">{% trans "Opened" %}</th>
+                        <th class="px-5 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">{% trans "Status" %}</th>
+                        <th class="px-3 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap w-[70px]">{% trans "View" %}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for a in accounts %}
+                    <tr class="hover:bg-primary-50/40 even:bg-gray-50/50 transition-colors cursor-pointer" onclick="window.location='{{ a.detail_url }}'">
+                        <td class="px-4 py-3 font-mono text-primary-600 font-medium whitespace-nowrap">
+                            <a href="{{ a.detail_url }}" class="hover:underline">{{ a.account_no }}</a>
+                        </td>
+                        <td class="px-4 py-3 text-gray-900">
+                            <div class="flex items-center gap-1 min-w-0">
+                                <span class="truncate">{{ a.member_name }}</span>
+                                {% if a.member_pk %}
+                                <a href="{% url 'members:detail' a.member_pk %}" class="flex-shrink-0 text-gray-300 hover:text-primary-500" title="{% trans 'View Member' %}" onclick="event.stopPropagation()"><svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg></a>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-gray-500 font-mono whitespace-nowrap">{{ a.member_no }}</td>
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">{{ a.type_label }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center whitespace-nowrap hidden lg:table-cell">
+                            {% if a.gl_code %}<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-medium bg-gray-100 text-gray-600">{{ a.gl_code }}</span>{% else %}<span class="text-gray-300">—</span>{% endif %}
+                        </td>
+                        <td class="px-5 py-3 text-right font-semibold text-gray-900 whitespace-nowrap" style="font-variant-numeric:tabular-nums">&#8377;{{ a.balance|floatformat:2 }}</td>
+                        <td class="px-5 py-3 text-gray-400 hidden lg:table-cell whitespace-nowrap">{{ a.opened|date:"d-M-Y"|default:"—" }}</td>
+                        <td class="px-5 py-3 text-center whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ a.status_css }}">{{ a.status_label }}</span>
+                        </td>
+                        <td class="px-3 py-3 text-center" onclick="event.stopPropagation()">
+                            <a href="{{ a.detail_url }}" class="p-1 text-gray-400 hover:text-primary-600 rounded-md hover:bg-gray-100" title="{% trans 'View' %}">
+                                <svg class="h-4 w-4 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="px-4 py-8 text-center text-sm text-gray-400">{% trans "No accounts found." %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

@@ -24,7 +24,7 @@ Societies pay a monthly subscription. All hosting, updates, backups, and securit
 ### Core Banking
 - **Member Management** — KYC (Aadhaar/PAN with duplicate validation), nominees, photos, documents. 10-digit mobile validation. Category flags for senior citizen, widow, ex-military, employee, director (auto interest bonus). Member exit tracking. Excel import/export.
 - **Share Capital** — Purchase, transfer, surrender. Auto certificate numbers. Dividend calculation.
-- **Savings Accounts** — Personal, joint, and society ownership types. Joint account holder management. Daily interest accrual. Passbook printing. Security deposit accounts. All transactions via accounting vouchers.
+- **Savings Accounts** — Personal, joint, and society ownership types. Joint account holder management. Automatic daily interest accrual (calculated and posted during Day End). Passbook printing. Security deposit accounts. All transactions via accounting vouchers.
 - **Loan Management** — Mortgage and non-mortgage types. SBI Reducing Balance EMI formula. Guarantor validation. Director recommendation workflow. Standing instructions. NPA classification with RBI sub-categories (Sub-Standard, Doubtful 1-3) and provision calculation.
 - **Fixed Deposits** — Slab-based interest by tenure. Quarterly/half-yearly/yearly/cumulative compounding. Auto-renewal, premature closure with penalty. TDS tracking. Senior citizen bonus rates.
 - **Recurring Deposits** — Monthly installment tracking. Default penalty. Maturity calculation.
@@ -37,7 +37,7 @@ Societies pay a monthly subscription. All hosting, updates, backups, and securit
 ### Accounting & Day Operations
 - **Double-Entry Bookkeeping** — Every transaction auto-generates balanced journal entries. Manual voucher entry (receipt/payment/journal/contra) with Cash/Transfer/Cheque/UPI payment modes, cheque detail tracking, predefined descriptions, GL head Find dialog with group tabs (Expenditure/Income/Liabilities/Assets), GL code badges, and inline New Member/Loan/Deposit creation links. Chart of accounts with 184 default heads aligned with legacy Sawitribai head master.
 - **Day Book** — Credit/Debit side separation tabs with filtered totals, voucher count summary, GL code badges, and head-level drill-down filter chips.
-- **Day Operations Workflow** — Begin Day → Transactions → Day End (interest accrual, overdue marking, NPA classification, cashbook posting) → Month End → Year End.
+- **Day Operations Workflow** — Begin Day → Transactions → Day End (automatic interest accrual, overdue marking, NPA classification, cashbook posting) → Month End → Year End. Interest is calculated and posted automatically during Day End — no manual steps required.
 - **Day Controls** — All financial views blocked when working day is closed (`day_open_required` decorator).
 - **Rollback** — Day End can be rolled back before opening a new day.
 
@@ -50,9 +50,16 @@ Societies pay a monthly subscription. All hosting, updates, backups, and securit
 - **Enquiry** — All accounts, opening/closing register, shareholder details, cheque lookup, per-loan guarantor lookup.
 - **Regional Language Support** — Marathi head names displayed alongside English in Trial Balance, Balance Sheet, and P&L reports.
 - **CSV export** on every report via `?format=csv`.
+- **Background Export** — All data exports run as background tasks with progress notifications, download when ready.
 - **Notice printing**: Balance confirmation, FD maturity, dividend certificates.
 - **Ready Reckoner**: Interest, EMI, and deposit calculators.
 - Branch-wise and consolidated views.
+
+### Data Import / Export
+- **14-Sheet Legacy Import** — Import all master data from legacy Excel (.xls/.xlsx) files. Sheets: Head Master, Member, Savings, FD, RD, Loan, Pigmmy, Share, Agent, Interest Master, Opening Balance, Loan Product, FD Product, RD Product.
+- **Background Processing** — Imports run as background Celery tasks with real-time progress polling. Duplicate detection, row-level error reporting.
+- **Full Data Export** — Export all society data as a single multi-sheet Excel workbook. Same 14 sheets as import. Background task with download notification.
+- **Account Master** — Unified view of all accounts across modules (Savings, FD, RD, Loan, Pigmmy, Shares, Agent) in a single searchable page.
 
 ### Platform
 - **Self-Service Signup** — 90-day free trial. Auto-provisioned schema, branches, chart of accounts.
@@ -98,8 +105,8 @@ Societies pay a monthly subscription. All hosting, updates, backups, and securit
 | `loans` | Tenant | Loan products, accounts, EMI, guarantors |
 | `deposits` | Tenant | Fixed deposits, recurring deposits |
 | `agents` | Tenant | Pigmmy agents, accounts, daily collections, commissions |
-| `accounting` | Tenant | Chart of accounts, journal entries, vouchers, interest master |
-| `dayend` | Tenant | Working day, day-end, month-end, year-end processing |
+| `accounting` | Tenant | Chart of accounts, journal entries, vouchers, interest master, account master |
+| `dayend` | Tenant | Working day, day-end (auto interest), month-end, year-end processing |
 | `reports` | Tenant | 35+ report views with CSV export |
 | `audit` | Tenant | Immutable audit trail |
 | `notifications` | Tenant | SMS/email templates and delivery |
@@ -118,7 +125,7 @@ society_software/
 │   ├── urls_public.py          #   Public schema (landing, signup)
 │   └── celery.py
 ├── apps/                       # 17 Django apps (see table above)
-├── templates/                  # 129 templates
+├── templates/                  # 131 templates
 │   ├── base.html               #   Main layout (sidebar + topbar + content)
 │   ├── includes/               #   sidebar, topbar, navbar, branch_switcher
 │   ├── components/             #   modal, table, pagination, alerts

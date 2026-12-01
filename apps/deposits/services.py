@@ -121,41 +121,6 @@ def create_fd(
         return fd
 
 
-def mature_fd(fd, user):
-    if fd.status != 'active':
-        raise ValueError('FD is not active')
-    txn_date = get_transaction_date(fd.branch)
-    if txn_date < fd.maturity_date:
-        raise ValueError('FD has not matured yet')
-
-    with transaction.atomic():
-        from apps.deposits.models import FixedDeposit
-
-        fd = FixedDeposit.objects.select_for_update().get(pk=fd.pk)
-        if fd.status != 'active':
-            raise ValueError('FD is not active')
-        fd.status = 'matured'
-        fd.accrued_interest = fd.maturity_amount - fd.deposit_amount
-        fd.save(update_fields=['status', 'accrued_interest'])
-
-        if fd.linked_savings_account:
-            from apps.savings.services import deposit as savings_deposit
-
-            savings_deposit(
-                fd.linked_savings_account,
-                fd.maturity_amount,
-                fd.branch,
-                user,
-                payment_mode='transfer',
-                narration=f'FD maturity credit {fd.fd_no}',
-            )
-        _create_fd_maturity_journal(fd, fd.branch, user)
-
-        if fd.is_auto_renew:
-            return renew_fd(fd, user)
-        return fd
-
-
 def premature_close_fd(fd, user):
     if fd.status != 'active':
         raise ValueError('FD is not active')

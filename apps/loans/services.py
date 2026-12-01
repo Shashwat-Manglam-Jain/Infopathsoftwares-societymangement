@@ -306,47 +306,6 @@ def collect_emi(loan, amount, branch, user, payment_mode='cash'):
         return repayment
 
 
-def prepay_loan(loan, amount, branch, user):
-    amount = Decimal(str(amount))
-    if amount > loan.outstanding_principal + loan.outstanding_interest:
-        raise ValueError('Prepayment amount exceeds outstanding')
-    return collect_emi(loan, amount, branch, user)
-
-
-def close_loan(loan, user):
-    if loan.outstanding_principal > 0 or loan.outstanding_interest > 0:
-        raise ValueError('Outstanding balance exists')
-    loan.status = 'closed'
-    loan.closure_date = get_transaction_date(loan.branch)
-    loan.closure_type = 'normal'
-    loan.save(update_fields=['status', 'closure_date', 'closure_type', 'updated_at'])
-    return loan
-
-
-def mark_overdue(loan):
-    processing_date = get_transaction_date(loan.branch)
-    overdue_emis = EMISchedule.objects.filter(
-        loan=loan,
-        due_date__lt=processing_date,
-        status__in=('pending', 'partially_paid'),
-    )
-    if not overdue_emis.exists():
-        return
-
-    oldest_overdue = overdue_emis.order_by('due_date').first()
-    loan.overdue_days = (processing_date - oldest_overdue.due_date).days
-    loan.overdue_amount = sum((e.total_emi - e.paid_amount) for e in overdue_emis)
-    loan.save(update_fields=['overdue_days', 'overdue_amount', 'updated_at'])
-
-    overdue_emis.filter(status='pending').update(status='overdue')
-
-
-def mark_npa(loan):
-    if loan.overdue_days >= loan.loan_product.npa_days_threshold and loan.status == 'disbursed':
-        loan.status = 'npa'
-        loan.save(update_fields=['status', 'updated_at'])
-
-
 def _create_disbursement_journal(loan, branch, user, processing_fee):
     from apps.accounting.services import create_journal_entry
     from apps.core.gl_utils import get_account_gl_code, get_gl_code

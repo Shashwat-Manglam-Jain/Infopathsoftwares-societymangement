@@ -44,6 +44,8 @@
         </button>
         <div x-show="hover" x-cloak x-transition class="absolute left-0 top-full pt-1 z-50">
             <div class="w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-1">
+                <a href="{% url 'accounting:account_master' %}" class="block px-4 py-2 text-sm font-semibold hover:bg-primary-50 hover:text-primary-700 {% if 'account-master' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-700{% endif %}">{% trans "Account Master" %}</a>
+                <div class="border-t border-gray-100 my-1"></div>
                 <a href="{% url 'savings:list' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.app_name == 'savings' and request.GET.type != 'current' and request.GET.type != 'security' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Savings Accounts" %}</a>
                 <a href="{% url 'savings:list' %}?type=current" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.app_name == 'savings' and request.GET.type == 'current' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Current Accounts" %}</a>
                 <a href="{% url 'savings:list' %}?type=security" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.app_name == 'savings' and request.GET.type == 'security' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Security Deposits" %}</a>
@@ -171,6 +173,11 @@
                 </div>
                 <div class="border-t border-gray-100 my-1"></div>
                 <a href="{% url 'reports:index' %}" @mouseenter="sub=''" class="block px-4 py-2 text-sm font-medium hover:bg-primary-50 {% if request.resolver_match.url_name == 'index' and request.resolver_match.app_name == 'reports' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-primary-700{% endif %}">{% trans "All Reports" %}</a>
+                <div class="border-t border-gray-100 my-1"></div>
+                <a href="{% url 'reports:export_all' %}" @mouseenter="sub=''" class="flex items-center gap-2 px-4 py-2 text-sm text-emerald-700 hover:bg-emerald-50 rounded-lg font-medium">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    {% trans "Export All Reports" %}
+                </a>
             </div>
         </div>
     </div>
@@ -188,17 +195,9 @@
             <div class="w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-1 relative" style="left: 47px;">
                 <!-- Day Operations -->
                 <div @mouseenter="sub='dayop'" class="relative">
-                    <div class="flex items-center justify-between px-4 py-2 text-sm cursor-default {% if request.resolver_match.url_name == 'index' and request.resolver_match.app_name == 'dayend' or request.resolver_match.url_name == 'interest_calculate' or request.resolver_match.url_name == 'interest_post' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700 hover:bg-primary-50 hover:text-primary-700{% endif %}">
+                    <a href="{% url 'dayend:index' %}" class="flex items-center justify-between px-4 py-2 text-sm {% if request.resolver_match.app_name == 'dayend' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700 hover:bg-primary-50 hover:text-primary-700{% endif %}">
                         {% trans "Day Operations" %}
-                        <svg class="h-3 w-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    </div>
-                    <div x-show="sub === 'dayop'" x-cloak x-transition class="absolute left-full top-0 pl-1 z-50">
-                        <div class="w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-1 relative" >
-                            <a href="{% url 'dayend:index' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.url_name == 'index' and request.resolver_match.app_name == 'dayend' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Day Operations" %}</a>
-                            <a href="{% url 'dayend:interest_calculate' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.url_name == 'interest_calculate' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Interest Calculate" %}</a>
-                            <a href="{% url 'dayend:interest_post' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.url_name == 'interest_post' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Interest Post" %}</a>
-                        </div>
-                    </div>
+                    </a>
                 </div>
                 {% if request.user.is_admin %}
                 <!-- Setup -->

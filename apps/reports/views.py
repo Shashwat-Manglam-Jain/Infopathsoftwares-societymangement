@@ -89,7 +89,7 @@ def personal_ledger(request):
                         'balance': running,
                     }
                 )
-            if rows or opening:
+            if rows or opening or sa.current_balance:
                 accounts.append(
                     {
                         'type': f'{sa.get_account_type_display()}',
@@ -103,26 +103,26 @@ def personal_ledger(request):
 
         from apps.shares.models import ShareHolding, ShareTransaction
 
+        holding = ShareHolding.objects.filter(member=member, status='active').first()
         share_txns = ShareTransaction.objects.filter(
             member=member,
             txn_date__gte=from_date,
             txn_date__lte=to_date,
         ).order_by('txn_date')
-        if share_txns.exists():
-            holding = ShareHolding.objects.filter(member=member, status='active').first()
-            rows = []
-            for t in share_txns:
-                debit = t.amount if t.txn_type == 'surrender' else 0
-                credit = t.amount if t.txn_type == 'purchase' else 0
-                rows.append(
-                    {
-                        'date': t.txn_date,
-                        'description': t.get_txn_type_display(),
-                        'debit': debit,
-                        'credit': credit,
-                        'balance': '',
-                    }
-                )
+        rows = []
+        for t in share_txns:
+            debit = t.amount if t.txn_type == 'surrender' else 0
+            credit = t.amount if t.txn_type == 'purchase' else 0
+            rows.append(
+                {
+                    'date': t.txn_date,
+                    'description': t.get_txn_type_display(),
+                    'debit': debit,
+                    'credit': credit,
+                    'balance': '',
+                }
+            )
+        if rows or (holding and holding.total_amount):
             accounts.append(
                 {
                     'type': 'Share Capital',
@@ -156,7 +156,7 @@ def personal_ledger(request):
                         'balance': '',
                     }
                 )
-            if rows:
+            if rows or la.outstanding_principal:
                 accounts.append(
                     {
                         'type': f'Loan ({la.loan_product.name})',
@@ -275,7 +275,7 @@ def personal_ledger(request):
                         'balance': running,
                     }
                 )
-            if rows or opening:
+            if rows or opening or pa.current_balance:
                 accounts.append(
                     {
                         'type': f'Pigmy ({pa.get_deposit_type_display()})',
@@ -685,7 +685,13 @@ def balance_sheet(request):
                 'slr_ratio': slr_ratio,
             }
         )
-        if request.GET.get('format') == 'csv':
+        fmt = request.GET.get('format')
+        if fmt == 'xlsx':
+            from .export_legacy import export_full_balance_sheet_xlsx
+
+            return export_full_balance_sheet_xlsx(request, as_on_date)
+
+        if fmt == 'csv':
             rows = []
             for grp in liability_groups:
                 for item in grp['items']:
@@ -914,7 +920,8 @@ def subsidiary_ledger(request):
         }
     )
 
-    if request.GET.get('format') == 'csv' and items:
+    fmt = request.GET.get('format')
+    if fmt == 'csv' and items:
         rows = [[i['account_no'], i['member_no'], i['member'], i['balance']] for i in items]
         rows.append(['', '', 'Total', total])
         return _csv_response(
@@ -922,6 +929,10 @@ def subsidiary_ledger(request):
             ['Account No', 'Member No', 'Member Name', 'Balance'],
             rows,
         )
+    if fmt == 'xlsx' and items:
+        from .export_legacy import export_subsidiary_xlsx
+
+        return export_subsidiary_xlsx(request, ledger_type, as_on_date)
 
     return render(request, 'reports/subsidiary_ledger.html', context)
 
@@ -2330,7 +2341,13 @@ def npa_report(request):
         'category_rows': category_rows,
     }
 
-    if request.GET.get('format') == 'csv':
+    fmt = request.GET.get('format')
+    if fmt == 'xlsx':
+        from .export_legacy import export_npa_xlsx
+
+        return export_npa_xlsx(request)
+
+    if fmt == 'csv':
         rows = []
         for loan in report['loans']:
             rows.append(
@@ -2612,3 +2629,11 @@ def reprint_report(request):
             'entries': entries,
         },
     )
+
+
+@auditor_or_above
+def export_all(request):
+    """Export full balance sheet with all subsidiary ledgers and NPA sheets in legacy format."""
+    from .export_legacy import export_full_balance_sheet_xlsx
+
+    return export_full_balance_sheet_xlsx(request)
