@@ -16,12 +16,12 @@ class SharePurchaseForm(forms.Form):
 class ShareTransferForm(forms.Form):
     from_member = forms.ModelChoiceField(
         queryset=Member.objects.none(),
-        label='From Member',
+        label='From Customer',
         widget=forms.Select(attrs={'class': 'searchable ' + _tw}),
     )
     to_member = forms.ModelChoiceField(
         queryset=Member.objects.filter(status='active'),
-        label='To Member',
+        label='To Customer',
         widget=forms.Select(attrs={'class': 'searchable ' + _tw}),
     )
     share_count = forms.IntegerField(min_value=1, widget=forms.NumberInput(attrs={'class': _tw}))

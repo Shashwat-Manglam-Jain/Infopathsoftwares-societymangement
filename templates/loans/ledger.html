@@ -14,7 +14,7 @@
                 <p class="text-sm font-semibold font-mono"><a href="{% url 'loans:detail' pk=loan.pk %}" class="text-primary-600 hover:underline">{{ loan.loan_no }}</a></p>
             </div>
             <div>
-                <span class="text-xs text-gray-500">{% trans "Member" %}</span>
+                <span class="text-xs text-gray-500">{% trans "Customer" %}</span>
                 <p class="text-sm font-medium"><a href="{% url 'members:detail' loan.member.pk %}" class="text-primary-600 hover:underline">{{ loan.member.name }}</a> <span class="text-gray-400">({{ loan.member.member_no }})</span></p>
             </div>
             <div>

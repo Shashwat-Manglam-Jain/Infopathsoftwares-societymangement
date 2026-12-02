@@ -22,7 +22,7 @@
         <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <div class="flex-1">
             <h3 class="text-sm font-semibold text-blue-800 dark:text-blue-300">{% trans "Personal Ledger" %}</h3>
-            <p class="text-xs text-blue-700 dark:text-blue-400 mt-0.5">{% trans "View all account transactions for a member. Select a member and date range to see savings, loan, FD, RD, and share account passbook entries with running balances." %}</p>
+            <p class="text-xs text-blue-700 dark:text-blue-400 mt-0.5">{% trans "View all account transactions for a customer. Select a customer and date range to see savings, loan, FD, RD, and share account passbook entries with running balances." %}</p>
         </div>
         <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -38,14 +38,22 @@
 
     <!-- Filter Form -->
     <form method="get" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-5 no-print"
-          x-data="{ fromDate: '{{ from_date|default:'' }}', toDate: '{{ to_date|default:'' }}', today: new Date().toISOString().split('T')[0] }">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          x-data="{ fromDate: '{{ from_date|default:'' }}', toDate: '{{ to_date|default:'' }}', today: '{{ working_date_iso|default:'' }}' || new Date().toISOString().split('T')[0] }">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
             <div>
-                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Member" %}</label>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Customer" %}</label>
                 <select name="member" required onchange="if(this.form.checkValidity()) this.form.submit()" class="searchable block w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary-500 focus:ring-primary-500">
-                    <option value="">{% trans "— Select Member —" %}</option>
+                    <option value="">{% trans "— Select Customer —" %}</option>
                     {% for m in members %}
                     <option value="{{ m.pk }}" {% if selected_member == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.member_no }} — {{ m.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{% trans "Account Head" %}</label>
+                <select name="head" onchange="if(this.form.checkValidity()) this.form.submit()" class="block w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary-500 focus:ring-primary-500">
+                    {% for val, label in head_choices %}
+                    <option value="{{ val }}" {% if selected_head == val %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -147,7 +155,7 @@
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 px-5 py-12 text-center">
         <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
         <p class="text-sm font-medium text-gray-500 dark:text-gray-400 mt-3">{% trans "No transactions found" %}</p>
-        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Select a member and date range to view the account statement." %}</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">{% trans "Select a customer and date range to view the account statement." %}</p>
     </div>
     {% endif %}
     {% endif %}

@@ -38,7 +38,7 @@
 
     <!-- Date Filter -->
     <form method="get" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 no-print"
-          x-data="{ fromDate: '{{ from_date|default:'' }}', toDate: '{{ to_date|default:'' }}', today: new Date().toISOString().split('T')[0] }">
+          x-data="{ fromDate: '{{ from_date|default:'' }}', toDate: '{{ to_date|default:'' }}', today: '{{ working_date_iso|default:'' }}' || new Date().toISOString().split('T')[0] }">
         <div class="flex flex-col sm:flex-row items-end gap-3">
             <div class="flex-1">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{% trans "From Date" %}</label>

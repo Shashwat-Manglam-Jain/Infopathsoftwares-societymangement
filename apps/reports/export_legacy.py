@@ -266,7 +266,11 @@ def _fy_dates_for_export(as_on_date):
     """Return (fy_start, as_on_date) as date objects for the FY containing as_on_date."""
     if isinstance(as_on_date, str):
         as_on_date = date.fromisoformat(as_on_date)
-    fy_start = date(as_on_date.year if as_on_date.month >= 4 else as_on_date.year - 1, 4, 1)
+    from apps.core.date_utils import get_fy_dates
+
+    fy_start, _ = get_fy_dates()
+    if not fy_start:
+        fy_start = date(as_on_date.year if as_on_date.month >= 4 else as_on_date.year - 1, 4, 1)
     return fy_start, as_on_date
 
 

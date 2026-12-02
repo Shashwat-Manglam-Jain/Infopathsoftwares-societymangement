@@ -11,7 +11,7 @@
         <p class="text-sm text-gray-600 font-medium">{% trans "Cash Transactions" %} — {{ cb_date|date:"d M Y" }}</p>
         <div class="flex items-center gap-2">
             <form method="get" class="flex items-center gap-2">
-                <input type="date" name="date" value="{{ cb_date|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"
+                <input type="date" name="date" value="{{ cb_date|date:'Y-m-d' }}" min="{{ fy_start }}" max="{{ fy_end }}"
                        onchange="this.form.submit()"
                        class="rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
                 {% include "includes/export_csv.html" %}

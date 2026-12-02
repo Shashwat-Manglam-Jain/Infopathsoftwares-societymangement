@@ -75,7 +75,7 @@ def transfer_shares(from_member, to_member, count, user):
     )
     total_held = sum(h.share_count for h in holdings)
     if total_held < count:
-        raise ValueError(f'Member only holds {total_held} shares.')
+        raise ValueError(f'Customer only holds {total_held} shares.')
 
     remaining_shares = total_held - count
     if remaining_shares == 0:
@@ -186,7 +186,7 @@ def surrender_shares(member, count, user):
     holdings = ShareHolding.objects.filter(member=member, status='active')
     total_held = sum(h.share_count for h in holdings)
     if total_held < count:
-        raise ValueError(f'Member only holds {total_held} shares.')
+        raise ValueError(f'Customer only holds {total_held} shares.')
 
     remaining_shares = total_held - count
     if remaining_shares == 0:

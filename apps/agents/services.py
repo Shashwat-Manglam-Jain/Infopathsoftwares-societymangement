@@ -23,7 +23,7 @@ def create_pigmmy_account(
     client_type = type_map.get(deposit_type, 'D')
     if PigmmyAccount.objects.filter(member=member, client_type=client_type, status='active').exists():
         label = {'D': 'daily', 'M': 'monthly'}.get(client_type, deposit_type)
-        raise ValueError(f'Member already has an active {label} pigmmy account.')
+        raise ValueError(f'Customer already has an active {label} pigmmy account.')
 
     from apps.savings.models import SavingsAccount
 
@@ -35,7 +35,10 @@ def create_pigmmy_account(
     # Soft override: use InterestMaster slab rate if available
     from apps.accounting.models import ChartOfAccounts, InterestMaster
 
-    head = ChartOfAccounts.objects.filter(related_table_name='client', is_active=True).first()
+    related_table = 'recurring' if deposit_type == 'monthly' else 'client'
+    head = ChartOfAccounts.objects.filter(related_table_name=related_table, is_active=True).first()
+    if not head:
+        head = ChartOfAccounts.objects.filter(related_table_name='client', is_active=True).first()
     if head:
         slab = InterestMaster.objects.filter(
             account_head=head,

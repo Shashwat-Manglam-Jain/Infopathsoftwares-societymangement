@@ -23,7 +23,7 @@
                 <a href="{% url 'branches:list' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.app_name == 'branches' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Branches" %}</a>
                 <a href="{% url 'accounts:staff_list' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if 'staff' in request.path %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Staff & Users" %}</a>
                 {% endif %}
-                <a href="{% url 'members:list' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.app_name == 'members' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Members" %}</a>
+                <a href="{% url 'members:list' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.app_name == 'members' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Customers" %}</a>
                 <a href="{% url 'accounting:heads' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.url_name == 'heads' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Head Master" %}</a>
                 <a href="{% url 'accounting:interest_master' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if 'interest-master' in request.path %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Interest Master" %}</a>
                 <div class="border-t border-gray-100 my-1"></div>
@@ -35,10 +35,10 @@
         </div>
     </div>
 
-    <!-- Account Opening — flat dropdown -->
-    <div x-data="{ hover: false }" @mouseenter="hover = true" @mouseleave="hover = false" class="relative">
+    <!-- Account Opening — flat dropdown with Administration sub-menu -->
+    <div x-data="{ hover: false, sub: '' }" @mouseenter="hover = true" @mouseleave="hover = false; sub = ''" class="relative">
         <button class="px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap flex items-center gap-1
-                       {% if request.resolver_match.app_name == 'savings' or request.resolver_match.app_name == 'deposits' or request.resolver_match.app_name == 'loans' and 'products' not in request.path or request.resolver_match.app_name == 'shares' and 'config' not in request.path or request.resolver_match.app_name == 'agents' and request.resolver_match.url_name != 'collection_list' and request.resolver_match.url_name != 'collection_posting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100 hover:text-gray-900{% endif %}">
+                       {% if request.resolver_match.app_name == 'savings' or request.resolver_match.app_name == 'deposits' or request.resolver_match.app_name == 'loans' and 'products' not in request.path or request.resolver_match.app_name == 'shares' and 'config' not in request.path or request.resolver_match.app_name == 'agents' and request.resolver_match.url_name != 'collection_list' and request.resolver_match.url_name != 'collection_posting' or 'opening-balance' in request.path or request.resolver_match.app_name == 'dayend' and request.resolver_match.url_name == 'reupdate_balance' or request.resolver_match.url_name == 'reupdate_gl_balance' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100 hover:text-gray-900{% endif %}">
             {% trans "Accounts" %}
             <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
         </button>
@@ -59,6 +59,23 @@
                 <div class="border-t border-gray-100 my-1"></div>
                 <a href="{% url 'agents:list' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.app_name == 'agents' and 'pigmmy' not in request.path and request.resolver_match.url_name != 'collection_list' and request.resolver_match.url_name != 'collection_posting' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Agents" %}</a>
                 <a href="{% url 'agents:pigmmy_list' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if 'pigmmy' in request.path and request.resolver_match.app_name == 'agents' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Pigmy Accounts" %}</a>
+                {% if request.user.is_admin %}
+                <div class="border-t border-gray-100 my-1"></div>
+                <!-- Administration sub-menu -->
+                <div @mouseenter="sub='admin'" class="relative">
+                    <div class="flex items-center justify-between px-4 py-2 text-sm cursor-default font-semibold {% if 'opening-balance' in request.path or request.resolver_match.url_name == 'reupdate_balance' or request.resolver_match.url_name == 'reupdate_gl_balance' %}bg-primary-50 text-primary-700{% else %}text-gray-700 hover:bg-primary-50 hover:text-primary-700{% endif %}">
+                        {% trans "Administration" %}
+                        <svg class="h-3 w-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    </div>
+                    <div x-show="sub === 'admin'" x-cloak x-transition class="absolute left-full top-0 pl-1 z-50">
+                        <div class="w-52 bg-white rounded-xl shadow-lg border border-gray-200 py-1">
+                            <a href="{% url 'accounting:opening_balance' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.url_name == 'opening_balance' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Opening Balance" %}</a>
+                            <a href="{% url 'dayend:reupdate_balance' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.url_name == 'reupdate_balance' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Fix Account Balances" %}</a>
+                            <a href="{% url 'dayend:reupdate_gl_balance' %}" class="block px-4 py-2 text-sm hover:bg-primary-50 hover:text-primary-700 {% if request.resolver_match.url_name == 'reupdate_gl_balance' %}bg-primary-50 text-primary-700 font-semibold{% else %}text-gray-700{% endif %}">{% trans "Fix GL Balances" %}</a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -249,6 +266,14 @@
     {% endif %}
 
     <div class="ml-auto"></div>
+
+    {% if working_date %}
+    <!-- Working Date Display -->
+    <div class="flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200 rounded-lg mr-1" title="{% trans 'Working Date' %}">
+        <svg class="h-3.5 w-3.5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="text-xs font-bold text-amber-800 whitespace-nowrap">{{ working_date|date:"d-M-Y" }}</span>
+    </div>
+    {% endif %}
 
     <!-- Upgrade / Recharge -->
     <a href="/subscription/recharge/" class="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 hover:text-gray-900 rounded transition-colors whitespace-nowrap flex items-center gap-1">

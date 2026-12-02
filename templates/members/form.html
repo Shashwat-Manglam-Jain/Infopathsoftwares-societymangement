@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% if member %}{% trans "Edit" %} {{ member.name }}{% else %}{% trans "New Member" %}{% endif %} — InfoSociety{% endblock %}
-{% block page_title %}{% if member %}{% trans "Edit Member" %}{% else %}{% trans "New Member Registration" %}{% endif %}{% endblock %}
+{% block title %}{% if member %}{% trans "Edit" %} {{ member.name }}{% else %}{% trans "New Customer" %}{% endif %} — InfoSociety{% endblock %}
+{% block page_title %}{% if member %}{% trans "Edit Customer" %}{% else %}{% trans "New Customer Registration" %}{% endif %}{% endblock %}
 
 {% block content %}
 <form method="post" enctype="multipart/form-data" x-data="{ isMinor: {% if form.instance.is_minor %}true{% else %}false{% endif %} }" class="max-w-full">
@@ -10,8 +10,8 @@
     <div class="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 flex items-start gap-3 mb-4" x-data="{ show: true }" x-show="show" x-transition.opacity.duration.200ms>
         <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <div class="flex-1">
-            <h3 class="text-sm font-semibold text-blue-800">{% if member %}{% trans "Edit Member" %}{% else %}{% trans "New Member Registration" %}{% endif %}</h3>
-            <p class="text-xs text-blue-700 mt-0.5">{% trans "Fill in personal, KYC, and nominee details. Fields marked with * are mandatory. Member number is auto-generated. Purchase shares to become a Shareholder and apply for loans." %}</p>
+            <h3 class="text-sm font-semibold text-blue-800">{% if member %}{% trans "Edit Customer" %}{% else %}{% trans "New Customer Registration" %}{% endif %}</h3>
+            <p class="text-xs text-blue-700 mt-0.5">{% trans "Fill in personal, KYC, and nominee details. Fields marked with * are mandatory. Customer number is auto-generated. Purchase shares to become a Shareholder and apply for loans." %}</p>
         </div>
         <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -60,9 +60,9 @@
             <div>
                 {% if member %}
                 <h2 class="text-base font-semibold text-gray-900">{{ member.name }}</h2>
-                <p class="text-xs text-gray-500">{% trans "Member No" %}: {{ member.member_no }} &middot; {{ member.get_status_display }}</p>
+                <p class="text-xs text-gray-500">{% trans "Customer No" %}: {{ member.member_no }} &middot; {{ member.get_status_display }}</p>
                 {% else %}
-                <h2 class="text-base font-semibold text-gray-900">{% trans "New Member" %}</h2>
+                <h2 class="text-base font-semibold text-gray-900">{% trans "New Customer" %}</h2>
                 <p class="text-xs text-gray-500">{% trans "Upload photo by clicking on the avatar" %}</p>
                 {% endif %}
             </div>
@@ -78,7 +78,7 @@
         <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
             {% if member %}
             <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Member No" %}</label>
+                <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Customer No" %}</label>
                 <input type="text" name="member_no" value="{{ form.member_no.value|default:'' }}" readonly class="block w-full rounded border border-gray-300 bg-gray-50 px-2.5 py-1.5 text-sm">
             </div>
             {% else %}
@@ -316,7 +316,7 @@
                 </label>
                 <label class="flex items-center gap-1.5 cursor-pointer">
                     <input type="checkbox" name="is_nominal_member" {% if form.instance.is_nominal_member %}checked{% endif %} class="rounded border-gray-300 text-primary-600 focus:ring-primary-500">
-                    <span class="text-sm text-gray-700">{% trans "Nominal Member" %}</span>
+                    <span class="text-sm text-gray-700">{% trans "Nominal Customer" %}</span>
                 </label>
             </div>
         </div>

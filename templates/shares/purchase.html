@@ -40,7 +40,7 @@
                     <div class="px-5 py-4 space-y-4">
                         <!-- Member Selection -->
                         <div>
-                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Member" %} <span class="text-red-500">*</span></label>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Customer" %} <span class="text-red-500">*</span></label>
                             <div x-on:change="fetchMemberInfo($event.target.value)">
                                 {{ form.member }}
                             </div>
@@ -80,7 +80,7 @@
                                    value="{{ form.share_count.value|default:'' }}">
                             {% if config %}
                             <p class="mt-1 text-xs text-gray-400">
-                                {% trans "Min" %}: {{ config.min_shares_required }} · {% trans "Max" %}: {{ config.max_shares_per_member }} {% trans "per member" %}
+                                {% trans "Min" %}: {{ config.min_shares_required }} · {% trans "Max" %}: {{ config.max_shares_per_member }} {% trans "per customer" %}
                             </p>
                             {% endif %}
                         </div>
@@ -113,7 +113,7 @@
                         <div x-show="memberInfo && count > memberInfo.remaining_capacity && count > 0" x-transition x-cloak
                              class="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200">
                             <svg class="h-4 w-4 text-red-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                            <p class="text-xs text-red-700">{% trans "Exceeds maximum allowed shares for this member." %}</p>
+                            <p class="text-xs text-red-700">{% trans "Exceeds maximum allowed shares for this customer." %}</p>
                         </div>
                         {% endif %}
                     </div>
@@ -156,7 +156,7 @@
                                             <td class="px-3 py-2 text-right font-semibold text-gray-800">{{ config.min_shares_required }}</td>
                                         </tr>
                                         <tr class="hover:bg-gray-50">
-                                            <td class="px-3 py-2 text-gray-500">{% trans "Max per Member" %}</td>
+                                            <td class="px-3 py-2 text-gray-500">{% trans "Max per Customer" %}</td>
                                             <td class="px-3 py-2 text-right font-semibold text-gray-800">{{ config.max_shares_per_member }}</td>
                                         </tr>
                                         <tr class="hover:bg-gray-50">

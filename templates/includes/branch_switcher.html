@@ -1,4 +1,10 @@
 {% load i18n %}
+{% if working_date %}
+<div class="flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg dark:bg-amber-900/30 dark:border-amber-700" title="{% trans 'Working Date' %}">
+    <svg class="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+    <span class="text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap">{{ working_date|date:"d-M-Y" }}</span>
+</div>
+{% endif %}
 {% if user.can_access_all_branches and available_branches %}
 <div x-data="{ open: false }" class="relative">
     <button @click="open = !open"

@@ -442,7 +442,7 @@ def validate_loan_application(member, loan_product, amount):
     from apps.shares.models import ShareHolding
 
     if not ShareHolding.objects.filter(member=member, status='active', share_count__gt=0).exists():
-        errors.append('Member must have active shares to apply for a loan.')
+        errors.append('Customer must have active shares to apply for a loan.')
 
     if not loan_product.allow_multiple:
         active_loans = (
@@ -459,7 +459,7 @@ def validate_loan_application(member, loan_product, amount):
         )
         if active_loans:
             errors.append(
-                f'Member already has an active non-mortgage loan. '
+                f'Customer already has an active non-mortgage loan. '
                 f'Close existing loan (balance must be nil) before applying for {loan_product.name}.'
             )
 

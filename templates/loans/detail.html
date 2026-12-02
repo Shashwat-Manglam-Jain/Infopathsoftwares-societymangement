@@ -118,7 +118,7 @@
                 <div class="px-5 py-4">
                     <dl class="space-y-2 text-sm">
                         <div class="flex justify-between py-1 border-b border-gray-50"><dt class="text-gray-500">{% trans "Loan No" %}</dt><dd class="font-mono font-semibold text-gray-900">{{ loan.loan_no }}</dd></div>
-                        <div class="flex justify-between py-1 border-b border-gray-50"><dt class="text-gray-500">{% trans "Member" %}</dt><dd><a href="{% url 'members:detail' loan.member.pk %}" class="text-primary-600 hover:underline font-medium">{{ loan.member.name }}</a> <span class="text-gray-400">({{ loan.member.member_no }})</span></dd></div>
+                        <div class="flex justify-between py-1 border-b border-gray-50"><dt class="text-gray-500">{% trans "Customer" %}</dt><dd><a href="{% url 'members:detail' loan.member.pk %}" class="text-primary-600 hover:underline font-medium">{{ loan.member.name }}</a> <span class="text-gray-400">({{ loan.member.member_no }})</span></dd></div>
                         <div class="flex justify-between py-1 border-b border-gray-50"><dt class="text-gray-500">{% trans "Product" %}</dt><dd class="font-medium">{{ loan.loan_product.name }}</dd></div>
                         <div class="flex justify-between py-1 border-b border-gray-50"><dt class="text-gray-500">{% trans "Category" %}</dt><dd>{{ loan.loan_product.get_loan_category_display }}</dd></div>
                         <div class="flex justify-between py-1 border-b border-gray-50"><dt class="text-gray-500">{% trans "Applied Date" %}</dt><dd>{{ loan.applied_date|date:"d M Y" }}</dd></div>

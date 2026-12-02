@@ -57,7 +57,7 @@
     <!-- Print Header -->
     <div class="print-only text-center mb-4">
         <h2 class="text-lg font-bold">{% trans "NPA Classification & Provision Report" %}</h2>
-        <p class="text-sm">As on {% now "d-M-Y" %}</p>
+        <p class="text-sm">As on {{ working_date|date:"d-M-Y" }}</p>
     </div>
 
     {% if report.total_loans %}
@@ -118,7 +118,7 @@
                 <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
                         <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Loan No" %}</th>
-                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Member" %}</th>
+                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Customer" %}</th>
                         <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Sanction Amt" %}</th>
                         <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Principal" %}</th>
                         <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-400">{% trans "Interest" %}</th>

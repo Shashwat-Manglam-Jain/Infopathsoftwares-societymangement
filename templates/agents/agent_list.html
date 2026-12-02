@@ -26,7 +26,7 @@
                 <span class="flex-shrink-0 w-6 h-6 rounded-full bg-primary-600 text-white flex items-center justify-center text-xs font-bold">1</span>
                 <div>
                     <p class="text-sm font-medium text-gray-900">{% trans "Create Agent" %}</p>
-                    <p class="text-xs text-gray-500">{% trans "Member with Savings + Security Deposit" %}</p>
+                    <p class="text-xs text-gray-500">{% trans "Customer with Savings + Security Deposit" %}</p>
                     {% if request.user.is_manager %}
                     <a href="{% url 'agents:create' %}" class="text-xs text-primary-600 hover:text-primary-800 font-medium">+ {% trans "Add Agent" %}</a>
                     {% endif %}

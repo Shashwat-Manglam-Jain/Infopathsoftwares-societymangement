@@ -26,11 +26,11 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "From Date" %}</label>
-                <input type="date" name="from_date" value="{{ from_date|default:'' }}" required onchange="this.form.requestSubmit()" class="w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <input type="date" name="from_date" value="{{ from_date|default:'' }}" min="{{ fy_start }}" max="{{ fy_end }}" required onchange="this.form.requestSubmit()" class="w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "To Date" %}</label>
-                <input type="date" name="to_date" value="{{ to_date|default:'' }}" required onchange="this.form.requestSubmit()" class="w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                <input type="date" name="to_date" value="{{ to_date|default:'' }}" min="{{ fy_start }}" max="{{ fy_end }}" required onchange="this.form.requestSubmit()" class="w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
             </div>
             <div class="flex items-end gap-2">
                 <input type="hidden" name="mode" value="{{ mode|default:'detail' }}">

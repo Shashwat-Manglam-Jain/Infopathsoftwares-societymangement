@@ -2,7 +2,7 @@
 {% load i18n %}
 {% load avatar_tags %}
 {% block title %}{{ member.name }} — InfoSociety{% endblock %}
-{% block page_title %}{% trans "Member Detail" %}{% endblock %}
+{% block page_title %}{% trans "Customer Detail" %}{% endblock %}
 
 {% block extra_head %}
 <style>@media print { .no-print { display: none !important; } }</style>
@@ -138,7 +138,7 @@
                 </div>
             </div>
             <div class="mt-4 bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
-                <h4 class="text-xs font-semibold text-gray-500 uppercase mb-2">{% trans "Member Type" %}</h4>
+                <h4 class="text-xs font-semibold text-gray-500 uppercase mb-2">{% trans "Customer Type" %}</h4>
                 <div class="flex flex-wrap gap-2">
                     {% if member.is_director %}<span class="px-2.5 py-0.5 bg-blue-100 text-blue-800 rounded-full text-xs font-medium">{% trans "Director" %}</span>{% endif %}
                     {% if member.is_employee %}<span class="px-2.5 py-0.5 bg-purple-100 text-purple-800 rounded-full text-xs font-medium">{% trans "Employee" %}</span>{% endif %}
@@ -147,9 +147,9 @@
                     {% if member.is_physically_disabled %}<span class="px-2.5 py-0.5 bg-teal-100 text-teal-800 rounded-full text-xs font-medium">{% trans "Physically Disabled" %}</span>{% endif %}
                     {% if member.is_ex_military %}<span class="px-2.5 py-0.5 bg-green-100 text-green-800 rounded-full text-xs font-medium">{% trans "Ex-Military" %}</span>{% endif %}
                     {% if member.is_minor %}<span class="px-2.5 py-0.5 bg-orange-100 text-orange-800 rounded-full text-xs font-medium">{% trans "Minor Case" %}</span>{% endif %}
-                    {% if member.is_nominal_member %}<span class="px-2.5 py-0.5 bg-gray-200 text-gray-700 rounded-full text-xs font-medium">{% trans "Nominal Member" %}</span>{% endif %}
+                    {% if member.is_nominal_member %}<span class="px-2.5 py-0.5 bg-gray-200 text-gray-700 rounded-full text-xs font-medium">{% trans "Nominal Customer" %}</span>{% endif %}
                     {% if not member.is_director and not member.is_employee and not member.is_senior_citizen and not member.is_widow and not member.is_physically_disabled and not member.is_ex_military and not member.is_minor and not member.is_nominal_member %}
-                        <span class="text-sm text-gray-400">{% trans "Regular Member" %}</span>
+                        <span class="text-sm text-gray-400">{% trans "Regular Customer" %}</span>
                     {% endif %}
                 </div>
             </div>
@@ -236,7 +236,7 @@
             {% endif %}
             {% if not savings and not fds and not rds and not loans and not shares and not pigmmy and not guaranteed_loans %}
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-6 text-center">
-                <p class="text-gray-400 text-sm">{% trans "No accounts found for this member." %}</p>
+                <p class="text-gray-400 text-sm">{% trans "No accounts found for this customer." %}</p>
             </div>
             {% endif %}
         </div>

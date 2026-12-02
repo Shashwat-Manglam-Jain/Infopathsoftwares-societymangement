@@ -239,10 +239,10 @@ class MemberExportView(AuditorOrAboveMixin, View):
     def get(self, request):
         wb = Workbook()
         ws = wb.active
-        ws.title = 'Members'
+        ws.title = 'Customers'
 
         headers = [
-            'Member No',
+            'Customer No',
             'Name',
             'Father Name',
             'DOB',
@@ -308,7 +308,7 @@ class SampleImportTemplateView(ManagerRequiredMixin, View):
     def get(self, request):
         wb = Workbook()
         ws = wb.active
-        ws.title = 'Members'
+        ws.title = 'Customers'
 
         headers = [
             'member_no',
@@ -577,9 +577,9 @@ def quick_edit_mobile(request):
                     f'Mobile number for {member.name} ({member.member_no}) updated: {old_phone} → {new_phone}',
                 )
             except Member.DoesNotExist:
-                messages.error(request, 'Member not found.')
+                messages.error(request, 'Customer not found.')
         else:
-            messages.error(request, 'Please provide both member and phone number.')
+            messages.error(request, 'Please provide both customer and phone number.')
         return redirect(f'{request.path}?q={q}' if q else request.path)
 
     return render(request, 'members/quick_edit_mobile.html', {'q': q, 'results': results})

@@ -161,7 +161,7 @@ class SavingsAccount(models.Model):
                     if self.gl_head_id
                     else dict(self.ACCOUNT_TYPE_CHOICES).get(self.account_type, self.account_type)
                 )
-                raise ValidationError(f'Member already has an active {label}.')
+                raise ValidationError(f'Customer already has an active {label}.')
 
 
 class AccountTransaction(models.Model):

@@ -72,11 +72,6 @@ def _run_import_in_thread(task_id, file_path, selected_sheets, branch_id, user_i
     """Run import in a background thread with per-sheet progress tracking."""
     from django.db import connection
 
-    connection.set_schema(schema_name)
-
-    from apps.accounts.models import CustomUser
-    from apps.branches.models import Branch
-
     cache_key = f'import_progress_{task_id}'
 
     def on_progress(current, total, label):
@@ -92,6 +87,10 @@ def _run_import_in_thread(task_id, file_path, selected_sheets, branch_id, user_i
         )
 
     try:
+        connection.set_schema(schema_name)
+        from apps.accounts.models import CustomUser
+        from apps.branches.models import Branch
+
         cache.set(cache_key, {'state': 'READING', 'detail': 'Opening workbook...'}, IMPORT_CACHE_TTL)
         wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
 
@@ -137,11 +136,6 @@ def _run_legacy_import_in_thread(task_id, file_path, selected_sheets, branch_id,
     """Run legacy .xls import in a background thread."""
     from django.db import connection
 
-    connection.set_schema(schema_name)
-
-    from apps.accounts.models import CustomUser
-    from apps.branches.models import Branch
-
     cache_key = f'import_progress_{task_id}'
 
     def on_progress(current, total, label):
@@ -157,6 +151,10 @@ def _run_legacy_import_in_thread(task_id, file_path, selected_sheets, branch_id,
         )
 
     try:
+        connection.set_schema(schema_name)
+        from apps.accounts.models import CustomUser
+        from apps.branches.models import Branch
+
         cache.set(cache_key, {'state': 'READING', 'detail': 'Opening workbook...'}, IMPORT_CACHE_TTL)
         branch = Branch.objects.get(pk=branch_id)
         user = CustomUser.objects.get(pk=user_id)
@@ -199,11 +197,6 @@ def _run_combined_import_in_thread(task_id, xlsx_path, xls_path, branch_id, user
     """Run combined xlsx+xls import in a background thread."""
     from django.db import connection
 
-    connection.set_schema(schema_name)
-
-    from apps.accounts.models import CustomUser
-    from apps.branches.models import Branch
-
     cache_key = f'import_progress_{task_id}'
 
     def on_progress(current, total, label):
@@ -219,6 +212,10 @@ def _run_combined_import_in_thread(task_id, xlsx_path, xls_path, branch_id, user
         )
 
     try:
+        connection.set_schema(schema_name)
+        from apps.accounts.models import CustomUser
+        from apps.branches.models import Branch
+
         cache.set(cache_key, {'state': 'READING', 'detail': 'Opening files...'}, IMPORT_CACHE_TTL)
         branch = Branch.objects.get(pk=branch_id)
         user = CustomUser.objects.get(pk=user_id)
@@ -299,6 +296,9 @@ def data_import(request):
                     tmp.write(chunk)
 
             task_id = uuid.uuid4().hex
+            cache.set(
+                f'import_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting import...'}, IMPORT_CACHE_TTL
+            )
             thread = threading.Thread(
                 target=_run_combined_import_in_thread,
                 args=(task_id, xlsx_path, xls_path, branch_id, user_id, schema_name),
@@ -329,6 +329,9 @@ def data_import(request):
                     messages.error(request, _('No importable sheets found in the file.'))
                     return redirect('core:data_import')
                 task_id = uuid.uuid4().hex
+                cache.set(
+                    f'import_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting import...'}, IMPORT_CACHE_TTL
+                )
                 thread = threading.Thread(
                     target=_run_legacy_import_in_thread,
                     args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
@@ -344,6 +347,11 @@ def data_import(request):
                 task_id = _try_celery_import(tmp_path, selected, branch_id, user_id, schema_name)
                 if not task_id:
                     task_id = uuid.uuid4().hex
+                    cache.set(
+                        f'import_progress_{task_id}',
+                        {'state': 'PENDING', 'detail': 'Starting import...'},
+                        IMPORT_CACHE_TTL,
+                    )
                     thread = threading.Thread(
                         target=_run_import_in_thread,
                         args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
@@ -401,7 +409,9 @@ def import_status(request, task_id):
     progress = cache.get(cache_key)
     if progress:
         return JsonResponse(progress)
-    # No cache entry — task finished and cache expired, or server restarted.
+    # Cache is pre-set to PENDING before thread starts, so a miss here means
+    # the cache expired after the task finished (LocMemCache TTL) or the
+    # task_id is unknown.  Return DONE so the UI stops polling.
     return JsonResponse({'state': 'DONE', 'detail': 'Task completed.', 'summary': ''})
 
 
@@ -451,10 +461,6 @@ def _run_export_in_thread(task_id, selected_sheets, language, filename, schema_n
     """Run export in a background thread with per-sheet progress tracking."""
     from django.db import connection
 
-    connection.set_schema(schema_name)
-
-    from .export_service import run_export_styled
-
     cache_key = f'export_progress_{task_id}'
 
     def on_progress(current, total, label):
@@ -470,6 +476,9 @@ def _run_export_in_thread(task_id, selected_sheets, language, filename, schema_n
         )
 
     try:
+        connection.set_schema(schema_name)
+        from .export_service import run_export_styled
+
         cache.set(cache_key, {'state': 'PROCESSING', 'detail': 'Preparing export...'}, IMPORT_CACHE_TTL)
         wb = run_export_styled(language=language, selected_sheets=selected_sheets, progress_cb=on_progress)
 
@@ -525,6 +534,7 @@ def data_export(request):
 
         task_id = uuid.uuid4().hex
         schema_name = request.tenant.schema_name
+        cache.set(f'export_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting export...'}, IMPORT_CACHE_TTL)
 
         thread = threading.Thread(
             target=_run_export_in_thread,

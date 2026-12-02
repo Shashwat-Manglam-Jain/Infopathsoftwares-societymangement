@@ -90,7 +90,7 @@ class SavingsAccountForm(forms.ModelForm):
                 qs = qs.exclude(pk=self.instance.pk)
             if qs.exists():
                 raise forms.ValidationError(
-                    f'Member already has an active {gl_head.name}. Only one per member is allowed.'
+                    f'Customer already has an active {gl_head.name}. Only one per customer is allowed.'
                 )
         return cleaned_data
 

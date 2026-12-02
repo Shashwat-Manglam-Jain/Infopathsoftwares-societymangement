@@ -10,18 +10,19 @@
           x-data="{
               fromDate: '{{ from_date|default:'' }}',
               toDate: '{{ to_date|default:'' }}',
-              today: new Date().toISOString().split('T')[0]
+              fyStart: '{{ fy_start }}',
+              fyEnd: '{{ fy_end }}'
           }">
         <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-3 items-end">
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "From Date" %}</label>
-                <input type="date" name="from_date" x-model="fromDate" :max="toDate || today"
+                <input type="date" name="from_date" x-model="fromDate" :min="fyStart" :max="toDate || fyEnd"
                        @change="$el.form.submit()"
                        class="w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500" required>
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "To Date" %}</label>
-                <input type="date" name="to_date" x-model="toDate" :min="fromDate" :max="today"
+                <input type="date" name="to_date" x-model="toDate" :min="fromDate" :max="fyEnd"
                        @change="$el.form.submit()"
                        class="w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500" required>
             </div>

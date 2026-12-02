@@ -82,6 +82,69 @@ ACCOUNT_GROUP_MAP = {
     'S': 'asset',
 }
 
+
+_LEGACY_CODE_TO_RT = {
+    '003': 'shares',
+    '006': 'saving',
+    '007': 'client',
+    '008': 'fixed',
+    '026': 'loan',
+    '027': 'loan',
+    '028': 'loan',
+    '029': 'loan',
+    '033': 'loan',
+    '034': 'recurring',
+    '063': 'loan',
+    '074': 'agent',
+    '075': 'security',
+}
+
+_NAME_KEYWORDS_TO_RT = [
+    ('share capital', 'shares'),
+    ('saving', 'saving'),
+    ('current account', 'current'),
+    ('current a/c', 'current'),
+    ('fixed deposit', 'fixed'),
+    ('fdr', 'fixed'),
+    ('recurring deposit', 'recurring'),
+    ('rd deposit', 'recurring'),
+    ('daily deposit', 'client'),
+    ('pigmy', 'client'),
+    ('pigmmy', 'client'),
+    ('agent security', 'agent'),
+    ('director security', 'security'),
+    ('security deposit', 'security'),
+    ('loan', 'loan'),
+    ('advance', 'advance'),
+]
+
+
+def _derive_related_table(code, name, rt_from_map):
+    """Refine related_table_name when the Excel head_type column was empty."""
+    if rt_from_map != 'general':
+        return rt_from_map
+    code_suffix = code[1:] if len(code) > 1 else ''
+    if code_suffix in _LEGACY_CODE_TO_RT:
+        return _LEGACY_CODE_TO_RT[code_suffix]
+    name_lower = (name or '').lower()
+    for keyword, rt in _NAME_KEYWORDS_TO_RT:
+        if keyword in name_lower:
+            return rt
+    return rt_from_map
+
+
+def _derive_account_type(code, name, related_table):
+    """Derive account_type for CRR/SLR calculation from head name and code."""
+    name_lower = name.lower()
+    if related_table == 'bank' or 'bank' in name_lower:
+        return 'bank'
+    if code in ('B000', 'S002'):
+        return 'cash'
+    if 'cash' in name_lower and 'cashbook' not in name_lower:
+        return 'cash'
+    return ''
+
+
 OWNERSHIP_MAP = {
     'Personal': 'personal',
     'Individual': 'personal',
@@ -295,6 +358,7 @@ def import_head_master(ws, _branch):
         'name',
         'head_name_regional',
         'account_group',
+        'account_type',
         'related_table_name',
         'allow_transactions',
         'opening_balance',
@@ -315,6 +379,7 @@ def import_head_master(ws, _branch):
             account_code = str(account_code_raw).zfill(3) if account_code_raw > 0 else ''
             rt_raw = _safe_str(vals[5]) if len(vals) > 5 else ''
             related_table, allow_txn = RELATED_TABLE_MAP.get(rt_raw, ('general', True))
+            related_table = _derive_related_table(code, name, related_table)
             opening_balance = _safe_decimal(vals[9]) if len(vals) > 9 else Decimal('0')
             debit_balance = _safe_decimal(vals[10]) if len(vals) > 10 else Decimal('0')
             credit_balance = _safe_decimal(vals[11]) if len(vals) > 11 else Decimal('0')
@@ -323,6 +388,7 @@ def import_head_master(ws, _branch):
 
             prefix = code[0] if code else 'S'
             account_group = ACCOUNT_GROUP_MAP.get(prefix, 'asset')
+            account_type = _derive_account_type(code, name, related_table)
 
             if account_group in ('asset', 'expense'):
                 current_balance = opening_balance + debit_balance - credit_balance
@@ -340,6 +406,7 @@ def import_head_master(ws, _branch):
                 existing.debit_balance = debit_balance
                 existing.credit_balance = credit_balance
                 existing.current_balance = current_balance
+                existing.account_type = account_type
                 if account_code:
                     existing.account_code = account_code[:3]
                 existing.is_active = is_active
@@ -351,6 +418,7 @@ def import_head_master(ws, _branch):
                     name=name[:200] or code,
                     head_name_regional=name_regional[:200],
                     account_group=account_group,
+                    account_type=account_type,
                     related_table_name=related_table,
                     allow_transactions=allow_txn,
                     opening_balance=opening_balance,
@@ -1249,7 +1317,7 @@ def import_shares(ws, branch, user):
     config = ShareConfig.objects.filter(is_active=True).first()
     face_value = config.face_value_per_share if config else Decimal('100')
     members_by_no = {m.member_no: m for m in Member.objects.all()}
-    existing_holdings = {sh.member_id: sh for sh in ShareHolding.objects.filter(status='active')}
+    existing_holdings = {sh.member_id: sh for sh in ShareHolding.objects.all()}
 
     to_create = []
     to_bulk_update = []
@@ -1278,16 +1346,11 @@ def import_shares(ws, branch, user):
                 continue
 
             balance = _safe_decimal(vals[6])
-            if balance <= 0:
-                skipped += 1
-                continue
 
             status_flag = _safe_int(vals[5])
             status = 'active' if status_flag == 0 else 'surrendered'
             purchase_date = _safe_date(vals[4], date(2018, 3, 31))
-            share_count = int(balance / face_value) if face_value > 0 else 0
-            if share_count <= 0:
-                share_count = 1
+            share_count = max(int(balance / face_value), 1) if face_value > 0 and balance > 0 else 1
 
             existing = existing_holdings.get(member.pk)
             if existing:
@@ -1774,10 +1837,11 @@ def import_cashbook_master(ws, branch, user):
 
 def import_dayend_master(ws, branch, user):
     """Import day-end records from Dayend_master → DayEndLog."""
-    from apps.dayend.models import DayEndLog
+    from apps.dayend.models import DayEndLog, FinancialYear, WorkingDay
 
     created = skipped = 0
     errors = []
+    all_dates = []
 
     existing_dates = set(DayEndLog.objects.filter(branch=branch).values_list('processing_date', flat=True))
     to_create = []
@@ -1789,6 +1853,8 @@ def import_dayend_master(ws, branch, user):
         processing_date = _safe_date(vals[0])
         if not processing_date:
             continue
+
+        all_dates.append(processing_date)
 
         if processing_date in existing_dates:
             skipped += 1
@@ -1810,6 +1876,24 @@ def import_dayend_master(ws, branch, user):
     if to_create:
         DayEndLog.objects.bulk_create(to_create, batch_size=500, ignore_conflicts=True)
         created = len(to_create)
+
+    if all_dates:
+        max_date = max(all_dates)
+        fy_start_year = max_date.year if max_date.month >= 4 else max_date.year - 1
+        fy_start = date(fy_start_year, 4, 1)
+        fy_end = date(fy_start_year + 1, 3, 31)
+        fy_code = f'{fy_start_year}-{(fy_start_year + 1) % 100:02d}'
+
+        fy, _ = FinancialYear.objects.update_or_create(
+            fy_code=fy_code,
+            defaults={'start_date': fy_start, 'end_date': fy_end, 'is_current': True},
+        )
+        FinancialYear.objects.exclude(pk=fy.pk).update(is_current=False)
+
+        WorkingDay.objects.update_or_create(
+            branch=branch,
+            defaults={'current_date': max_date, 'last_working_date': max_date},
+        )
 
     return {'created': created, 'updated': 0, 'skipped': skipped, 'errors': errors}
 
@@ -2062,7 +2146,7 @@ def _import_legacy_shares(rows, branch, user, member_cache, next_no_ref):
     errors = []
     config = ShareConfig.objects.filter(is_active=True).first()
     face_value = config.face_value_per_share if config else Decimal('100')
-    existing = {sh.member_id: sh for sh in ShareHolding.objects.filter(status='active')}
+    existing = {sh.member_id: sh for sh in ShareHolding.objects.all()}
 
     to_create = []
     to_update = []
@@ -2080,6 +2164,7 @@ def _import_legacy_shares(rows, branch, user, member_cache, next_no_ref):
             if ex:
                 ex.share_count = share_count
                 ex.total_amount = balance
+                ex.status = 'active'
                 to_update.append(ex)
             else:
                 sh = ShareHolding(
@@ -2101,7 +2186,7 @@ def _import_legacy_shares(rows, branch, user, member_cache, next_no_ref):
         ShareHolding.objects.bulk_create(to_create, batch_size=500)
         created = len(to_create)
     if to_update:
-        ShareHolding.objects.bulk_update(to_update, ['share_count', 'total_amount'], batch_size=500)
+        ShareHolding.objects.bulk_update(to_update, ['share_count', 'total_amount', 'status'], batch_size=500)
         updated = len(to_update)
 
     return {'created': created, 'updated': updated, 'skipped': skipped, 'errors': errors}
@@ -2643,7 +2728,7 @@ def run_legacy_import(file_path, selected_sheets, branch, user, progress_cb=None
                     result = _import_legacy_pigmmy(rows, branch, user, gl_head, deposit_type, member_cache, next_no_ref)
 
                 elif account_type == 'recurring':
-                    gl_head = _find_gl_head(gl_code, 'client')
+                    gl_head = _find_gl_head(gl_code, 'recurring')
                     rows = _read_subsidiary_rows(ws)
                     result = _import_legacy_pigmmy(rows, branch, user, gl_head, 'monthly', member_cache, next_no_ref)
 
@@ -2701,7 +2786,7 @@ def run_legacy_import(file_path, selected_sheets, branch, user, progress_cb=None
     new_members = next_no_ref[0] - max_member_no
     if new_members > 0:
         results['_members'] = {
-            'label': 'Members (auto-created)',
+            'label': 'Customers (auto-created)',
             'created': new_members,
             'updated': 0,
             'skipped': 0,

@@ -81,7 +81,7 @@
 
             <div class="member-section">
                 <div class="info-row" style="margin-bottom:4px">
-                    <div><span class="label">{% trans "Member" %}:</span> <span class="value">{{ txn.account.member.name }}</span></div>
+                    <div><span class="label">{% trans "Customer" %}:</span> <span class="value">{{ txn.account.member.name }}</span></div>
                     <div><span class="label">{% trans "No" %}:</span> <span class="value">{{ txn.account.member.member_no }}</span></div>
                 </div>
                 <div class="info-row" style="margin-bottom:0">
@@ -104,7 +104,7 @@
             </table>
 
             <div class="footer">
-                <div class="signature-line">{% trans "Member Sign" %}</div>
+                <div class="signature-line">{% trans "Customer Sign" %}</div>
                 <div class="signature-line">{{ txn.created_by.get_full_name|default:txn.created_by.username }}<br>{% trans "Cashier" %}</div>
             </div>
         </div>

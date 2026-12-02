@@ -122,7 +122,7 @@
                         </label>
                         <p class="text-xs mt-2" :class="masterFileName ? 'text-green-700 font-medium' : 'text-gray-400'">
                             <template x-if="masterFileName"><span x-text="masterFileName"></span></template>
-                            <template x-if="!masterFileName"><span>{% trans "Members, COA, accounts, loans" %}</span></template>
+                            <template x-if="!masterFileName"><span>{% trans "Customers, COA, accounts, loans" %}</span></template>
                         </p>
                     </div>
 
@@ -217,7 +217,7 @@
                             <div>
                                 <p class="text-sm font-semibold text-primary-800 mb-1">{% trans "Combined Import Mode" %}</p>
                                 <ul class="text-xs text-primary-700 space-y-1">
-                                    <li><strong>{% trans "Phase 1:" %}</strong> {% trans "Master data creates members, accounts, loans with real rates and tenure." %}</li>
+                                    <li><strong>{% trans "Phase 1:" %}</strong> {% trans "Master data creates customers, accounts, loans with real rates and tenure." %}</li>
                                     <li><strong>{% trans "Phase 2:" %}</strong> {% trans "Balance sheet updates current balances and NPA classification." %}</li>
                                     <li>{% trans "All sheets will be imported automatically. Interest rates are set from Interest Master config." %}</li>
                                 </ul>

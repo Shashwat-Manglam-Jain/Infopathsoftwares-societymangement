@@ -10,7 +10,7 @@
         <svg class="h-5 w-5 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <div class="flex-1">
             <h3 class="text-sm font-semibold text-blue-800">{% trans "Open Fixed Deposit" %}</h3>
-            <p class="text-xs text-blue-700 mt-0.5">{% trans "Create a new Fixed Deposit for a member. Interest rate is auto-filled based on tenure from the Interest Master. Senior citizens get a bonus rate." %}</p>
+            <p class="text-xs text-blue-700 mt-0.5">{% trans "Create a new Fixed Deposit for a customer. Interest rate is auto-filled based on tenure from the Interest Master. Senior citizens get a bonus rate." %}</p>
         </div>
         <button @click="show = false" class="text-blue-400 hover:text-blue-600 shrink-0 p-0.5">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -46,9 +46,9 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200">
             <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Member" %} <span class="text-red-500">*</span></label>
+                    <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Customer" %} <span class="text-red-500">*</span></label>
                     <select name="member" required class="searchable w-full rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary-500 focus:ring-primary-500">
-                        <option value="">{% trans "Select Member" %}</option>
+                        <option value="">{% trans "Select Customer" %}</option>
                         {% for m in members %}
                         <option value="{{ m.pk }}">{{ m.member_no }} — {{ m.name }}</option>
                         {% endfor %}
@@ -82,7 +82,7 @@
                         </template>
                     </select>
                     <input type="hidden" name="linked_savings_account" :value="linkedAccount">
-                    <p class="text-xs text-gray-400 mt-0.5" x-show="savingsAccounts.length === 0 && memberSelected">{% trans "No active savings accounts for this member" %}</p>
+                    <p class="text-xs text-gray-400 mt-0.5" x-show="savingsAccounts.length === 0 && memberSelected">{% trans "No active savings accounts for this customer" %}</p>
                 </div>
                 <div class="md:col-span-2 flex items-center gap-4">
                     <label class="flex items-center gap-1.5 cursor-pointer">

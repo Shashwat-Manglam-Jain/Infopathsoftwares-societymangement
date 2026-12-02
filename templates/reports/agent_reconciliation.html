@@ -30,7 +30,7 @@
 
     <div class="print-only text-center mb-4">
         <h2 class="text-lg font-bold">{% trans "Agent / Pigmy Reconciliation" %}</h2>
-        <p class="text-sm">{% now "d-M-Y" %}</p>
+        <p class="text-sm">{{ working_date|date:"d-M-Y" }}</p>
     </div>
 
     {% if rows %}

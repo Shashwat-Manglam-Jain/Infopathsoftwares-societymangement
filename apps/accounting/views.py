@@ -49,6 +49,8 @@ def voucher_list(request):
     _ensure_coa_exists()
     from django.core.paginator import Paginator
 
+    from apps.core.date_utils import get_fy_dates, get_transaction_date
+
     entries = (
         JournalEntry.objects.select_related('branch', 'created_by', 'approved_by')
         .prefetch_related(
@@ -64,6 +66,9 @@ def voucher_list(request):
     q = request.GET.get('q', '').strip()
     if q:
         entries = entries.filter(models.Q(voucher_no__icontains=q) | models.Q(narration__icontains=q))
+
+    txn_date = get_transaction_date(request.current_branch)
+    fy_start, fy_end = get_fy_dates()
 
     from_date = request.GET.get('from_date', '')
     to_date = request.GET.get('to_date', '')
@@ -121,7 +126,9 @@ def voucher_list(request):
             'status_filter': status_filter,
             'pending_count': pending_count,
             'is_day_open': is_day_open,
-            'working_date': wd.current_date if wd else None,
+            'working_date': wd.current_date if wd else txn_date,
+            'fy_start': (fy_start or txn_date.replace(month=4, day=1)).isoformat(),
+            'fy_end': (fy_end or txn_date).isoformat(),
         },
     )
 
@@ -218,13 +225,22 @@ def voucher_batch_post(request):
     return redirect('accounting:vouchers')
 
 
+CUSTOMER_RELATED_TABLES = (
+    'saving', 'current', 'recurring', 'fixed', 'security',
+    'loan', 'advance', 'agent', 'client', 'shares',
+)
+
+
 @cashier_required
 @day_open_required
 def receipt_transaction(request):
     if request.current_branch is None:
         messages.warning(request, 'Please select a specific branch before creating transactions.')
         return redirect('accounting:vouchers')
-    heads = ChartOfAccounts.objects.filter(allow_transactions=True, is_active=True).order_by('code')
+    heads = ChartOfAccounts.objects.filter(
+        allow_transactions=True, is_active=True,
+        related_table_name__in=CUSTOMER_RELATED_TABLES,
+    ).exclude(account_code='').order_by('code')
     if request.method == 'POST':
         return _process_transaction(request, 'receipt', heads)
     txn_date = get_transaction_date(request.current_branch)
@@ -246,7 +262,10 @@ def payment_transaction(request):
     if request.current_branch is None:
         messages.warning(request, 'Please select a specific branch before creating transactions.')
         return redirect('accounting:vouchers')
-    heads = ChartOfAccounts.objects.filter(allow_transactions=True, is_active=True).order_by('code')
+    heads = ChartOfAccounts.objects.filter(
+        allow_transactions=True, is_active=True,
+        related_table_name__in=CUSTOMER_RELATED_TABLES,
+    ).exclude(account_code='').order_by('code')
     if request.method == 'POST':
         return _process_transaction(request, 'payment', heads)
     txn_date = get_transaction_date(request.current_branch)
@@ -653,6 +672,11 @@ def cashbook_entry(request):
         opening_cash = _cashbook_opening_balance(cb_date, branch)
     closing_cash = opening_cash + receipt_cash - payment_cash
 
+    from apps.core.date_utils import get_fy_dates
+
+    fy_start, fy_end = get_fy_dates()
+    txn_date = get_transaction_date(request.current_branch)
+
     context = {
         'heads': heads,
         'today_entries': today_entries,
@@ -666,7 +690,9 @@ def cashbook_entry(request):
         'closing_cash': closing_cash,
         'cash_in_hand': receipt_total - payment_total,
         'cb_date': cb_date,
-        'today': get_transaction_date(request.current_branch),
+        'today': txn_date,
+        'fy_start': (fy_start or txn_date.replace(month=4, day=1)).isoformat(),
+        'fy_end': (fy_end or txn_date).isoformat(),
     }
 
     if request.GET.get('format') == 'csv':
@@ -887,9 +913,13 @@ def chart_of_accounts_edit(request, pk):
 
 @auditor_or_above
 def general_ledger(request):
+    from apps.core.date_utils import get_fy_dates, get_transaction_date
+
     account_code = request.GET.get('account')
-    from_date = request.GET.get('from_date')
-    to_date = request.GET.get('to_date')
+    txn_date = get_transaction_date(request.current_branch)
+    fy_start, fy_end = get_fy_dates()
+    from_date = request.GET.get('from_date') or (fy_start or txn_date.replace(month=4, day=1)).isoformat()
+    to_date = request.GET.get('to_date') or txn_date.isoformat()
     heads = ChartOfAccounts.objects.filter(
         allow_transactions=True,
         is_active=True,
@@ -902,6 +932,8 @@ def general_ledger(request):
         'from_date': from_date,
         'to_date': to_date,
         'mode': mode,
+        'fy_start': (fy_start or txn_date.replace(month=4, day=1)).isoformat(),
+        'fy_end': (fy_end or txn_date).isoformat(),
     }
     if account_code and from_date and to_date:
         from apps.accounting.services import get_ledger, get_ledger_short
@@ -1017,17 +1049,24 @@ def day_book(request):
                 )
         return response
 
+    from apps.core.date_utils import get_fy_dates
+
+    fy_start, fy_end = get_fy_dates()
+    txn_date = get_transaction_date(request.current_branch)
+
     return render(
         request,
         'accounting/day_book.html',
         {
             'book_date': book_date,
             'entries': entries,
-            'today': get_transaction_date(request.current_branch),
+            'today': txn_date,
             'side': side,
             'total_debit': total_debit,
             'total_credit': total_credit,
             'head_summary': head_summary,
+            'fy_start': (fy_start or txn_date.replace(month=4, day=1)).isoformat(),
+            'fy_end': (fy_end or txn_date).isoformat(),
         },
     )
 
@@ -1167,12 +1206,23 @@ def _cashbook_from_journal_entries(from_date, to_date, branch):
 
 @auditor_or_above
 def cashbook_report(request):
-    today = date.today()
-    from_date = request.GET.get('from_date', today.replace(day=1).isoformat())
-    to_date = request.GET.get('to_date', today.isoformat())
+    from apps.core.date_utils import get_fy_dates, get_transaction_date
+
+    txn_date = get_transaction_date(request.current_branch)
+    fy_start, fy_end = get_fy_dates()
+    default_from = (fy_start or txn_date.replace(day=1)).isoformat()
+    default_to = txn_date.isoformat()
+
+    from_date = request.GET.get('from_date', default_from)
+    to_date = request.GET.get('to_date', default_to)
     branch = None if request.user.can_access_all_branches else request.current_branch
 
-    context = {'from_date': from_date, 'to_date': to_date}
+    context = {
+        'from_date': from_date,
+        'to_date': to_date,
+        'fy_start': (fy_start or txn_date.replace(day=1)).isoformat(),
+        'fy_end': (fy_end or txn_date).isoformat(),
+    }
     if from_date and to_date:
         entries, total_r, total_p = _cashbook_from_journal_entries(from_date, to_date, branch)
         context['entries'] = entries

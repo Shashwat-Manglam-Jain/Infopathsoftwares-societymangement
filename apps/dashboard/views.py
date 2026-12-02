@@ -161,8 +161,8 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         member_count = Member.objects.filter(status='active').count()
         steps.append(
             {
-                'name': 'Add Members',
-                'description': 'Register society members (or import from Excel)',
+                'name': 'Add Customers',
+                'description': 'Register society customers (or import from Excel)',
                 'done': member_count >= 1,
                 'count': member_count,
                 'url': '/members/',

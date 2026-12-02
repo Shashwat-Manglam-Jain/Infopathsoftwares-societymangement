@@ -34,9 +34,9 @@ class NotificationTemplateForm(forms.ModelForm):
 
 class BulkSMSForm(forms.Form):
     RECIPIENT_CHOICES = [
-        ('all', 'All Active Members'),
-        ('branch', 'Members of Selected Branch'),
-        ('selected', 'Selected Members'),
+        ('all', 'All Active Customers'),
+        ('branch', 'Customers of Selected Branch'),
+        ('selected', 'Selected Customers'),
     ]
 
     recipient_type = forms.ChoiceField(

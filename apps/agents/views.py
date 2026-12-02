@@ -149,11 +149,13 @@ def pigmmy_create(request):
         messages.warning(request, 'Please select a specific branch before creating a pigmmy account.')
         return redirect('agents:pigmmy_list')
 
-    # Query InterestMaster slabs for pigmmy (Daily / Pigmmy Deposits)
-    head = ChartOfAccounts.objects.filter(related_table_name='client', is_active=True).first()
-    slabs = []
-    if head:
-        slabs = list(
+    daily_head = ChartOfAccounts.objects.filter(related_table_name='client', is_active=True).first()
+    monthly_head = ChartOfAccounts.objects.filter(related_table_name='recurring', is_active=True).first()
+
+    def _slabs_for_head(head):
+        if not head:
+            return []
+        return list(
             InterestMaster.objects.filter(
                 account_head=head,
                 is_active=True,
@@ -162,16 +164,21 @@ def pigmmy_create(request):
             .order_by('min_period')
             .values('min_period', 'max_period', 'interest_rate')
         )
-    slabs_json = json.dumps(
-        [
-            {
-                'min_months': s['min_period'],
-                'max_months': s['max_period'],
-                'rate': float(s['interest_rate']),
-            }
-            for s in slabs
-        ]
-    )
+
+    def _slabs_to_json(slabs):
+        return json.dumps(
+            [
+                {
+                    'min_months': s['min_period'],
+                    'max_months': s['max_period'],
+                    'rate': float(s['interest_rate']),
+                }
+                for s in slabs
+            ]
+        )
+
+    daily_slabs_json = _slabs_to_json(_slabs_for_head(daily_head))
+    monthly_slabs_json = _slabs_to_json(_slabs_for_head(monthly_head))
 
     if request.method == 'POST':
         form = PigmmyAccountForm(request.POST, branch=branch)
@@ -180,6 +187,8 @@ def pigmmy_create(request):
 
             interest_rate = form.cleaned_data['interest_rate']
             months = form.cleaned_data['deposit_period_months']
+            dep_type = form.cleaned_data['deposit_type']
+            head = monthly_head if dep_type == 'monthly' else daily_head
             if head:
                 slab = InterestMaster.objects.filter(
                     account_head=head,
@@ -232,8 +241,9 @@ def pigmmy_create(request):
         {
             'form': form,
             'selected_agent': selected_agent,
-            'slabs_json': slabs_json,
-            'pigmmy_head_id': head.pk if head else '',
+            'daily_slabs_json': daily_slabs_json,
+            'monthly_slabs_json': monthly_slabs_json,
+            'pigmmy_head_id': daily_head.pk if daily_head else (monthly_head.pk if monthly_head else ''),
         },
     )
 

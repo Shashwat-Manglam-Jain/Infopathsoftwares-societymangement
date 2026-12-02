@@ -107,7 +107,7 @@ class LoanApplicationForm(forms.ModelForm):
             from apps.shares.models import ShareHolding
 
             if not ShareHolding.objects.filter(member=member, status='active', share_count__gt=0).exists():
-                raise forms.ValidationError('Member must have active shares to apply for a loan.')
+                raise forms.ValidationError('Customer must have active shares to apply for a loan.')
         return member
 
     def clean_applied_amount(self):

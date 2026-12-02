@@ -225,7 +225,7 @@ class LoanAccount(models.Model):
                 qs = qs.exclude(pk=self.pk)
             if qs.exists():
                 raise ValidationError(
-                    'Member already has an active non-mortgage loan of this type. '
+                    'Customer already has an active non-mortgage loan of this type. '
                     'Close existing loan before opening a new one.'
                 )
 

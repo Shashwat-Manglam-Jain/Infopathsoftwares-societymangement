@@ -506,7 +506,7 @@ def _fetch_nominee_master():
 
     for obj in MemberNominee.objects.select_related('member').order_by('member__member_no'):
         yield (
-            'Member',
+            'Customer',
             obj.member.member_no if obj.member_id else '',
             '',
             obj.name,

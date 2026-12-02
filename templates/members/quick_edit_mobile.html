@@ -2,14 +2,14 @@
 {% load i18n %}
 
 {% block title %}{% trans "Quick Edit Mobile" %} — InfoSociety{% endblock %}
-{% block page_title %}{% trans "Members" %}{% endblock %}
+{% block page_title %}{% trans "Customers" %}{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl mx-auto">
 
     <div class="mb-4">
         <h2 class="text-lg font-semibold text-gray-900">{% trans "Quick Edit Mobile Number" %}</h2>
-        <p class="text-sm text-gray-500">{% trans "Search for a member and update their phone number." %}</p>
+        <p class="text-sm text-gray-500">{% trans "Search for a customer and update their phone number." %}</p>
     </div>
 
     <!-- Search Form -->
@@ -28,7 +28,7 @@
         {% if results %}
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <div class="px-5 py-3 border-b border-gray-200 bg-gray-50">
-                <p class="text-sm font-semibold text-gray-700">{{ results|length }} {% trans "member(s) found" %}</p>
+                <p class="text-sm font-semibold text-gray-700">{{ results|length }} {% trans "customer(s) found" %}</p>
             </div>
             <div class="divide-y divide-gray-100">
                 {% for member in results %}
@@ -57,7 +57,7 @@
         {% else %}
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-8 text-center">
             <svg class="mx-auto h-10 w-10 text-gray-300 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <p class="text-sm text-gray-400">{% trans "No members found for" %} "{{ q }}"</p>
+            <p class="text-sm text-gray-400">{% trans "No customers found for" %} "{{ q }}"</p>
         </div>
         {% endif %}
     {% endif %}

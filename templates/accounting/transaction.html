@@ -75,7 +75,7 @@
                 <div class="flex items-center gap-4">
                     <h4 class="text-sm font-semibold text-gray-700">Line Items</h4>
                     <div class="flex items-center gap-2 border-l border-gray-200 pl-4">
-                        <a href="{% url 'members:create' %}" target="_blank" class="text-primary-600 hover:text-primary-800 text-xs font-medium">+ New Member</a>
+                        <a href="{% url 'members:create' %}" target="_blank" class="text-primary-600 hover:text-primary-800 text-xs font-medium">+ New Customer</a>
                         <a href="{% url 'loans:apply' %}" target="_blank" class="text-primary-600 hover:text-primary-800 text-xs font-medium">+ New Loan</a>
                         <a href="{% url 'deposits:fd_create' %}" target="_blank" class="text-primary-600 hover:text-primary-800 text-xs font-medium">+ New Deposit</a>
                     </div>
@@ -125,6 +125,7 @@
                                                         :class="line.gl_id == h.id ? 'bg-primary-50 font-semibold' : ''">
                                                     <span class="text-gray-600" x-text="h.code"></span>
                                                     <span class="text-gray-500" x-text="' — ' + h.name"></span>
+                                                    <span class="text-xs text-gray-400 ml-1" x-show="h.ac" x-text="'(AC ' + h.ac + ')'"></span>
                                                 </button>
                                             </template>
                                         </div>
@@ -215,7 +216,7 @@
 const CUSTOMER_TYPES = ['saving', 'current', 'recurring', 'fixed', 'security', 'loan', 'advance', 'agent', 'client', 'shares'];
 const SEARCH_URL = '{% url "accounting:account_search" %}';
 const GL_HEADS = [
-    {% for h in heads %}{ id: '{{ h.id }}', code: '{{ h.code }}', name: '{{ h.name|escapejs }}', rt: '{{ h.related_table_name|default:"" }}' }{% if not forloop.last %},{% endif %}
+    {% for h in heads %}{ id: '{{ h.id }}', code: '{{ h.code }}', name: '{{ h.name|escapejs }}', rt: '{{ h.related_table_name|default:"" }}', ac: '{{ h.account_code|default:"" }}' }{% if not forloop.last %},{% endif %}
     {% endfor %}
 ].sort(function(a, b) { return a.code.localeCompare(b.code, undefined, {numeric: true}); });
 

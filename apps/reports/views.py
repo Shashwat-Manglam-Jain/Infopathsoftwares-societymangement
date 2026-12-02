@@ -33,14 +33,30 @@ def personal_ledger(request):
     fy_start, today_str = _fy_dates()
     from_date = request.GET.get('from_date', fy_start)
     to_date = request.GET.get('to_date', today_str)
+    account_head = request.GET.get('head', '')
 
-    members = Member.objects.filter(status='active').order_by('name')
+    members = Member.objects.all().order_by('name')
+
+    head_choices = [
+        ('', 'All Accounts'),
+        ('savings', 'Savings Account'),
+        ('current', 'Current Account'),
+        ('security', 'Security Deposit'),
+        ('shares', 'Share Capital'),
+        ('loans', 'Loans'),
+        ('fd', 'Fixed Deposit'),
+        ('rd', 'Recurring Deposit'),
+        ('pigmmy_daily', 'Daily Deposit (Pigmy)'),
+        ('pigmmy_monthly', 'Monthly Deposit (Pigmy)'),
+    ]
 
     context = {
         'members': members,
         'selected_member': member_id,
         'from_date': from_date,
         'to_date': to_date,
+        'head_choices': head_choices,
+        'selected_head': account_head,
     }
 
     if member_id and from_date and to_date:
@@ -52,9 +68,17 @@ def personal_ledger(request):
         context['member'] = member
         accounts = []
 
+        def show(section):
+            return not account_head or account_head == section
+
         from apps.savings.models import AccountTransaction, SavingsAccount
 
-        savings_accounts = SavingsAccount.objects.filter(member=member)
+        if show('savings') or show('current') or show('security'):
+            savings_accounts = SavingsAccount.objects.filter(member=member)
+            if account_head in ('savings', 'current', 'security'):
+                savings_accounts = savings_accounts.filter(account_type=account_head)
+        else:
+            savings_accounts = SavingsAccount.objects.none()
         for sa in savings_accounts:
             pre_agg = AccountTransaction.objects.filter(
                 account=sa,
@@ -103,12 +127,16 @@ def personal_ledger(request):
 
         from apps.shares.models import ShareHolding, ShareTransaction
 
-        holding = ShareHolding.objects.filter(member=member, status='active').first()
-        share_txns = ShareTransaction.objects.filter(
-            member=member,
-            txn_date__gte=from_date,
-            txn_date__lte=to_date,
-        ).order_by('txn_date')
+        if show('shares'):
+            holding = ShareHolding.objects.filter(member=member, status='active').first()
+            share_txns = ShareTransaction.objects.filter(
+                member=member,
+                txn_date__gte=from_date,
+                txn_date__lte=to_date,
+            ).order_by('txn_date')
+        else:
+            holding = None
+            share_txns = []
         rows = []
         for t in share_txns:
             debit = t.amount if t.txn_type == 'surrender' else 0
@@ -136,9 +164,12 @@ def personal_ledger(request):
 
         from apps.loans.models import LoanAccount, LoanRepayment
 
-        loan_accounts = LoanAccount.objects.filter(member=member).exclude(
-            status__in=['closed', 'rejected', 'written_off']
-        )
+        if show('loans'):
+            loan_accounts = LoanAccount.objects.filter(member=member).exclude(
+                status__in=['closed', 'rejected', 'written_off']
+            )
+        else:
+            loan_accounts = LoanAccount.objects.none()
         for la in loan_accounts:
             repayments = LoanRepayment.objects.filter(
                 loan=la,
@@ -170,7 +201,7 @@ def personal_ledger(request):
 
         from apps.deposits.models import FixedDeposit, RDInstallment, RecurringDeposit
 
-        fds = FixedDeposit.objects.filter(member=member).exclude(status='renewed')
+        fds = FixedDeposit.objects.filter(member=member).exclude(status='renewed') if show('fd') else []
         for fd in fds:
             rows = [
                 {
@@ -203,7 +234,7 @@ def personal_ledger(request):
                     }
                 )
 
-        rds = RecurringDeposit.objects.filter(member=member)
+        rds = RecurringDeposit.objects.filter(member=member) if show('rd') else []
         for rd in rds:
             installments = RDInstallment.objects.filter(
                 rd=rd,
@@ -244,7 +275,16 @@ def personal_ledger(request):
 
         from apps.agents.models import PigmmyAccount, PigmmyTransaction
 
-        pigmmy_accounts = PigmmyAccount.objects.filter(member=member)
+        if show('pigmmy_daily') or show('pigmmy_monthly'):
+            pigmmy_accounts = PigmmyAccount.objects.filter(member=member)
+            if account_head == 'pigmmy_daily':
+                pigmmy_accounts = pigmmy_accounts.filter(deposit_type='daily')
+            elif account_head == 'pigmmy_monthly':
+                pigmmy_accounts = pigmmy_accounts.filter(deposit_type='monthly')
+        elif not account_head:
+            pigmmy_accounts = PigmmyAccount.objects.filter(member=member)
+        else:
+            pigmmy_accounts = PigmmyAccount.objects.none()
         for pa in pigmmy_accounts:
             pre_total = (
                 PigmmyTransaction.objects.filter(
@@ -314,7 +354,13 @@ def personal_ledger(request):
 
 
 def _fy_dates():
+    from apps.core.date_utils import get_fy_dates
+
     today = date.today()
+    fy_start, fy_end = get_fy_dates()
+    if fy_start:
+        end = min(fy_end, today) if fy_end else today
+        return fy_start.isoformat(), end.isoformat()
     fy_start = date(today.year if today.month >= 4 else today.year - 1, 4, 1)
     return fy_start.isoformat(), today.isoformat()
 
@@ -654,17 +700,26 @@ def balance_sheet(request):
             for h in all_heads
             if h.account_group in ('liability', 'equity') and h.related_table_name in deposit_tables
         )
-        # Cash & Bank = cash heads + bank account heads (account_type 'cash' or 'bank')
-        cash_bank = sum(
-            cur_bals.get(h.pk, 0)
-            for h in all_heads
-            if h.account_group == 'asset' and h.account_type in ('cash', 'bank')
-        )
-        # Investments = bank FD investments (related_table_name 'bank') excluding the bank group heads
+
+        def _is_cash_or_bank(h):
+            if h.account_group != 'asset':
+                return False
+            if h.account_type in ('cash', 'bank'):
+                return True
+            if h.related_table_name == 'bank' and h.allow_transactions:
+                return True
+            name_l = h.name.lower()
+            return bool(h.code in ('B000', 'S002') or ('cash' in name_l and ('hand' in name_l or 'balance' in name_l)))
+
+        cash_bank = sum(cur_bals.get(h.pk, 0) for h in all_heads if _is_cash_or_bank(h))
+        # Investments = FD investment heads (asset group, not bank related_table, name suggests FD/investment)
         investments = sum(
             cur_bals.get(h.pk, 0)
             for h in all_heads
-            if h.account_group == 'asset' and h.related_table_name == 'bank' and h.allow_transactions
+            if h.account_group == 'asset'
+            and h.allow_transactions
+            and h.related_table_name not in ('bank', 'loan', 'advance', 'saving', 'current', 'security')
+            and ('fd' in h.name.lower() or 'investment' in h.name.lower() or 'fixed deposit' in h.name.lower())
         )
         crr_ratio = (cash_bank / total_deposits * 100) if total_deposits else Decimal('0')
         slr_ratio = ((cash_bank + investments) / total_deposits * 100) if total_deposits else Decimal('0')
@@ -736,7 +791,8 @@ def subsidiary_ledger(request):
         ('director_security', 'Director Security Deposits'),
         ('fixed_deposit', 'Fixed Deposits'),
         ('recurring_deposit', 'Recurring Deposits'),
-        ('pigmmy', 'Daily / Pigmy Deposits'),
+        ('pigmmy_daily', 'Daily Deposits (Pigmy)'),
+        ('pigmmy_monthly', 'Monthly Deposits (Pigmy)'),
         ('share_capital', 'Share Capital'),
         ('regular_loan', 'Regular Loans'),
         ('emergency_loan', 'Emergency Loans'),
@@ -822,10 +878,15 @@ def subsidiary_ledger(request):
             total += paid
             count += 1
 
-    elif ledger_type == 'pigmmy':
+    elif ledger_type in ('pigmmy_daily', 'pigmmy_monthly'):
         from apps.agents.models import PigmmyAccount
 
-        qs = PigmmyAccount.objects.filter(status='active').select_related('member', 'agent').order_by('account_no')
+        dep_type = 'daily' if ledger_type == 'pigmmy_daily' else 'monthly'
+        qs = (
+            PigmmyAccount.objects.filter(status='active', deposit_type=dep_type)
+            .select_related('member', 'agent')
+            .order_by('account_no')
+        )
         if branch:
             qs = qs.filter(branch=branch)
         for pa in qs:
@@ -926,7 +987,7 @@ def subsidiary_ledger(request):
         rows.append(['', '', 'Total', total])
         return _csv_response(
             f'subsidiary_ledger_{ledger_type}_{as_on_date or date.today()}.csv',
-            ['Account No', 'Member No', 'Member Name', 'Balance'],
+            ['Account No', 'Customer No', 'Customer Name', 'Balance'],
             rows,
         )
     if fmt == 'xlsx' and items:
@@ -1016,6 +1077,13 @@ def cashbook_report(request):
                 ['Code', 'Account', 'Debit', 'Credit'],
                 rows,
             )
+
+    from apps.core.date_utils import get_fy_dates, get_transaction_date
+
+    txn_date = get_transaction_date(request.current_branch)
+    fy_start, fy_end = get_fy_dates()
+    context['fy_start'] = (fy_start or txn_date.replace(month=4, day=1)).isoformat()
+    context['fy_end'] = (fy_end or txn_date).isoformat()
 
     return render(request, 'reports/cashbook_report.html', context)
 
@@ -1137,7 +1205,7 @@ def balance_reports(request):
             ]
             return _csv_response(
                 f'balance_report_{report_type}_{date.today()}.csv',
-                ['Account No', 'Member', 'Type', 'Balance', 'Last Txn'],
+                ['Account No', 'Customer', 'Type', 'Balance', 'Last Txn'],
                 rows,
             )
         if type_summary is not None:
@@ -1166,7 +1234,7 @@ def enquiry(request):
     }
 
     if report_type == 'all_accounts':
-        context['members'] = Member.objects.filter(status='active').only('id', 'name', 'member_no').order_by('name')
+        context['members'] = Member.objects.all().only('id', 'name', 'member_no').order_by('name')
         member_id = request.GET.get('member', '')
         context['selected_member'] = member_id
         if member_id:
@@ -1391,7 +1459,10 @@ def pigmmy_reports(request):
     report_type = request.GET.get('type', 'agent_clients')
     agents = Agent.objects.filter(status='active').order_by('agent_code')
     branch = None if request.user.can_access_all_branches else getattr(request, 'current_branch', None)
-    today = date.today()
+    from apps.core.date_utils import get_transaction_date
+
+    txn_branch = getattr(request, 'current_branch', None)
+    today = get_transaction_date(txn_branch) if txn_branch else date.today()
     month_start = today.replace(day=1).isoformat()
 
     context = {
@@ -1463,7 +1534,7 @@ def pigmmy_reports(request):
             rows = [[a.agent.agent_code, a.account_no, a.member.name, a.current_balance] for a in context['accounts']]
             return _csv_response(
                 f'pigmmy_agent_clients_{date.today()}.csv',
-                ['Agent Code', 'Account No', 'Member', 'Balance'],
+                ['Agent Code', 'Account No', 'Customer', 'Balance'],
                 rows,
             )
         if report_type == 'date_daybook' and context.get('transactions') is not None:
@@ -1473,7 +1544,7 @@ def pigmmy_reports(request):
             ]
             return _csv_response(
                 f'pigmmy_daybook_{context.get("report_date", date.today())}.csv',
-                ['Agent', 'Account No', 'Member', 'Amount'],
+                ['Agent', 'Account No', 'Customer', 'Amount'],
                 rows,
             )
         if report_type == 'commission' and context.get('commissions') is not None:
@@ -1833,7 +1904,7 @@ def deposit_reports(request):
                 ]
                 return _csv_response(
                     f'deposit_{report_type}_{date.today()}.csv',
-                    ['Account No', 'Member', 'Amount', 'Date', 'Rate%', 'Status'],
+                    ['Account No', 'Customer', 'Amount', 'Date', 'Rate%', 'Status'],
                     rows,
                 )
 
@@ -2170,7 +2241,7 @@ def loan_reports(request):
                     )
             return _csv_response(
                 f'loan_defaulters_{date.today()}.csv',
-                ['Category', 'Loan No', 'Member', 'Outstanding', 'Overdue Amt', 'Overdue Days'],
+                ['Category', 'Loan No', 'Customer', 'Outstanding', 'Overdue Amt', 'Overdue Days'],
                 rows,
             )
 
@@ -2369,7 +2440,7 @@ def npa_report(request):
             f'npa_report_{date.today()}.csv',
             [
                 'Loan No',
-                'Member',
+                'Customer',
                 'Product',
                 'Sanction Amt',
                 'Principal',

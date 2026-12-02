@@ -177,7 +177,7 @@ class PigmmyAccount(models.Model):
                 qs = qs.exclude(pk=self.pk)
             if qs.exists():
                 label = dict(self.CLIENT_TYPE_CHOICES).get(self.client_type, self.client_type)
-                raise ValidationError(f'Member already has an active {label} pigmmy account.')
+                raise ValidationError(f'Customer already has an active {label} pigmmy account.')
 
 
 class PigmmyTransaction(models.Model):

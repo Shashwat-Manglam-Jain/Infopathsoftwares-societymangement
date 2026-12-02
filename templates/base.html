@@ -562,7 +562,7 @@
     {% block extra_js %}{% endblock %}
     <script>
     document.addEventListener('DOMContentLoaded', function() {
-        var today = new Date().toISOString().slice(0, 10);
+        var today = '{{ working_date_iso|default:"" }}' || new Date().toISOString().slice(0, 10);
         document.querySelectorAll('input[type="date"]').forEach(function(el) {
             if (!el.value) el.value = today;
         });
