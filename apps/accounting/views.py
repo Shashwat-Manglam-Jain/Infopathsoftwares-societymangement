@@ -17,7 +17,7 @@ from apps.accounts.permissions import (
     has_branch_access,
     manager_required,
 )
-from apps.core.date_utils import get_transaction_date
+from apps.core.date_utils import fy_start_fallback, get_transaction_date
 
 from .forms import ChartOfAccountsForm, InterestMasterForm, VoucherForm
 from .models import ChartOfAccounts, InterestMaster, JournalEntry
@@ -127,7 +127,7 @@ def voucher_list(request):
             'pending_count': pending_count,
             'is_day_open': is_day_open,
             'working_date': wd.current_date if wd else txn_date,
-            'fy_start': (fy_start or txn_date.replace(month=4, day=1)).isoformat(),
+            'fy_start': (fy_start or fy_start_fallback(txn_date)).isoformat(),
             'fy_end': (fy_end or txn_date).isoformat(),
         },
     )
@@ -226,8 +226,16 @@ def voucher_batch_post(request):
 
 
 CUSTOMER_RELATED_TABLES = (
-    'saving', 'current', 'recurring', 'fixed', 'security',
-    'loan', 'advance', 'agent', 'client', 'shares',
+    'saving',
+    'current',
+    'recurring',
+    'fixed',
+    'security',
+    'loan',
+    'advance',
+    'agent',
+    'client',
+    'shares',
 )
 
 
@@ -237,10 +245,15 @@ def receipt_transaction(request):
     if request.current_branch is None:
         messages.warning(request, 'Please select a specific branch before creating transactions.')
         return redirect('accounting:vouchers')
-    heads = ChartOfAccounts.objects.filter(
-        allow_transactions=True, is_active=True,
-        related_table_name__in=CUSTOMER_RELATED_TABLES,
-    ).exclude(account_code='').order_by('code')
+    heads = (
+        ChartOfAccounts.objects.filter(
+            allow_transactions=True,
+            is_active=True,
+            related_table_name__in=CUSTOMER_RELATED_TABLES,
+        )
+        .exclude(account_code='')
+        .order_by('code')
+    )
     if request.method == 'POST':
         return _process_transaction(request, 'receipt', heads)
     txn_date = get_transaction_date(request.current_branch)
@@ -262,10 +275,15 @@ def payment_transaction(request):
     if request.current_branch is None:
         messages.warning(request, 'Please select a specific branch before creating transactions.')
         return redirect('accounting:vouchers')
-    heads = ChartOfAccounts.objects.filter(
-        allow_transactions=True, is_active=True,
-        related_table_name__in=CUSTOMER_RELATED_TABLES,
-    ).exclude(account_code='').order_by('code')
+    heads = (
+        ChartOfAccounts.objects.filter(
+            allow_transactions=True,
+            is_active=True,
+            related_table_name__in=CUSTOMER_RELATED_TABLES,
+        )
+        .exclude(account_code='')
+        .order_by('code')
+    )
     if request.method == 'POST':
         return _process_transaction(request, 'payment', heads)
     txn_date = get_transaction_date(request.current_branch)
@@ -691,7 +709,7 @@ def cashbook_entry(request):
         'cash_in_hand': receipt_total - payment_total,
         'cb_date': cb_date,
         'today': txn_date,
-        'fy_start': (fy_start or txn_date.replace(month=4, day=1)).isoformat(),
+        'fy_start': (fy_start or fy_start_fallback(txn_date)).isoformat(),
         'fy_end': (fy_end or txn_date).isoformat(),
     }
 
@@ -918,7 +936,7 @@ def general_ledger(request):
     account_code = request.GET.get('account')
     txn_date = get_transaction_date(request.current_branch)
     fy_start, fy_end = get_fy_dates()
-    from_date = request.GET.get('from_date') or (fy_start or txn_date.replace(month=4, day=1)).isoformat()
+    from_date = request.GET.get('from_date') or (fy_start or fy_start_fallback(txn_date)).isoformat()
     to_date = request.GET.get('to_date') or txn_date.isoformat()
     heads = ChartOfAccounts.objects.filter(
         allow_transactions=True,
@@ -932,7 +950,7 @@ def general_ledger(request):
         'from_date': from_date,
         'to_date': to_date,
         'mode': mode,
-        'fy_start': (fy_start or txn_date.replace(month=4, day=1)).isoformat(),
+        'fy_start': (fy_start or fy_start_fallback(txn_date)).isoformat(),
         'fy_end': (fy_end or txn_date).isoformat(),
     }
     if account_code and from_date and to_date:
@@ -1065,7 +1083,7 @@ def day_book(request):
             'total_debit': total_debit,
             'total_credit': total_credit,
             'head_summary': head_summary,
-            'fy_start': (fy_start or txn_date.replace(month=4, day=1)).isoformat(),
+            'fy_start': (fy_start or fy_start_fallback(txn_date)).isoformat(),
             'fy_end': (fy_end or txn_date).isoformat(),
         },
     )

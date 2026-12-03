@@ -18,6 +18,12 @@ def get_transaction_date(branch):
     return date.today()
 
 
+def fy_start_fallback(ref_date):
+    """Indian FY start (April 1) for the year containing ref_date."""
+    yr = ref_date.year if ref_date.month >= 4 else ref_date.year - 1
+    return date(yr, 4, 1)
+
+
 def get_fy_dates():
     """Return (start_date, end_date) of the current FinancialYear.
     Returns (None, None) if no FY is configured."""

@@ -14,6 +14,8 @@ def branch_context(request):
         fy_start, fy_end = get_fy_dates()
         ctx['working_date'] = txn_date
         ctx['working_date_iso'] = txn_date.isoformat()
-        ctx['fy_start'] = (fy_start or date(txn_date.year if txn_date.month >= 4 else txn_date.year - 1, 4, 1)).isoformat()
+        ctx['fy_start'] = (
+            fy_start or date(txn_date.year if txn_date.month >= 4 else txn_date.year - 1, 4, 1)
+        ).isoformat()
         ctx['fy_end'] = (fy_end or txn_date).isoformat()
     return ctx

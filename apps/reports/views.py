@@ -1078,11 +1078,11 @@ def cashbook_report(request):
                 rows,
             )
 
-    from apps.core.date_utils import get_fy_dates, get_transaction_date
+    from apps.core.date_utils import fy_start_fallback, get_fy_dates, get_transaction_date
 
     txn_date = get_transaction_date(request.current_branch)
     fy_start, fy_end = get_fy_dates()
-    context['fy_start'] = (fy_start or txn_date.replace(month=4, day=1)).isoformat()
+    context['fy_start'] = (fy_start or fy_start_fallback(txn_date)).isoformat()
     context['fy_end'] = (fy_end or txn_date).isoformat()
 
     return render(request, 'reports/cashbook_report.html', context)

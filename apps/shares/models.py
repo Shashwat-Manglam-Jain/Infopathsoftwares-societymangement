@@ -54,7 +54,9 @@ class ShareHolding(models.Model):
             if self.pk:
                 qs = qs.exclude(pk=self.pk)
             if qs.exists():
-                raise ValidationError('Customer already has an active share holding. Only one active share per customer.')
+                raise ValidationError(
+                    'Customer already has an active share holding. Only one active share per customer.'
+                )
 
 
 class ShareTransaction(models.Model):

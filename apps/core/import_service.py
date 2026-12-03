@@ -136,7 +136,9 @@ def _derive_related_table(code, name, rt_from_map):
 def _derive_account_type(code, name, related_table):
     """Derive account_type for CRR/SLR calculation from head name and code."""
     name_lower = name.lower()
-    if related_table == 'bank' or 'bank' in name_lower:
+    if related_table == 'bank':
+        return 'bank'
+    if 'bank' in name_lower and any(w in name_lower for w in ('account', 'balance', 'deposit', 'saving', 'current')):
         return 'bank'
     if code in ('B000', 'S002'):
         return 'cash'
