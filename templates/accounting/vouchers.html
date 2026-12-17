@@ -170,15 +170,14 @@
                                         {% trans "Post" %}
                                     </button>
                                 </form>
-                                {% if request.user.is_manager %}
                                 <form method="post" action="{% url 'accounting:voucher_reject' entry.pk %}" class="inline">
                                     {% csrf_token %}
                                     <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-600 bg-white rounded-lg hover:bg-red-50 border border-red-200 transition-colors"
-                                            onclick="return confirm('{% trans "Reject this voucher?" %}')" title="{% trans 'Reject' %}">
+                                            onclick="return confirm('{% trans "Reject (delete) this entry?" %}')" title="{% trans 'Reject' %}">
                                         <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                        {% trans "Reject" %}
                                     </button>
                                 </form>
-                                {% endif %}
                             </div>
                             {% elif is_day_open and entry.entry_date == working_date and entry.is_posted and not entry.is_reversed and not entry.is_rejected and request.user.is_manager %}
                             <form method="post" action="{% url 'accounting:voucher_cancel' entry.pk %}" class="inline">

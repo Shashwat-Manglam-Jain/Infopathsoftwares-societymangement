@@ -18,6 +18,7 @@ class Member(models.Model):
         ('Mr.', 'Mr.'),
         ('Mrs.', 'Mrs.'),
         ('Ms.', 'Ms.'),
+        ('Miss', 'Miss'),
         ('Dr.', 'Dr.'),
         ('Shri', 'Shri'),
         ('Smt', 'Smt'),

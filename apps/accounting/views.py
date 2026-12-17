@@ -226,9 +226,9 @@ def voucher_batch_post(request):
 
 
 RECEIPT_TABLES = ('saving', 'recurring', 'fixed', 'shares')
-PAYMENT_TABLES = ('saving', 'recurring', 'fixed', 'shares', 'client', 'agent', 'interest_paid')
-LOAN_TABLES = ('loan', 'advance')
-LOAN_RECEIPT_TABLES = ('loan', 'advance', 'interest_received')
+PAYMENT_TABLES = ('saving', 'recurring', 'fixed', 'shares', 'client', 'agent')
+LOAN_TABLES = ('loan',)
+LOAN_RECEIPT_TABLES = ('loan',)
 
 
 @cashier_required
@@ -816,6 +816,49 @@ def cashbook_entry(request):
     return render(request, 'accounting/cashbook.html', context)
 
 
+_HEAD_TREE_GROUP_ORDER = {'expense': 0, 'income': 1, 'liability': 2, 'asset': 3}
+_HEAD_TREE_GROUP_LABELS = {
+    'expense': 'EXPENDITURE',
+    'income': 'INCOME',
+    'liability': 'LIABILITIES',
+    'asset': 'ASSETS',
+}
+
+
+def _build_head_tree(heads):
+    import json
+
+    categories = {}
+    for h in heads:
+        grp = h.account_group
+        parent_name = h.parent.name if h.parent else grp.upper()
+        if grp not in categories:
+            categories[grp] = {}
+        if parent_name not in categories[grp]:
+            categories[grp][parent_name] = []
+        categories[grp][parent_name].append(
+            {
+                'code': h.code,
+                'name': h.name,
+                'pk': str(h.pk),
+                'group': grp,
+            }
+        )
+    tree = []
+    for grp in sorted(categories, key=lambda g: _HEAD_TREE_GROUP_ORDER.get(g, 99)):
+        subs = []
+        for parent_name, children in sorted(categories[grp].items()):
+            subs.append({'name': parent_name, 'heads': children})
+        tree.append(
+            {
+                'group': grp,
+                'label': _HEAD_TREE_GROUP_LABELS.get(grp, grp.upper()),
+                'subcategories': subs,
+            }
+        )
+    return json.dumps(tree)
+
+
 @accountant_required
 @day_open_required
 def voucher_create(request):
@@ -879,11 +922,16 @@ def voucher_create(request):
     else:
         form = VoucherForm()
     txn_date = get_transaction_date(request.current_branch)
-    heads = ChartOfAccounts.objects.filter(allow_transactions=True, is_active=True).order_by('code')
+    heads = (
+        ChartOfAccounts.objects.filter(allow_transactions=True, is_active=True)
+        .select_related('parent')
+        .order_by('code')
+    )
+    tree = _build_head_tree(heads)
     return render(
         request,
         'accounting/voucher_create.html',
-        {'form': form, 'txn_date': txn_date, 'heads': heads},
+        {'form': form, 'txn_date': txn_date, 'heads': heads, 'head_tree': tree},
     )
 
 

@@ -91,8 +91,11 @@
                     <option value="Mr." {% if form.instance.prefix == 'Mr.' %}selected{% endif %}>Mr.</option>
                     <option value="Mrs." {% if form.instance.prefix == 'Mrs.' %}selected{% endif %}>Mrs.</option>
                     <option value="Ms." {% if form.instance.prefix == 'Ms.' %}selected{% endif %}>Ms.</option>
+                    <option value="Miss" {% if form.instance.prefix == 'Miss' %}selected{% endif %}>Miss</option>
                     <option value="Shri" {% if form.instance.prefix == 'Shri' %}selected{% endif %}>Shri</option>
                     <option value="Smt" {% if form.instance.prefix == 'Smt' %}selected{% endif %}>Smt</option>
+                    <option value="M/S" {% if form.instance.prefix == 'M/S' %}selected{% endif %}>M/S</option>
+                    <option value="Ku" {% if form.instance.prefix == 'Ku' %}selected{% endif %}>Ku</option>
                     <option value="Dr." {% if form.instance.prefix == 'Dr.' %}selected{% endif %}>Dr.</option>
                 </select>
             </div>

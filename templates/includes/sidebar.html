@@ -339,6 +339,16 @@
             </div>
         </div>
         {% endif %}
+        <!-- Customer Management -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Customer Management" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'members:list' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if request.resolver_match.app_name == 'members' and request.resolver_match.url_name == 'list' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Modify Customer Details" %}</a>
+                <a href="{% url 'members:change_account_status' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'change-account-status' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Change Account Status" %}</a>
+            </div>
+        </div>
         <!-- System -->
         <div x-data="{sub: true}">
             <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
