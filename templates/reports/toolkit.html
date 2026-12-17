@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ tool_name }} — Toolkit — InfoSociety{% endblock %}
+{% block page_title %}Society Toolkit{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+    <div class="flex items-center justify-between">
+        <a href="{% url 'reports:index' %}" class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+            <svg class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            {% trans "All Reports" %}
+        </a>
+        <button onclick="window.print()" class="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 print:hidden">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            Print
+        </button>
+    </div>
+
+    <!-- Tool Navigation -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3 print:hidden" x-data="{ open: false }">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-primary-100 text-primary-700 text-sm font-bold">{{ tool_num }}</span>
+                <h2 class="text-base font-semibold text-gray-900">{{ tool_name }}</h2>
+            </div>
+            <button @click="open = !open" class="text-sm text-primary-600 hover:text-primary-800 font-medium flex items-center gap-1">
+                All Tools
+                <svg class="h-4 w-4 transition-transform" :class="open && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+        </div>
+        <div x-show="open" x-transition class="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+            {% for num, name in tools %}
+            <a href="?tool={{ num }}"
+               class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm {% if num == tool_num %}bg-primary-50 text-primary-700 font-medium border border-primary-200{% else %}text-gray-600 hover:bg-gray-50 border border-transparent{% endif %}">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded text-xs font-bold {% if num == tool_num %}bg-primary-600 text-white{% else %}bg-gray-200 text-gray-600{% endif %}">{{ num }}</span>
+                {{ name }}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Print Header -->
+    <div class="hidden print:block mb-4">
+        <h1 class="text-xl font-bold text-gray-900">Tool {{ tool_num }}: {{ tool_name }}</h1>
+        <p class="text-sm text-gray-500">Generated on {% now "d-M-Y H:i" %}</p>
+    </div>
+
+    <!-- KPI Tiles -->
+    {% if data.tiles %}
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {% for tile in data.tiles %}
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
+            <p class="text-xs font-medium text-{{ tile.color }}-600 uppercase tracking-wide">{{ tile.label }}</p>
+            <p class="text-lg font-bold text-gray-900 mt-1 truncate">{{ tile.value }}</p>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 {% if data.inputs or data.scenarios or data.income_breakdown or data.key_numbers or data.member_select %}lg:grid-cols-3{% endif %} gap-4">
+
+        <!-- Left Column: Inputs & Scenarios -->
+        {% if data.inputs or data.scenarios or data.income_breakdown or data.key_numbers or data.member_select %}
+        <div class="space-y-4">
+
+            <!-- Member Select (Tool 14) -->
+            {% if data.member_select %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Select Member</h3>
+                <form method="get" class="space-y-3">
+                    <input type="hidden" name="tool" value="{{ tool_num }}">
+                    <select name="member" class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                        <option value="">— Choose Member —</option>
+                        {% for m in data.members %}
+                        <option value="{{ m.pk }}" {% if data.member and data.member.pk == m.pk %}selected{% endif %}>{{ m.member_no }} — {{ m.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="w-full bg-primary-600 text-white text-sm font-medium py-1.5 rounded hover:bg-primary-700">View Statement</button>
+                </form>
+            </div>
+            {% endif %}
+
+            <!-- Configurable Inputs -->
+            {% if data.inputs %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4 print:hidden">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Inputs & Parameters</h3>
+                <form method="get" class="space-y-3">
+                    <input type="hidden" name="tool" value="{{ tool_num }}">
+                    {% for inp in data.inputs %}
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-0.5">{{ inp.label }}</label>
+                        <input type="{{ inp.type }}" name="{{ inp.name }}" value="{{ inp.value }}"
+                               {% if inp.step %}step="{{ inp.step }}"{% endif %}
+                               {% if inp.min %}min="{{ inp.min }}"{% endif %}
+                               {% if inp.max %}max="{{ inp.max }}"{% endif %}
+                               class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm focus:ring-primary-500 focus:border-primary-500">
+                    </div>
+                    {% endfor %}
+                    <button type="submit" class="w-full bg-primary-600 text-white text-sm font-medium py-1.5 rounded hover:bg-primary-700">Recalculate</button>
+                </form>
+            </div>
+            {% endif %}
+
+            <!-- Scenarios -->
+            {% if data.scenarios %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">{{ data.scenarios.title }}</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-200">
+                                {% for h in data.scenarios.headers %}
+                                <th class="text-left text-xs font-medium text-gray-500 uppercase py-2 px-2">{{ h }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in data.scenarios.rows %}
+                            <tr class="border-b border-gray-100 hover:bg-gray-50">
+                                {% for h in data.scenarios.headers %}
+                                {% with h_lower=h|lower %}
+                                {% if "rate" in h_lower or "%" in h_lower or "change" in h_lower or "dividend" in h_lower or "agents" in h_lower or "reserve" in h_lower %}
+                                <td class="py-1.5 px-2 font-medium text-gray-900">
+                                    {% for key, val in row.items %}{% if forloop.counter0 == forloop.parentloop.counter0 %}{{ val }}{% endif %}{% endfor %}
+                                </td>
+                                {% else %}
+                                <td class="py-1.5 px-2 text-gray-700">
+                                    {% for key, val in row.items %}{% if forloop.counter0 == forloop.parentloop.counter0 %}{% if val|floatformat:"0" != val %}{{ val }}{% else %}{{ val }}{% endif %}{% endif %}{% endfor %}
+                                </td>
+                                {% endif %}
+                                {% endwith %}
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Income Breakdown (Tool 12) -->
+            {% if data.income_breakdown %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Income Breakdown (YTD)</h3>
+                <div class="space-y-2">
+                    {% for item in data.income_breakdown %}
+                    <div class="flex justify-between items-center text-sm">
+                        <span class="text-gray-600 truncate mr-2">{{ item.source }}</span>
+                        <span class="font-medium text-gray-900 whitespace-nowrap">₹{{ item.amount|floatformat:"0" }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Key Numbers (Tool 15) -->
+            {% if data.key_numbers %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Key Numbers from All Tools</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-200">
+                                <th class="text-left text-xs font-medium text-gray-500 uppercase py-2 px-2">Tool</th>
+                                <th class="text-left text-xs font-medium text-gray-500 uppercase py-2 px-2">Area</th>
+                                <th class="text-left text-xs font-medium text-gray-500 uppercase py-2 px-2">Metric</th>
+                                <th class="text-right text-xs font-medium text-gray-500 uppercase py-2 px-2">Value</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for kn in data.key_numbers %}
+                            <tr class="border-b border-gray-100 hover:bg-gray-50">
+                                <td class="py-1.5 px-2"><a href="?tool={{ kn.tool }}" class="text-primary-600 hover:text-primary-800 font-medium">{{ kn.tool }}</a></td>
+                                <td class="py-1.5 px-2 text-gray-600">{{ kn.area }}</td>
+                                <td class="py-1.5 px-2 text-gray-700">{{ kn.metric }}</td>
+                                <td class="py-1.5 px-2 text-right font-medium text-gray-900">{{ kn.value }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+        </div>
+        {% endif %}
+
+        <!-- Right Column: Data Table -->
+        <div class="{% if data.inputs or data.scenarios or data.income_breakdown or data.key_numbers or data.member_select %}lg:col-span-2{% endif %} space-y-4">
+
+            <!-- Member Detail Sections (Tool 14) -->
+            {% if data.member and tool_num == 14 %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Member Details</h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+                    <div><span class="text-gray-500">Member No:</span> <span class="font-medium">{{ data.member.member_no }}</span></div>
+                    <div><span class="text-gray-500">Name:</span> <span class="font-medium">{{ data.member.name }}</span></div>
+                    <div><span class="text-gray-500">Phone:</span> <span class="font-medium">{{ data.member.phone }}</span></div>
+                    <div><span class="text-gray-500">Join Date:</span> <span class="font-medium">{{ data.member.join_date|date:"d-M-Y" }}</span></div>
+                    <div><span class="text-gray-500">Category:</span> <span class="font-medium">{{ data.member.category }}</span></div>
+                    <div><span class="text-gray-500">Branch:</span> <span class="font-medium">{{ data.member.branch }}</span></div>
+                </div>
+            </div>
+
+            {% if data.shares_detail %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Shares & Capital</h3>
+                <table class="w-full text-sm">
+                    <thead><tr class="border-b border-gray-200"><th class="text-left text-xs font-medium text-gray-500 py-2 px-2">Share Count</th><th class="text-right text-xs font-medium text-gray-500 py-2 px-2">Amount</th></tr></thead>
+                    <tbody>
+                        {% for s in data.shares_detail %}
+                        <tr class="border-b border-gray-100"><td class="py-1.5 px-2">{{ s.count }}</td><td class="py-1.5 px-2 text-right">₹{{ s.amount|floatformat:"0" }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            {% if data.deposits_detail %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Deposits</h3>
+                <table class="w-full text-sm">
+                    <thead><tr class="border-b border-gray-200"><th class="text-left text-xs font-medium text-gray-500 py-2 px-2">Type</th><th class="text-left text-xs font-medium text-gray-500 py-2 px-2">Account</th><th class="text-right text-xs font-medium text-gray-500 py-2 px-2">Balance</th></tr></thead>
+                    <tbody>
+                        {% for d in data.deposits_detail %}
+                        <tr class="border-b border-gray-100"><td class="py-1.5 px-2">{{ d.type }}</td><td class="py-1.5 px-2">{{ d.account }}</td><td class="py-1.5 px-2 text-right">₹{{ d.balance|floatformat:"0" }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            {% if data.loan_detail %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Loans</h3>
+                <table class="w-full text-sm">
+                    <thead><tr class="border-b border-gray-200"><th class="text-left text-xs font-medium text-gray-500 py-2 px-2">Type</th><th class="text-left text-xs font-medium text-gray-500 py-2 px-2">Loan No</th><th class="text-right text-xs font-medium text-gray-500 py-2 px-2">Sanctioned</th><th class="text-right text-xs font-medium text-gray-500 py-2 px-2">Outstanding</th><th class="text-right text-xs font-medium text-gray-500 py-2 px-2">EMI</th></tr></thead>
+                    <tbody>
+                        {% for l in data.loan_detail %}
+                        <tr class="border-b border-gray-100"><td class="py-1.5 px-2">{{ l.type }}</td><td class="py-1.5 px-2">{{ l.account }}</td><td class="py-1.5 px-2 text-right">₹{{ l.sanctioned|floatformat:"0" }}</td><td class="py-1.5 px-2 text-right">₹{{ l.outstanding|floatformat:"0" }}</td><td class="py-1.5 px-2 text-right">₹{{ l.emi|floatformat:"0" }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+            {% endif %}
+
+            <!-- Main Data Table -->
+            {% if data.table.rows %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">
+                    {% if tool_num == 14 %}Recent Transactions{% else %}{{ tool_name }}{% endif %}
+                </h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-200">
+                                {% for h in data.table.headers %}
+                                <th class="text-left text-xs font-medium text-gray-500 uppercase py-2 px-2 whitespace-nowrap">{{ h }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in data.table.rows %}
+                            <tr class="border-b border-gray-100 hover:bg-gray-50">
+                                {% for key, val in row.items %}
+                                <td class="py-1.5 px-2 whitespace-nowrap {% if 'flag' in key %}font-medium {% if val == 'High' or val == 'Over Limit' or val == 'Matured' or val == 'Short' %}text-red-600{% elif val == 'Medium' or val == 'Near Limit' or val == 'Near' or val == 'Matures Soon' %}text-amber-600{% elif val == 'Low' or val == 'OK' or val == 'Running' %}text-green-600{% endif %}{% endif %}">
+                                    {% if val == '' %}—{% else %}{{ val }}{% endif %}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        {% if data.table.totals %}
+                        <tfoot>
+                            <tr class="border-t-2 border-gray-300 font-semibold text-gray-900">
+                                <td class="py-2 px-2">Total</td>
+                                {% for key, val in data.table.totals.items %}
+                                <td class="py-2 px-2">{{ val }}</td>
+                                {% endfor %}
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- EMI Calculator Schedule (Tool 04) -->
+            {% if data.calculator %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">EMI Calculator</h3>
+                <div class="grid grid-cols-3 gap-3 mb-4">
+                    <div class="bg-blue-50 rounded-lg p-3 border border-blue-200">
+                        <p class="text-xs font-medium text-blue-600 uppercase">Monthly EMI</p>
+                        <p class="text-lg font-bold text-blue-800 mt-1">₹{{ data.calculator.emi|floatformat:"0" }}</p>
+                    </div>
+                    <div class="bg-red-50 rounded-lg p-3 border border-red-200">
+                        <p class="text-xs font-medium text-red-600 uppercase">Total Interest</p>
+                        <p class="text-lg font-bold text-red-800 mt-1">₹{{ data.calculator.total_interest|floatformat:"0" }}</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                        <p class="text-xs font-medium text-gray-600 uppercase">Total Payment</p>
+                        <p class="text-lg font-bold text-gray-800 mt-1">₹{{ data.calculator.total_payment|floatformat:"0" }}</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-gray-200">
+                                <th class="text-left text-xs font-medium text-gray-500 uppercase py-2 px-2">Month</th>
+                                <th class="text-right text-xs font-medium text-gray-500 uppercase py-2 px-2">Opening</th>
+                                <th class="text-right text-xs font-medium text-gray-500 uppercase py-2 px-2">Interest</th>
+                                <th class="text-right text-xs font-medium text-gray-500 uppercase py-2 px-2">Principal</th>
+                                <th class="text-right text-xs font-medium text-gray-500 uppercase py-2 px-2">Closing</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in data.calculator.schedule %}
+                            <tr class="border-b border-gray-100">
+                                <td class="py-1.5 px-2">{{ s.month }}</td>
+                                <td class="py-1.5 px-2 text-right">₹{{ s.opening|floatformat:"0" }}</td>
+                                <td class="py-1.5 px-2 text-right">₹{{ s.interest|floatformat:"0" }}</td>
+                                <td class="py-1.5 px-2 text-right">₹{{ s.principal|floatformat:"0" }}</td>
+                                <td class="py-1.5 px-2 text-right">₹{{ s.closing|floatformat:"0" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Common Costs (Tool 09) -->
+            {% if data.common_costs %}
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-3">Common Costs</h3>
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-200">
+                            <th class="text-left text-xs font-medium text-gray-500 uppercase py-2 px-2">Item</th>
+                            <th class="text-right text-xs font-medium text-gray-500 uppercase py-2 px-2">Yearly</th>
+                            <th class="text-right text-xs font-medium text-gray-500 uppercase py-2 px-2">Monthly</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in data.common_costs %}
+                        <tr class="border-b border-gray-100">
+                            <td class="py-1.5 px-2">{{ c.item }}</td>
+                            <td class="py-1.5 px-2 text-right">₹{{ c.yearly|floatformat:"0" }}</td>
+                            <td class="py-1.5 px-2 text-right">₹{{ c.monthly|floatformat:"0" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+    <!-- Key Insights -->
+    {% if data.insights %}
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-5 py-4">
+        <h3 class="text-sm font-semibold text-gray-900 mb-2">Key Insights</h3>
+        <ul class="space-y-1.5">
+            {% for insight in data.insights %}
+            <li class="flex items-start gap-2 text-sm text-gray-700">
+                <svg class="h-4 w-4 text-primary-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                {{ insight }}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
