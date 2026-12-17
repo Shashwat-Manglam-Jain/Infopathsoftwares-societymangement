@@ -478,6 +478,7 @@ def agent_clients_api(request, agent_id):
             'account_no': acct.account_no,
             'member_name': acct.member.name,
             'deposit_type': acct.get_deposit_type_display(),
+            'client_type': acct.client_type,
             'installment_amount': str(acct.installment_amount),
             'current_balance': str(acct.current_balance),
             'paid_installments': acct.paid_installments,

@@ -1057,24 +1057,71 @@ def cashbook_report(request):
             )
 
         head_summary = {}
-        for line in JournalLine.objects.filter(journal_entry__in=entries).select_related('gl_account'):
+        for line in JournalLine.objects.filter(journal_entry__in=entries).select_related('gl_account', 'journal_entry'):
             code = line.gl_account.code
             name = line.gl_account.name
+            mode = line.journal_entry.payment_mode
             if code not in head_summary:
-                head_summary[code] = {'code': code, 'name': name, 'debit': Decimal('0'), 'credit': Decimal('0')}
+                head_summary[code] = {
+                    'code': code,
+                    'name': name,
+                    'debit': Decimal('0'),
+                    'credit': Decimal('0'),
+                    'dr_cash': Decimal('0'),
+                    'dr_transfer': Decimal('0'),
+                    'cr_cash': Decimal('0'),
+                    'cr_transfer': Decimal('0'),
+                }
             head_summary[code]['debit'] += line.debit_amount
             head_summary[code]['credit'] += line.credit_amount
+            if mode == 'cash':
+                head_summary[code]['dr_cash'] += line.debit_amount
+                head_summary[code]['cr_cash'] += line.credit_amount
+            else:
+                head_summary[code]['dr_transfer'] += line.debit_amount
+                head_summary[code]['cr_transfer'] += line.credit_amount
 
         heads = sorted(head_summary.values(), key=lambda h: h['code'])
         context['heads'] = heads
         context['total_debit'] = sum(h['debit'] for h in heads)
         context['total_credit'] = sum(h['credit'] for h in heads)
+        context['total_dr_cash'] = sum(h['dr_cash'] for h in heads)
+        context['total_dr_transfer'] = sum(h['dr_transfer'] for h in heads)
+        context['total_cr_cash'] = sum(h['cr_cash'] for h in heads)
+        context['total_cr_transfer'] = sum(h['cr_transfer'] for h in heads)
+
+        credit_heads = [h for h in heads if h['credit'] > 0]
+        debit_heads = [h for h in heads if h['debit'] > 0]
+        max_rows = max(len(credit_heads), len(debit_heads))
+        paired_rows = []
+        for i in range(max_rows):
+            paired_rows.append(
+                {
+                    'cr': credit_heads[i] if i < len(credit_heads) else None,
+                    'dr': debit_heads[i] if i < len(debit_heads) else None,
+                }
+            )
+        context['paired_rows'] = paired_rows
+        context['credit_heads'] = credit_heads
+        context['debit_heads'] = debit_heads
 
         if request.GET.get('format') == 'csv' and heads:
-            rows = [[h['code'], h['name'], h['debit'], h['credit']] for h in heads]
+            rows = [
+                [
+                    h['code'],
+                    h['name'],
+                    h['cr_cash'],
+                    h['cr_transfer'],
+                    h['credit'],
+                    h['dr_cash'],
+                    h['dr_transfer'],
+                    h['debit'],
+                ]
+                for h in heads
+            ]
             return _csv_response(
                 f'cashbook_{report_date}.csv',
-                ['Code', 'Account', 'Debit', 'Credit'],
+                ['Code', 'Account', 'CrCash', 'CrTransfer', 'CrTotal', 'DrCash', 'DrTransfer', 'DrTotal'],
                 rows,
             )
 
@@ -2669,9 +2716,15 @@ def reprint_report(request):
     entries = None
     selected_head = None
 
+    total_debit = Decimal('0')
+    total_credit = Decimal('0')
+    opening_balance = Decimal('0')
+
     if head_id:
         selected_head = ChartOfAccounts.objects.filter(id=head_id).first()
         if selected_head:
+            from apps.accounting.models import JournalLine
+
             qs = (
                 JournalEntry.objects.filter(
                     is_posted=True,
@@ -2683,10 +2736,42 @@ def reprint_report(request):
                 .prefetch_related('lines__gl_account')
             )
             if from_date:
+                opening_agg = JournalLine.objects.filter(
+                    gl_account=selected_head,
+                    journal_entry__is_posted=True,
+                    journal_entry__is_reversed=False,
+                    journal_entry__entry_date__lt=from_date,
+                ).aggregate(
+                    dr=Sum('debit_amount'),
+                    cr=Sum('credit_amount'),
+                )
+                opening_balance = (opening_agg['dr'] or Decimal('0')) - (opening_agg['cr'] or Decimal('0'))
                 qs = qs.filter(entry_date__gte=from_date)
             if to_date:
                 qs = qs.filter(entry_date__lte=to_date)
             entries = qs.order_by('entry_date', 'created_at')
+
+            entry_rows = []
+            running = opening_balance
+            for entry in entries:
+                dr = Decimal('0')
+                cr = Decimal('0')
+                for line in entry.lines.all():
+                    if line.gl_account_id == selected_head.id:
+                        dr += line.debit_amount
+                        cr += line.credit_amount
+                running += dr - cr
+                total_debit += dr
+                total_credit += cr
+                entry_rows.append(
+                    {
+                        'entry': entry,
+                        'debit': dr,
+                        'credit': cr,
+                        'balance': running,
+                    }
+                )
+            entries = entry_rows
 
     return render(
         request,
@@ -2698,6 +2783,10 @@ def reprint_report(request):
             'from_date': from_date,
             'to_date': to_date,
             'entries': entries,
+            'opening_balance': opening_balance,
+            'closing_balance': opening_balance + total_debit - total_credit,
+            'total_debit': total_debit,
+            'total_credit': total_credit,
         },
     )
 

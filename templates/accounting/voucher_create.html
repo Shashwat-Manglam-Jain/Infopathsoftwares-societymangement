@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{{ title|default:"Create Voucher" }} — InfoSociety{% endblock %}
-{% block page_title %}{{ title|default:"Create Voucher" }}{% endblock %}
+{% block title %}{{ title|default:"Voucher Entry" }} — InfoSociety{% endblock %}
+{% block page_title %}{{ title|default:"Voucher Entry" }}{% endblock %}
 
 {% block content %}
-<div class="max-w-full" x-data="voucherFinder()">
+<div class="max-w-full" x-data="voucherForm()">
 
     {% if messages %}
     {% for message in messages %}
@@ -28,20 +28,35 @@
             <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
                 <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
                     <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
-                    {% trans "Journal / Contra Voucher" %}
+                    {% trans "Voucher Entry" %}
                 </h3>
             </div>
 
             <div class="px-5 py-4 space-y-4">
-                <!-- Row 1: Type + Mode + Date + Amount -->
+                <!-- Row 1: Cashbook Head with Find button -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">
+                        {% trans "Cashbook Head" %} <span class="text-red-500">*</span>
+                    </label>
+                    <div class="flex gap-2">
+                        <div class="flex-1">{{ form.cashbook_head }}</div>
+                        <button type="button" @click="openFinder()" class="shrink-0 px-3 py-2 bg-primary-50 text-primary-700 border border-primary-200 rounded-md text-sm font-medium hover:bg-primary-100 transition" title="{% trans 'Find GL Head (F3)' %}">
+                            <svg class="h-4 w-4 inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                            {% trans "Find" %}
+                        </button>
+                    </div>
+                    {% if form.cashbook_head.errors %}<p class="text-xs text-red-600 mt-0.5">{{ form.cashbook_head.errors.0 }}</p>{% endif %}
+                </div>
+
+                <!-- Row 2: Select Type + Mode + Date + Amount -->
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Voucher Type" %} <span class="text-red-500">*</span></label>
-                        {{ form.voucher_type }}
-                        {% if form.voucher_type.errors %}<p class="text-xs text-red-600 mt-0.5">{{ form.voucher_type.errors.0 }}</p>{% endif %}
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Select Type" %} <span class="text-red-500">*</span></label>
+                        {{ form.entry_side }}
+                        {% if form.entry_side.errors %}<p class="text-xs text-red-600 mt-0.5">{{ form.entry_side.errors.0 }}</p>{% endif %}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Mode" %} <span class="text-red-500">*</span></label>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Select Mode" %} <span class="text-red-500">*</span></label>
                         {{ form.payment_mode }}
                         {% if form.payment_mode.errors %}<p class="text-xs text-red-600 mt-0.5">{{ form.payment_mode.errors.0 }}</p>{% endif %}
                     </div>
@@ -58,36 +73,16 @@
                     </div>
                 </div>
 
-                <!-- Row 2: Debit Head with Find button -->
-                <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1">
-                        {% trans "Debit (DR) Head" %} <span class="text-red-500">*</span>
-                        <span class="ml-1 text-red-400 font-normal">— {% trans "Debit Side" %}</span>
-                    </label>
-                    <div class="flex gap-2">
-                        <div class="flex-1">{{ form.debit_account }}</div>
-                        <button type="button" @click="openFinder('debit')" class="shrink-0 px-3 py-2 bg-primary-50 text-primary-700 border border-primary-200 rounded-md text-sm font-medium hover:bg-primary-100 transition" title="{% trans 'Find GL Head (F3)' %}">
-                            <svg class="h-4 w-4 inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                            {% trans "Find" %}
-                        </button>
+                <!-- Row 3: Cheque Details -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Cheque No" %}</label>
+                        {{ form.cheque_no }}
                     </div>
-                    {% if form.debit_account.errors %}<p class="text-xs text-red-600 mt-0.5">{{ form.debit_account.errors.0 }}</p>{% endif %}
-                </div>
-
-                <!-- Row 3: Credit Head with Find button -->
-                <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1">
-                        {% trans "Credit (CR) Head" %} <span class="text-red-500">*</span>
-                        <span class="ml-1 text-green-500 font-normal">— {% trans "Credit Side" %}</span>
-                    </label>
-                    <div class="flex gap-2">
-                        <div class="flex-1">{{ form.credit_account }}</div>
-                        <button type="button" @click="openFinder('credit')" class="shrink-0 px-3 py-2 bg-primary-50 text-primary-700 border border-primary-200 rounded-md text-sm font-medium hover:bg-primary-100 transition" title="{% trans 'Find GL Head (F3)' %}">
-                            <svg class="h-4 w-4 inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                            {% trans "Find" %}
-                        </button>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Cheque Date" %}</label>
+                        {{ form.cheque_date }}
                     </div>
-                    {% if form.credit_account.errors %}<p class="text-xs text-red-600 mt-0.5">{{ form.credit_account.errors.0 }}</p>{% endif %}
                 </div>
 
                 <!-- Row 4: Narration -->
@@ -106,14 +101,11 @@
     </form>
 
     <!-- Find GL Head Modal -->
-    <div x-show="showFinder" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="showFinder = false">
+    <div x-show="showFinder" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="showFinder = false" @keydown.f3.window.prevent="openFinder()">
         <div class="fixed inset-0 bg-black/40" @click="showFinder = false"></div>
         <div class="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col" @click.stop>
             <div class="px-5 py-3 border-b border-gray-200 flex items-center justify-between shrink-0">
-                <h3 class="text-sm font-semibold text-gray-900">
-                    {% trans "Find GL Head" %}
-                    <span class="ml-2 text-xs font-normal text-gray-400" x-text="finderTarget === 'debit' ? '(Debit Side)' : '(Credit Side)'"></span>
-                </h3>
+                <h3 class="text-sm font-semibold text-gray-900">{% trans "Find GL Head" %}</h3>
                 <button type="button" @click="showFinder = false" class="p-1 text-gray-400 hover:text-gray-600 rounded">
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
@@ -153,12 +145,11 @@ const VCR_HEADS = [
     {% endfor %}
 ];
 
-function voucherFinder() {
+function voucherForm() {
     var groupCounts = { all: VCR_HEADS.length, asset: 0, liability: 0, income: 0, expense: 0 };
     VCR_HEADS.forEach(function(h) { if (groupCounts[h.group] !== undefined) groupCounts[h.group]++; });
     return {
         showFinder: false,
-        finderTarget: 'debit',
         finderQuery: '',
         finderActiveTab: 'all',
         finderResults: [],
@@ -169,8 +160,7 @@ function voucherFinder() {
             { key: 'liability', label: '{% trans "Liabilities" %}', count: groupCounts.liability },
             { key: 'asset', label: '{% trans "Assets" %}', count: groupCounts.asset },
         ],
-        openFinder(target) {
-            this.finderTarget = target;
+        openFinder() {
             this.showFinder = true;
             this.finderQuery = '';
             this.finderActiveTab = 'all';
@@ -188,8 +178,7 @@ function voucherFinder() {
         },
         selectFinderHead(head) {
             this.showFinder = false;
-            var fieldName = this.finderTarget === 'debit' ? 'debit_account' : 'credit_account';
-            var sel = document.querySelector('select[name="' + fieldName + '"]');
+            var sel = document.querySelector('select[name="cashbook_head"]');
             if (sel) {
                 sel.value = head.pk;
                 sel.dispatchEvent(new Event('change'));

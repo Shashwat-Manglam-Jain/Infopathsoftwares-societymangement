@@ -44,28 +44,15 @@
                 <select name="payment_mode" x-model="paymentMode" data-no-tomselect class="block w-full border border-gray-300 rounded-lg px-2.5 py-2 text-sm focus:ring-primary-500 focus:border-primary-500">
                     <option value="cash">Cash</option>
                     <option value="transfer">Transfer</option>
-                    <option value="cheque">Cheque</option>
-                    <option value="upi">UPI</option>
                 </select>
             </div>
-        </div>
-
-        <!-- Cheque Details (shown when payment mode is Cheque) -->
-        <div x-show="paymentMode === 'cheque'" x-cloak class="px-5 py-4 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4 bg-amber-50/50 border-t border-amber-100">
-            <div>
+            <div x-show="paymentMode === 'transfer'" x-transition>
                 <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Cheque No" %}</label>
-                <input type="text" name="cheque_no" placeholder="Enter cheque number"
-                       class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                <input type="text" name="cheque_no" class="block w-full border border-gray-300 rounded-lg px-2.5 py-2 text-sm focus:ring-primary-500 focus:border-primary-500" placeholder="{% trans 'Cheque Number' %}">
             </div>
-            <div>
+            <div x-show="paymentMode === 'transfer'" x-transition>
                 <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Cheque Date" %}</label>
-                <input type="date" name="cheque_date"
-                       class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Bank Name" %}</label>
-                <input type="text" name="bank_name" placeholder="Drawee bank name"
-                       class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                <input type="date" name="cheque_date" class="block w-full border border-gray-300 rounded-lg px-2.5 py-2 text-sm focus:ring-primary-500 focus:border-primary-500">
             </div>
         </div>
 
@@ -89,10 +76,11 @@
                 <table class="w-full text-sm table-fixed">
                     <thead>
                         <tr class="text-left text-gray-500 border-b">
-                            <th class="pb-2 pr-3" style="width:30%">{% trans "GL Head" %}</th>
-                            <th class="pb-2 pr-3" style="width:22%">{% trans "Account No" %}</th>
-                            <th class="pb-2 pr-3" style="width:28%">{% trans "Description" %}</th>
-                            <th class="pb-2 pr-3 text-right" style="width:14%">{% trans "Amount" %}</th>
+                            <th class="pb-2 pr-3" style="width:{% if show_interest %}26{% else %}30{% endif %}%">{% trans "GL Head" %}</th>
+                            <th class="pb-2 pr-3" style="width:{% if show_interest %}18{% else %}22{% endif %}%">{% trans "Account No" %}</th>
+                            <th class="pb-2 pr-3" style="width:{% if show_interest %}20{% else %}28{% endif %}%">{% trans "Description" %}</th>
+                            <th class="pb-2 pr-3 text-right" style="width:{% if show_interest %}12{% else %}14{% endif %}%">{% trans "Amount" %}</th>
+                            {% if show_interest %}<th class="pb-2 pr-3 text-right" style="width:12%">{% trans "Interest" %}</th>{% endif %}
                             <th class="pb-2" style="width:6%"></th>
                         </tr>
                     </thead>
@@ -172,6 +160,11 @@
                                 <td class="py-2 pr-3">
                                     <input type="number" :name="'lines-'+idx+'-amount'" step="0.01" min="0" x-model.number="line.amount" required class="block w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-right focus:ring-primary-500 focus:border-primary-500">
                                 </td>
+                                {% if show_interest %}
+                                <td class="py-2 pr-3">
+                                    <input type="number" :name="'lines-'+idx+'-interest'" step="0.01" min="0" x-model.number="line.interest" class="block w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-right focus:ring-primary-500 focus:border-primary-500" placeholder="0.00">
+                                </td>
+                                {% endif %}
                                 <td class="py-2 text-center">
                                     <button type="button" @click="removeLine(idx)" x-show="lines.length > 1" class="p-1 text-gray-400 hover:text-red-500 rounded">
                                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -184,6 +177,7 @@
                         <tr class="border-t-2 border-gray-200">
                             <td colspan="3" class="py-3 pr-3 text-right font-semibold text-gray-700" style="width:auto">Total</td>
                             <td class="py-3 pr-3 text-right font-bold text-gray-900 text-base" x-text="total.toLocaleString('en-IN', {minimumFractionDigits: 2})"></td>
+                            {% if show_interest %}<td class="py-3 pr-3 text-right font-bold text-gray-900 text-base" x-text="interestTotal.toLocaleString('en-IN', {minimumFractionDigits: 2})"></td>{% endif %}
                             <td></td>
                         </tr>
                     </tfoot>
@@ -200,7 +194,7 @@
         <div class="px-5 py-4 bg-gray-50 border-t border-gray-200 rounded-b-xl flex flex-wrap items-center justify-between">
             <div class="flex items-center gap-3">
                 <span class="text-sm text-gray-500">Total</span>
-                <span class="text-xl font-bold {% if txn_type == 'receipt' %}text-green-700{% else %}text-red-700{% endif %}" x-text="'₹ ' + total.toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                <span class="text-xl font-bold {% if txn_type == 'receipt' %}text-green-700{% else %}text-red-700{% endif %}" x-text="'₹ ' + {% if show_interest %}(total + interestTotal){% else %}total{% endif %}.toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
             </div>
             <div class="flex gap-3">
                 <button type="reset" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">Clear</button>
@@ -221,7 +215,7 @@ const GL_HEADS = [
 ].sort(function(a, b) { return a.code.localeCompare(b.code, undefined, {numeric: true}); });
 
 function newLine() {
-    return { amount: 0, gl_id: '', isCustomer: false, account_number: '', accountName: '', searchResults: [], showResults: false, headQuery: '', headResults: [], showHeadList: false };
+    return { amount: 0, interest: 0, gl_id: '', isCustomer: false, account_number: '', accountName: '', searchResults: [], showResults: false, headQuery: '', headResults: [], showHeadList: false };
 }
 
 function transactionForm() {
@@ -229,6 +223,7 @@ function transactionForm() {
         paymentMode: 'cash',
         lines: [newLine()],
         get total() { return this.lines.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0); },
+        get interestTotal() { return this.lines.reduce((s, l) => s + (parseFloat(l.interest) || 0), 0); },
         addLine() { this.lines.push(newLine()); },
         removeLine(idx) { this.lines.splice(idx, 1); },
 

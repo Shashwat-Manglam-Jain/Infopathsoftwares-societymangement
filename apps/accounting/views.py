@@ -225,18 +225,10 @@ def voucher_batch_post(request):
     return redirect('accounting:vouchers')
 
 
-CUSTOMER_RELATED_TABLES = (
-    'saving',
-    'current',
-    'recurring',
-    'fixed',
-    'security',
-    'loan',
-    'advance',
-    'agent',
-    'client',
-    'shares',
-)
+RECEIPT_TABLES = ('saving', 'recurring', 'fixed', 'shares')
+PAYMENT_TABLES = ('saving', 'recurring', 'fixed', 'shares', 'client', 'agent', 'interest_paid')
+LOAN_TABLES = ('loan', 'advance')
+LOAN_RECEIPT_TABLES = ('loan', 'advance', 'interest_received')
 
 
 @cashier_required
@@ -249,9 +241,10 @@ def receipt_transaction(request):
         ChartOfAccounts.objects.filter(
             allow_transactions=True,
             is_active=True,
-            related_table_name__in=CUSTOMER_RELATED_TABLES,
+            related_table_name__in=RECEIPT_TABLES,
         )
         .exclude(account_code='')
+        .exclude(name__icontains='directors')
         .order_by('code')
     )
     if request.method == 'POST':
@@ -279,7 +272,7 @@ def payment_transaction(request):
         ChartOfAccounts.objects.filter(
             allow_transactions=True,
             is_active=True,
-            related_table_name__in=CUSTOMER_RELATED_TABLES,
+            related_table_name__in=PAYMENT_TABLES,
         )
         .exclude(account_code='')
         .order_by('code')
@@ -294,6 +287,67 @@ def payment_transaction(request):
             'heads': heads,
             'txn_type': 'payment',
             'title': 'Payment Transaction',
+            'txn_date': txn_date.isoformat(),
+        },
+    )
+
+
+@cashier_required
+@day_open_required
+def loan_receipt_transaction(request):
+    if request.current_branch is None:
+        messages.warning(request, 'Please select a specific branch before creating transactions.')
+        return redirect('accounting:vouchers')
+    heads = (
+        ChartOfAccounts.objects.filter(
+            allow_transactions=True,
+            is_active=True,
+            related_table_name__in=LOAN_RECEIPT_TABLES,
+        )
+        .exclude(account_code='')
+        .order_by('code')
+    )
+    if request.method == 'POST':
+        return _process_transaction(request, 'receipt', heads, show_interest=True)
+    txn_date = get_transaction_date(request.current_branch)
+    return render(
+        request,
+        'accounting/transaction.html',
+        {
+            'heads': heads,
+            'txn_type': 'receipt',
+            'title': 'Loan Receipt Transaction',
+            'txn_date': txn_date.isoformat(),
+            'show_interest': True,
+        },
+    )
+
+
+@cashier_required
+@day_open_required
+def loan_payment_transaction(request):
+    if request.current_branch is None:
+        messages.warning(request, 'Please select a specific branch before creating transactions.')
+        return redirect('accounting:vouchers')
+    heads = (
+        ChartOfAccounts.objects.filter(
+            allow_transactions=True,
+            is_active=True,
+            related_table_name__in=LOAN_TABLES,
+        )
+        .exclude(account_code='')
+        .order_by('code')
+    )
+    if request.method == 'POST':
+        return _process_transaction(request, 'payment', heads)
+    txn_date = get_transaction_date(request.current_branch)
+    return render(
+        request,
+        'accounting/transaction.html',
+        {
+            'heads': heads,
+            'txn_type': 'payment',
+            'title': 'Loan Payment Transaction',
             'txn_date': txn_date.isoformat(),
         },
     )
@@ -431,7 +485,7 @@ def _post_side_effects(entry, user):
             update_cashbook(entry.branch, entry.entry_date, payment_amount=total, payment_mode=entry.payment_mode)
 
 
-def _process_transaction(request, txn_type, heads):
+def _process_transaction(request, txn_type, heads, show_interest=False):
     from apps.accounting.services import create_journal_entry
     from apps.accounts.permissions import is_date_locked
 
@@ -525,6 +579,27 @@ def _process_transaction(request, txn_type, heads):
             )
         total_amount += amount
 
+        if show_interest:
+            interest_str = request.POST.get(f'lines-{i}-interest', '0')
+            try:
+                interest_amt = Decimal(interest_str)
+            except InvalidOperation:
+                interest_amt = Decimal('0')
+            if interest_amt > 0:
+                interest_head = ChartOfAccounts.objects.filter(
+                    related_table_name='interest_received', is_active=True
+                ).first()
+                if interest_head:
+                    lines.append(
+                        {
+                            'account_code': interest_head.code,
+                            'debit': Decimal('0'),
+                            'credit': interest_amt,
+                            'narration': f'Interest on {head.name}',
+                        }
+                    )
+                    total_amount += interest_amt
+
     if not lines:
         messages.error(request, 'No valid line items.')
         title = 'Receipt Transaction' if txn_type == 'receipt' else 'Payment Transaction'
@@ -574,13 +649,13 @@ def _process_transaction(request, txn_type, heads):
             )
 
     cheque_date_val = None
-    if payment_mode == 'cheque' and cheque_date_str:
+    if cheque_date_str:
         try:
             cheque_date_val = date.fromisoformat(cheque_date_str)
         except (ValueError, TypeError):
             cheque_date_val = None
 
-    if payment_mode == 'cheque' and cheque_no:
+    if cheque_no and payment_mode in ('cheque', 'transfer'):
         cheque_info = f' [Cheque: {cheque_no}'
         if bank_name:
             cheque_info += f', Bank: {bank_name}'
@@ -601,7 +676,7 @@ def _process_transaction(request, txn_type, heads):
                 user=request.user,
                 payment_mode=payment_mode,
             )
-            if payment_mode == 'cheque':
+            if cheque_no and payment_mode in ('cheque', 'transfer'):
                 entry.cheque_no = cheque_no
                 entry.cheque_date = cheque_date_val
                 entry.bank_name = bank_name
@@ -751,30 +826,52 @@ def voucher_create(request):
         form = VoucherForm(request.POST)
         if form.is_valid():
             from apps.accounting.services import create_journal_entry
+            from apps.core.gl_utils import get_cash_code
 
             amount = form.cleaned_data['amount']
+            head = form.cleaned_data['cashbook_head']
+            entry_side = form.cleaned_data['entry_side']
+            narration = form.cleaned_data['narration'] or ''
+            cheque_no = form.cleaned_data.get('cheque_no', '')
+            cheque_date_val = form.cleaned_data.get('cheque_date')
+
+            if cheque_no:
+                cheque_info = f' [Cheque: {cheque_no}'
+                if cheque_date_val:
+                    cheque_info += f', Dt: {cheque_date_val.isoformat()}'
+                cheque_info += ']'
+                narration = (narration + cheque_info) if narration else cheque_info.strip()
+
+            branch = request.current_branch
+            cash_code = get_cash_code(branch)
+            if entry_side == 'debit':
+                voucher_type = 'payment'
+                lines = [
+                    {'account_code': head.code, 'debit': amount, 'credit': Decimal('0')},
+                    {'account_code': cash_code, 'debit': Decimal('0'), 'credit': amount},
+                ]
+            else:
+                voucher_type = 'receipt'
+                lines = [
+                    {'account_code': head.code, 'debit': Decimal('0'), 'credit': amount},
+                    {'account_code': cash_code, 'debit': amount, 'credit': Decimal('0')},
+                ]
+
             try:
-                branch = request.current_branch
                 with transaction.atomic():
                     entry = create_journal_entry(
                         entry_date=get_transaction_date(branch),
-                        voucher_type=form.cleaned_data['voucher_type'],
+                        voucher_type=voucher_type,
                         branch=branch,
-                        narration=form.cleaned_data['narration'],
-                        lines=[
-                            {
-                                'account_code': form.cleaned_data['debit_account'].code,
-                                'debit': amount,
-                                'credit': Decimal('0'),
-                            },
-                            {
-                                'account_code': form.cleaned_data['credit_account'].code,
-                                'debit': Decimal('0'),
-                                'credit': amount,
-                            },
-                        ],
+                        narration=narration,
+                        lines=lines,
                         user=request.user,
+                        payment_mode=form.cleaned_data['payment_mode'],
                     )
+                    if cheque_no:
+                        entry.cheque_no = cheque_no
+                        entry.cheque_date = cheque_date_val
+                        entry.save(update_fields=['cheque_no', 'cheque_date'])
                 messages.success(request, f'Voucher {entry.voucher_no} created. Pending approval.')
                 return redirect('accounting:vouchers')
             except ValueError as e:

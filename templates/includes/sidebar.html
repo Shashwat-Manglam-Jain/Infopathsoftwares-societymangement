@@ -22,7 +22,7 @@
             this.master = true;
         if (/\/account-master/.test(p) || /\/(savings|deposits)\b/.test(p) || (/\/loans(?!\/(products|charges))/.test(p) && !/voucher|receipt|payment|cashbook|day-book|general-ledger/.test(p)) || (/\/shares(?!\/config)/.test(p) && !/config/.test(p)) || (/\/agents\/(list|create|\d+$|pigmmy)/.test(p)))
             this.acctOpen = true;
-        if (/\/accounting\/(receipt|payment|voucher\/create)/.test(p) || /\/agents\/(collections|collection-posting)/.test(p))
+        if (/\/accounting\/(receipt|payment|loan-receipt|loan-payment|voucher\/create)/.test(p) || /\/agents\/(collections|collection-posting)/.test(p))
             this.txn = true;
         if (/\/accounting\/(cashbook|general-ledger|day-book|cashbook-report|vouchers)/.test(p) && !/receipt|payment|voucher\/create/.test(p))
             this.ledger = true;
@@ -120,6 +120,9 @@
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Share Config" %}
         </a>
         {% endif %}
+        <a href="{% url 'members:change_account_status' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'change-account-status' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Change Account Status" %}
+        </a>
     </div>
 
     <!-- ACCOUNT OPENING -->
@@ -175,11 +178,17 @@
     </button>
     <div x-show="txn" x-collapse class="space-y-0.5">
         {% if request.user.is_cashier %}
-        <a href="{% url 'accounting:receipt' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'receipt' in request.path and request.resolver_match.app_name == 'accounting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+        <a href="{% url 'accounting:receipt' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'receipt' in request.path and 'loan' not in request.path and request.resolver_match.app_name == 'accounting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Receipt" %}
         </a>
-        <a href="{% url 'accounting:payment' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'payment' in request.path and request.resolver_match.app_name == 'accounting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+        <a href="{% url 'accounting:payment' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'payment' in request.path and 'loan' not in request.path and request.resolver_match.app_name == 'accounting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Payment" %}
+        </a>
+        <a href="{% url 'accounting:loan_receipt' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'loan-receipt' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Loan Receipt" %}
+        </a>
+        <a href="{% url 'accounting:loan_payment' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'loan-payment' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Loan Payment" %}
         </a>
         {% endif %}
         {% if request.user.is_accountant %}
@@ -263,6 +272,16 @@
         <a href="{% url 'reports:enquiry' %}" class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg {% if 'enquiry' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-700 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Enquiry" %}
         </a>
+        <!-- Daily Reports -->
+        <div x-data="{sub: true}">
+            <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">
+                <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Daily Reports" %}
+            </a>
+            <div x-show="sub" x-collapse class="space-y-0.5">
+                <a href="{% url 'reports:cashbook_report' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'cashbook' in request.path and request.resolver_match.app_name == 'reports' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Cashbook Report" %}</a>
+                <a href="{% url 'reports:reprint_report' %}" class="group flex items-center px-3 py-1.5 pl-11 text-sm rounded-lg {% if 'reprint' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">{% trans "Reprint / Backdated" %}</a>
+            </div>
+        </div>
         <!-- Notices & Tools -->
         <div x-data="{sub: true}">
             <a class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-100 cursor-pointer select-none" @click="sub=!sub">

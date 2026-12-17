@@ -17,7 +17,16 @@
         {% csrf_token %}
 
         <div class="bg-white rounded-xl shadow-sm border border-gray-200">
-            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-3">
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-4 gap-x-6 gap-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Account Head" %} <span class="text-red-500">*</span></label>
+                    <select x-model="accountHead" @change="filterClients()" data-no-tomselect
+                            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        <option value="all">{% trans "All Accounts" %}</option>
+                        <option value="daily">{% trans "Daily Pigmy Account" %}</option>
+                        <option value="monthly">{% trans "Monthly Recurring Deposit" %}</option>
+                    </select>
+                </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-0.5">{% trans "Agent" %} <span class="text-red-500">*</span></label>
                     {{ form.agent }}
@@ -168,6 +177,7 @@
 <script>
 function collectionApp() {
     return {
+        allClients: [],
         clients: [],
         clientTotal: 0,
         declaredAmount: 0,
@@ -175,6 +185,7 @@ function collectionApp() {
         loading: false,
         agentId: null,
         loaded: false,
+        accountHead: 'all',
 
         init() {
             const agentSelect = document.getElementById('id_agent');
@@ -223,12 +234,12 @@ function collectionApp() {
             try {
                 const resp = await fetch(`/agents/api/agent-clients/${agentId}/`);
                 const data = await resp.json();
-                this.clients = data.clients.map(c => ({
+                this.allClients = data.clients.map(c => ({
                     ...c,
                     amount: parseFloat(c.installment_amount) || 0,
                 }));
                 this.loaded = true;
-                this.recalc();
+                this.filterClients();
             } catch (e) {
                 console.error('Failed to load clients', e);
             }
@@ -243,6 +254,15 @@ function collectionApp() {
             });
             this.clientTotal = sum;
             this.clientsWithAmount = count;
+        },
+
+        filterClients() {
+            if (this.accountHead === 'all') {
+                this.clients = this.allClients;
+            } else {
+                this.clients = this.allClients.filter(c => c.client_type === this.accountHead);
+            }
+            this.recalc();
         },
 
         fillAllDefault() {

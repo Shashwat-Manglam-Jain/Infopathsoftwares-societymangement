@@ -117,37 +117,86 @@
     </div>
     {% endif %}
 
-    <!-- Head-wise Breakdown -->
+    <!-- Two-sided Cashbook: Credit (Receipts) | Debit (Payments) -->
     {% if heads %}
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div class="px-5 py-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-            <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">{% trans "Head-wise Summary" %}</h3>
+        <div class="px-5 py-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">{% trans "Head-wise Cashbook" %}</h3>
+            <button onclick="window.print()" class="no-print inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                {% trans "Print" %}
+            </button>
         </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-xs">
                 <thead class="bg-gray-50 dark:bg-gray-900">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Code" %}</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Account Head" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Debit" %}</th>
-                        <th class="px-4 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">{% trans "Credit" %}</th>
+                        <th colspan="3" class="px-3 py-2 text-center font-bold text-green-700 dark:text-green-400 uppercase border-r-2 border-gray-300 dark:border-gray-600 bg-green-50/50 dark:bg-green-900/10">{% trans "Credit Side (जमा / Receipts)" %}</th>
+                        <th colspan="3" class="px-3 py-2 text-center font-bold text-red-700 dark:text-red-400 uppercase bg-red-50/50 dark:bg-red-900/10">{% trans "Debit Side (नावे / Payments)" %}</th>
+                    </tr>
+                    <tr>
+                        <th class="px-3 py-2 text-left font-semibold text-gray-600 dark:text-gray-400 w-[30%]">{% trans "Head Name" %}</th>
+                        <th class="px-3 py-2 text-right font-semibold text-gray-600 dark:text-gray-400 w-[10%]">{% trans "Cash" %}</th>
+                        <th class="px-3 py-2 text-right font-semibold text-gray-600 dark:text-gray-400 w-[10%] border-r-2 border-gray-300 dark:border-gray-600">{% trans "Transfer" %}</th>
+                        <th class="px-3 py-2 text-left font-semibold text-gray-600 dark:text-gray-400 w-[30%]">{% trans "Head Name" %}</th>
+                        <th class="px-3 py-2 text-right font-semibold text-gray-600 dark:text-gray-400 w-[10%]">{% trans "Cash" %}</th>
+                        <th class="px-3 py-2 text-right font-semibold text-gray-600 dark:text-gray-400 w-[10%]">{% trans "Transfer" %}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-                    {% for h in heads %}
+                    <!-- Opening Balance row -->
+                    <tr class="bg-blue-50/50 dark:bg-blue-900/10">
+                        <td class="px-3 py-1.5 font-semibold text-blue-800 dark:text-blue-300">{% trans "Opening Balance (Cash in Hand)" %}</td>
+                        <td class="px-3 py-1.5 text-right font-bold text-blue-700 dark:text-blue-400">{{ cashbook.opening_balance|floatformat:2 }}</td>
+                        <td class="px-3 py-1.5 border-r-2 border-gray-300 dark:border-gray-600"></td>
+                        <td class="px-3 py-1.5" colspan="3"></td>
+                    </tr>
+                    {% for row in paired_rows %}
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                        <td class="px-4 py-2.5 text-sm font-mono text-gray-600 dark:text-gray-400">{{ h.code }}</td>
-                        <td class="px-4 py-2.5 text-sm text-gray-900 dark:text-gray-100">{{ h.name }}</td>
-                        <td class="px-4 py-2.5 text-sm text-right font-medium {% if h.debit %}text-gray-900 dark:text-gray-100{% else %}text-gray-300 dark:text-gray-600{% endif %}">{{ h.debit|floatformat:2 }}</td>
-                        <td class="px-4 py-2.5 text-sm text-right font-medium {% if h.credit %}text-gray-900 dark:text-gray-100{% else %}text-gray-300 dark:text-gray-600{% endif %}">{{ h.credit|floatformat:2 }}</td>
+                        {% if row.cr %}
+                        <td class="px-3 py-1.5 text-gray-900 dark:text-gray-100 truncate max-w-[200px]" title="{{ row.cr.code }} {{ row.cr.name }}">
+                            <span class="font-mono text-gray-400 text-[10px]">{{ row.cr.code }}</span> {{ row.cr.name }}
+                        </td>
+                        <td class="px-3 py-1.5 text-right font-medium text-gray-900 dark:text-gray-100">{{ row.cr.cr_cash|floatformat:2 }}</td>
+                        <td class="px-3 py-1.5 text-right font-medium text-gray-900 dark:text-gray-100 border-r-2 border-gray-300 dark:border-gray-600">{{ row.cr.cr_transfer|floatformat:2 }}</td>
+                        {% else %}
+                        <td class="px-3 py-1.5"></td>
+                        <td class="px-3 py-1.5"></td>
+                        <td class="px-3 py-1.5 border-r-2 border-gray-300 dark:border-gray-600"></td>
+                        {% endif %}
+                        {% if row.dr %}
+                        <td class="px-3 py-1.5 text-gray-900 dark:text-gray-100 truncate max-w-[200px]" title="{{ row.dr.code }} {{ row.dr.name }}">
+                            <span class="font-mono text-gray-400 text-[10px]">{{ row.dr.code }}</span> {{ row.dr.name }}
+                        </td>
+                        <td class="px-3 py-1.5 text-right font-medium text-gray-900 dark:text-gray-100">{{ row.dr.dr_cash|floatformat:2 }}</td>
+                        <td class="px-3 py-1.5 text-right font-medium text-gray-900 dark:text-gray-100">{{ row.dr.dr_transfer|floatformat:2 }}</td>
+                        {% else %}
+                        <td class="px-3 py-1.5" colspan="3"></td>
+                        {% endif %}
                     </tr>
                     {% endfor %}
                 </tbody>
-                <tfoot class="bg-gray-50 dark:bg-gray-900 border-t-2 border-gray-300 dark:border-gray-600">
-                    <tr>
-                        <td colspan="2" class="px-4 py-3 text-sm font-bold text-gray-900 dark:text-gray-100">{% trans "Total" %}</td>
-                        <td class="px-4 py-3 text-sm text-right font-bold text-gray-900 dark:text-gray-100">{{ total_debit|floatformat:2 }}</td>
-                        <td class="px-4 py-3 text-sm text-right font-bold text-gray-900 dark:text-gray-100">{{ total_credit|floatformat:2 }}</td>
+                <tfoot class="bg-gray-50 dark:bg-gray-900">
+                    <tr class="border-t-2 border-gray-300 dark:border-gray-600">
+                        <td class="px-3 py-2 font-bold text-gray-900 dark:text-gray-100">{% trans "Total Receipts" %}</td>
+                        <td class="px-3 py-2 text-right font-bold text-green-700 dark:text-green-400">{{ total_cr_cash|floatformat:2 }}</td>
+                        <td class="px-3 py-2 text-right font-bold text-green-700 dark:text-green-400 border-r-2 border-gray-300 dark:border-gray-600">{{ total_cr_transfer|floatformat:2 }}</td>
+                        <td class="px-3 py-2 font-bold text-gray-900 dark:text-gray-100">{% trans "Total Payments" %}</td>
+                        <td class="px-3 py-2 text-right font-bold text-red-700 dark:text-red-400">{{ total_dr_cash|floatformat:2 }}</td>
+                        <td class="px-3 py-2 text-right font-bold text-red-700 dark:text-red-400">{{ total_dr_transfer|floatformat:2 }}</td>
+                    </tr>
+                    <!-- Closing Balance row on debit side -->
+                    <tr class="border-t border-gray-200 dark:border-gray-700 bg-yellow-50/50 dark:bg-yellow-900/10">
+                        <td class="px-3 py-2" colspan="3" style="border-right: 2px solid #d1d5db;"></td>
+                        <td class="px-3 py-2 font-semibold text-yellow-800 dark:text-yellow-300">{% trans "Closing Balance (Cash in Hand)" %}</td>
+                        <td class="px-3 py-2 text-right font-bold text-yellow-700 dark:text-yellow-400" colspan="2">{{ cashbook.closing_balance|floatformat:2 }}</td>
+                    </tr>
+                    <!-- Grand Total row -->
+                    <tr class="border-t-2 border-gray-400 dark:border-gray-500 bg-gray-100 dark:bg-gray-800">
+                        <td class="px-3 py-2.5 font-bold text-gray-900 dark:text-gray-100 text-sm">{% trans "Grand Total" %}</td>
+                        <td class="px-3 py-2.5 text-right font-bold text-gray-900 dark:text-gray-100 text-sm" colspan="2" style="border-right: 2px solid #d1d5db;">{{ total_credit|floatformat:2 }}</td>
+                        <td class="px-3 py-2.5 font-bold text-gray-900 dark:text-gray-100 text-sm">{% trans "Grand Total" %}</td>
+                        <td class="px-3 py-2.5 text-right font-bold text-gray-900 dark:text-gray-100 text-sm" colspan="2">{{ total_debit|floatformat:2 }}</td>
                     </tr>
                 </tfoot>
             </table>
