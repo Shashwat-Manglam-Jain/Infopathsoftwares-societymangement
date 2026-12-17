@@ -8,8 +8,6 @@ urlpatterns = [
     path('', views.voucher_list, name='vouchers'),
     path('receipt/', views.receipt_transaction, name='receipt'),
     path('payment/', views.payment_transaction, name='payment'),
-    path('loan-receipt/', views.loan_receipt_transaction, name='loan_receipt'),
-    path('loan-payment/', views.loan_payment_transaction, name='loan_payment'),
     path('cashbook/', views.cashbook_entry, name='cashbook'),
     path('voucher/create/', views.voucher_create, name='voucher_create'),
     path('voucher/<int:pk>/', views.voucher_detail, name='voucher_detail'),
@@ -29,7 +27,7 @@ urlpatterns = [
     path('cashbook-report/', views.cashbook_report, name='cashbook_report'),
     path('opening-balance/', views.opening_balance_update, name='opening_balance'),
     path('account-search/', views.account_search, name='account_search'),
+    path('account-history/', views.account_history, name='account_history'),
     path('heads/next-code/', views.next_head_code_ajax, name='next_head_code'),
     path('heads/parent-info/', views.parent_head_info_ajax, name='parent_head_info'),
-    path('account-master/', views.account_master, name='account_master'),
 ]

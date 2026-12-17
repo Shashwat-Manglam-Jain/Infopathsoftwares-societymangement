@@ -27,8 +27,21 @@ class ChartOfAccountsForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['parent'].queryset = ChartOfAccounts.objects.filter(is_active=True)
+        self.fields['parent'].queryset = ChartOfAccounts.objects.filter(is_active=True).order_by(
+            'display_order', 'code'
+        )
         self.fields['parent'].required = False
+        self.fields['account_group'].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        parent = cleaned.get('parent')
+        group = cleaned.get('account_group')
+        if parent:
+            cleaned['account_group'] = parent.account_group
+        elif not group:
+            self.add_error('account_group', 'Select an account group or a parent head.')
+        return cleaned
 
 
 class VoucherForm(forms.Form):

@@ -44,6 +44,68 @@ def _ensure_coa_exists():
         logger.exception('Failed to auto-create COA heads')
 
 
+_GROUP_TO_VISUAL_CHILD = {
+    'expense': 'E001',
+    'income': 'I001',
+    'liability': 'L001',
+    'equity': 'L001',
+    'asset': 'S001',
+}
+
+_VISUAL_CHILDREN = [
+    ('E001', 'EXPENDITURE', 'expense', 1),
+    ('I001', 'INCOME', 'income', 2),
+    ('L001', 'LIABILITIES', 'liability', 3),
+    ('S001', 'ASSETS', 'asset', 4),
+]
+
+
+def _ensure_visual_tree():
+    """Create VISUAL root + EXPENDITURE/INCOME/LIABILITIES/ASSETS if missing."""
+    visual = ChartOfAccounts.objects.filter(code='A001', is_active=True).first()
+    if not visual:
+        visual = ChartOfAccounts.objects.create(
+            code='A001',
+            name='VISUAL',
+            account_group='asset',
+            allow_transactions=False,
+            display_order=0,
+            report_position='balance_sheet',
+        )
+    for code, name, group, order in _VISUAL_CHILDREN:
+        if not ChartOfAccounts.objects.filter(code=code, is_active=True).exists():
+            ChartOfAccounts.objects.create(
+                code=code,
+                name=name,
+                account_group=group,
+                parent=visual,
+                allow_transactions=False,
+                display_order=order,
+                report_position='balance_sheet' if group != 'income' else 'profit_loss',
+            )
+
+
+def _reparent_orphan_roots():
+    """Create VISUAL tree if needed, then move orphan roots under it."""
+    _ensure_visual_tree()
+    visual = ChartOfAccounts.objects.filter(code='A001', is_active=True).first()
+    if not visual:
+        return
+    child_by_code = {
+        h.code: h for h in ChartOfAccounts.objects.filter(parent=visual, code__in=_GROUP_TO_VISUAL_CHILD.values())
+    }
+    orphans = ChartOfAccounts.objects.filter(parent__isnull=True, is_active=True).exclude(pk=visual.pk)
+    to_update = []
+    for head in orphans:
+        target_code = _GROUP_TO_VISUAL_CHILD.get(head.account_group)
+        target = child_by_code.get(target_code) if target_code else None
+        if target:
+            head.parent = target
+            to_update.append(head)
+    if to_update:
+        ChartOfAccounts.objects.bulk_update(to_update, ['parent'])
+
+
 @auditor_or_above
 def voucher_list(request):
     _ensure_coa_exists()
@@ -225,12 +287,6 @@ def voucher_batch_post(request):
     return redirect('accounting:vouchers')
 
 
-RECEIPT_TABLES = ('saving', 'recurring', 'fixed', 'shares')
-PAYMENT_TABLES = ('saving', 'recurring', 'fixed', 'shares', 'client', 'agent')
-LOAN_TABLES = ('loan',)
-LOAN_RECEIPT_TABLES = ('loan',)
-
-
 @cashier_required
 @day_open_required
 def receipt_transaction(request):
@@ -241,15 +297,14 @@ def receipt_transaction(request):
         ChartOfAccounts.objects.filter(
             allow_transactions=True,
             is_active=True,
-            related_table_name__in=RECEIPT_TABLES,
         )
-        .exclude(account_code='')
-        .exclude(name__icontains='directors')
+        .exclude(related_table_name='group')
         .order_by('code')
     )
     if request.method == 'POST':
-        return _process_transaction(request, 'receipt', heads)
+        return _process_transaction(request, 'receipt', heads, show_interest=True)
     txn_date = get_transaction_date(request.current_branch)
+    loan_head_ids = list(heads.filter(related_table_name='loan').values_list('id', flat=True))
     return render(
         request,
         'accounting/transaction.html',
@@ -258,6 +313,8 @@ def receipt_transaction(request):
             'txn_type': 'receipt',
             'title': 'Receipt Transaction',
             'txn_date': txn_date.isoformat(),
+            'show_interest': True,
+            'loan_head_ids': loan_head_ids,
         },
     )
 
@@ -272,9 +329,8 @@ def payment_transaction(request):
         ChartOfAccounts.objects.filter(
             allow_transactions=True,
             is_active=True,
-            related_table_name__in=PAYMENT_TABLES,
         )
-        .exclude(account_code='')
+        .exclude(related_table_name='group')
         .order_by('code')
     )
     if request.method == 'POST':
@@ -287,67 +343,6 @@ def payment_transaction(request):
             'heads': heads,
             'txn_type': 'payment',
             'title': 'Payment Transaction',
-            'txn_date': txn_date.isoformat(),
-        },
-    )
-
-
-@cashier_required
-@day_open_required
-def loan_receipt_transaction(request):
-    if request.current_branch is None:
-        messages.warning(request, 'Please select a specific branch before creating transactions.')
-        return redirect('accounting:vouchers')
-    heads = (
-        ChartOfAccounts.objects.filter(
-            allow_transactions=True,
-            is_active=True,
-            related_table_name__in=LOAN_RECEIPT_TABLES,
-        )
-        .exclude(account_code='')
-        .order_by('code')
-    )
-    if request.method == 'POST':
-        return _process_transaction(request, 'receipt', heads, show_interest=True)
-    txn_date = get_transaction_date(request.current_branch)
-    return render(
-        request,
-        'accounting/transaction.html',
-        {
-            'heads': heads,
-            'txn_type': 'receipt',
-            'title': 'Loan Receipt Transaction',
-            'txn_date': txn_date.isoformat(),
-            'show_interest': True,
-        },
-    )
-
-
-@cashier_required
-@day_open_required
-def loan_payment_transaction(request):
-    if request.current_branch is None:
-        messages.warning(request, 'Please select a specific branch before creating transactions.')
-        return redirect('accounting:vouchers')
-    heads = (
-        ChartOfAccounts.objects.filter(
-            allow_transactions=True,
-            is_active=True,
-            related_table_name__in=LOAN_TABLES,
-        )
-        .exclude(account_code='')
-        .order_by('code')
-    )
-    if request.method == 'POST':
-        return _process_transaction(request, 'payment', heads)
-    txn_date = get_transaction_date(request.current_branch)
-    return render(
-        request,
-        'accounting/transaction.html',
-        {
-            'heads': heads,
-            'txn_type': 'payment',
-            'title': 'Loan Payment Transaction',
             'txn_date': txn_date.isoformat(),
         },
     )
@@ -938,6 +933,7 @@ def voucher_create(request):
 @auditor_or_above
 def chart_of_accounts_list(request):
     _ensure_coa_exists()
+    _reparent_orphan_roots()
     heads = ChartOfAccounts.objects.filter(is_active=True).order_by('display_order', 'code')
     heads_by_id = {h.id: h for h in heads}
     children_map = {}
@@ -948,30 +944,39 @@ def chart_of_accounts_list(request):
         else:
             roots.append(head)
 
-    def build_tree(node_list, depth=0, ancestors=None):
+    def build_tree(node_list, depth=0, ancestors=None, guides=None):
         if ancestors is None:
             ancestors = []
+        if guides is None:
+            guides = []
         result = []
-        for node in node_list:
+        for i, node in enumerate(node_list):
+            is_last = i == len(node_list) - 1
             has_children = node.id in children_map
             result.append(
                 {
                     'head': node,
                     'depth': depth,
+                    'indent': depth * 16,
                     'has_children': has_children,
+                    'is_last': is_last,
+                    'guides': list(guides),
                     'ancestors': list(ancestors),
                 }
             )
             if has_children:
-                result.extend(build_tree(children_map[node.id], depth + 1, ancestors + [node.id]))
+                result.extend(
+                    build_tree(
+                        children_map[node.id],
+                        depth + 1,
+                        ancestors + [node.id],
+                        guides + [not is_last],
+                    )
+                )
         return result
 
-    groups = {}
-    for head in roots:
-        group = head.get_account_group_display()
-        groups.setdefault(group, [])
-        groups[group].extend(build_tree([head]))
-    return render(request, 'accounting/heads_list.html', {'groups': groups, 'total': heads.count()})
+    tree = build_tree(roots)
+    return render(request, 'accounting/heads_list.html', {'tree': tree, 'total': heads.count()})
 
 
 def _next_head_code(group):
@@ -1042,8 +1047,7 @@ def chart_of_accounts_create(request):
         form = ChartOfAccountsForm(request.POST)
         if form.is_valid():
             head = form.save(commit=False)
-            if head.parent_id:
-                head.account_group = head.parent.account_group
+            head.account_group = form.cleaned_data['account_group']
             head.code = _next_head_code(head.account_group)
             head.account_code = _next_account_code()
             if head.parent_id and head.parent.related_table_name not in ('group', 'general', ''):
@@ -1052,11 +1056,31 @@ def chart_of_accounts_create(request):
                 head.related_table_name = GROUP_RELATED_TABLE_MAP.get(head.account_group, 'general')
             head.report_position = GROUP_REPORT_MAP.get(head.account_group, 'balance_sheet')
             head.allow_transactions = True
+            if head.parent_id:
+                sibling_max = (
+                    ChartOfAccounts.objects.filter(parent=head.parent).aggregate(m=models.Max('display_order'))['m']
+                    or head.parent.display_order
+                )
+                head.display_order = sibling_max + 1
+            else:
+                head.display_order = (
+                    ChartOfAccounts.objects.filter(account_group=head.account_group).aggregate(
+                        m=models.Max('display_order')
+                    )['m']
+                    or 0
+                ) + 1
             head.save()
             messages.success(request, f'Account head "{head.name}" created with code {head.code}.')
             return redirect('accounting:heads')
     else:
-        form = ChartOfAccountsForm()
+        initial = {}
+        parent_pk = request.GET.get('parent')
+        if parent_pk:
+            parent_head = ChartOfAccounts.objects.filter(pk=parent_pk, is_active=True).first()
+            if parent_head:
+                initial['parent'] = parent_head
+                initial['account_group'] = parent_head.account_group
+        form = ChartOfAccountsForm(initial=initial)
     return render(request, 'accounting/heads_form.html', {'form': form, 'title': 'Create Account Head'})
 
 
@@ -1653,325 +1677,289 @@ def account_search(request):
     """AJAX endpoint: search customer accounts by GL head type and query string."""
     q = request.GET.get('q', '').strip()
     head_id = request.GET.get('head_id', '')
+    limit = 50
 
     try:
         head = ChartOfAccounts.objects.get(id=int(head_id))
     except (ChartOfAccounts.DoesNotExist, ValueError, TypeError):
-        return JsonResponse({'results': []})
+        return JsonResponse({'results': [], 'total': 0})
 
     results = []
+    total = 0
     rt = head.related_table_name
-    q_filter = models.Q()
-    if q:
-        q_filter = (
-            models.Q(account_no__icontains=q)
-            | models.Q(member__name__icontains=q)
-            | models.Q(member__member_no__icontains=q)
-        )
 
     if rt in ('saving', 'current', 'security'):
         from apps.savings.models import SavingsAccount
 
         type_map = {'saving': 'savings', 'current': 'current', 'security': 'security'}
-        qs = (
-            SavingsAccount.objects.filter(status='active', account_type=type_map.get(rt, 'savings'))
-            .filter(q_filter)
-            .select_related('member')[:20]
+        qs = SavingsAccount.objects.filter(status='active', account_type=type_map.get(rt, 'savings')).select_related(
+            'member'
         )
-        results = [{'number': a.account_no, 'name': a.member.name, 'balance': str(a.current_balance)} for a in qs]
-
-    elif rt in ('loan', 'advance'):
-        from apps.loans.models import LoanAccount
-
         if q:
-            q_filter = (
-                models.Q(loan_no__icontains=q)
-                | models.Q(member__name__icontains=q)
-                | models.Q(member__member_no__icontains=q)
-            )
-        qs = LoanAccount.objects.filter(status__in=['disbursed', 'npa']).filter(q_filter).select_related('member')[:20]
-        results = [{'number': a.loan_no, 'name': a.member.name, 'balance': str(a.outstanding_principal)} for a in qs]
-
-    elif rt in ('agent', 'client'):
-        from apps.agents.models import PigmmyAccount
-
-        if q:
-            q_filter = (
+            qs = qs.filter(
                 models.Q(account_no__icontains=q)
                 | models.Q(member__name__icontains=q)
                 | models.Q(member__member_no__icontains=q)
             )
-        qs = PigmmyAccount.objects.filter(status='active').filter(q_filter).select_related('member')[:20]
-        results = [{'number': a.account_no, 'name': a.member.name, 'balance': str(a.current_balance)} for a in qs]
+        total = qs.count()
+        results = [
+            {'number': a.account_no, 'name': a.member.name, 'balance': str(a.current_balance)}
+            for a in qs.order_by('account_no')[:limit]
+        ]
+
+    elif rt in ('loan', 'advance'):
+        from apps.loans.models import LoanAccount
+
+        qs = LoanAccount.objects.filter(status__in=['disbursed', 'npa']).select_related('member')
+        if q:
+            qs = qs.filter(
+                models.Q(loan_no__icontains=q)
+                | models.Q(member__name__icontains=q)
+                | models.Q(member__member_no__icontains=q)
+            )
+        total = qs.count()
+        results = [
+            {'number': a.loan_no, 'name': a.member.name, 'balance': str(a.outstanding_principal)}
+            for a in qs.order_by('loan_no')[:limit]
+        ]
+
+    elif rt in ('agent', 'client'):
+        from apps.agents.models import PigmmyAccount
+
+        qs = PigmmyAccount.objects.filter(status='active').select_related('member')
+        if q:
+            qs = qs.filter(
+                models.Q(account_no__icontains=q)
+                | models.Q(member__name__icontains=q)
+                | models.Q(member__member_no__icontains=q)
+            )
+        total = qs.count()
+        results = [
+            {'number': a.account_no, 'name': a.member.name, 'balance': str(a.current_balance)}
+            for a in qs.order_by('account_no')[:limit]
+        ]
 
     elif rt == 'fixed':
         from apps.deposits.models import FixedDeposit
 
+        qs = FixedDeposit.objects.filter(status='active').select_related('member')
         if q:
-            q_filter = (
+            qs = qs.filter(
                 models.Q(fd_no__icontains=q)
                 | models.Q(member__name__icontains=q)
                 | models.Q(member__member_no__icontains=q)
             )
-        qs = FixedDeposit.objects.filter(status='active').filter(q_filter).select_related('member')[:20]
-        results = [{'number': a.fd_no, 'name': a.member.name, 'balance': str(a.deposit_amount)} for a in qs]
+        total = qs.count()
+        results = [
+            {'number': a.fd_no, 'name': a.member.name, 'balance': str(a.deposit_amount)}
+            for a in qs.order_by('fd_no')[:limit]
+        ]
 
     elif rt == 'recurring':
         from apps.deposits.models import RecurringDeposit
 
+        qs = RecurringDeposit.objects.filter(status='active').select_related('member')
         if q:
-            q_filter = (
+            qs = qs.filter(
                 models.Q(rd_no__icontains=q)
                 | models.Q(member__name__icontains=q)
                 | models.Q(member__member_no__icontains=q)
             )
-        qs = RecurringDeposit.objects.filter(status='active').filter(q_filter).select_related('member')[:20]
-        results = [{'number': a.rd_no, 'name': a.member.name, 'balance': str(a.monthly_installment)} for a in qs]
+        total = qs.count()
+        results = [
+            {'number': a.rd_no, 'name': a.member.name, 'balance': str(a.monthly_installment)}
+            for a in qs.order_by('rd_no')[:limit]
+        ]
 
     elif rt == 'shares':
         from apps.shares.models import ShareHolding
 
+        qs = ShareHolding.objects.filter(status='active').select_related('member')
         if q:
-            q_filter = models.Q(member__name__icontains=q) | models.Q(member__member_no__icontains=q)
-        qs = ShareHolding.objects.filter(status='active').filter(q_filter).select_related('member')[:20]
+            qs = qs.filter(models.Q(member__name__icontains=q) | models.Q(member__member_no__icontains=q))
+        total = qs.count()
         results = [
-            {'number': f'SH-{a.member.member_no}', 'name': a.member.name, 'balance': str(a.total_amount)} for a in qs
+            {'number': f'SH-{a.member.member_no}', 'name': a.member.name, 'balance': str(a.total_amount)}
+            for a in qs.order_by('member__member_no')[:limit]
         ]
 
-    return JsonResponse({'results': results})
-
-
-# ---------------------------------------------------------------------------
-# Unified Account Master
-# ---------------------------------------------------------------------------
+    return JsonResponse({'results': results, 'total': total})
 
 
 @cashier_required
-def account_master(request):
-    """Unified view of ALL accounts — SB, FD, RD, Loan, Shares, Pigmmy, Agent."""
-    from django.core.paginator import Paginator
+def account_history(request):
+    """AJAX endpoint: return recent transactions for a customer account."""
+    account_no = request.GET.get('account_no', '').strip()
+    head_id = request.GET.get('head_id', '')
+    if not account_no or not head_id:
+        return JsonResponse({'history': []})
 
-    from apps.agents.models import Agent, PigmmyAccount
-    from apps.deposits.models import FixedDeposit, RecurringDeposit
-    from apps.loans.models import LoanAccount
-    from apps.savings.models import SavingsAccount
-    from apps.shares.models import ShareHolding
+    try:
+        head = ChartOfAccounts.objects.get(id=int(head_id))
+    except (ChartOfAccounts.DoesNotExist, ValueError, TypeError):
+        return JsonResponse({'history': []})
 
-    q = request.GET.get('q', '').strip()
-    type_filter = request.GET.get('type', '')
-    status_filter = request.GET.get('status', '')
+    raw_rows = []
+    rt = head.related_table_name
+    total_interest = Decimal('0')
 
-    type_labels = {
-        'SB': 'Savings',
-        'FD': 'Fixed Deposit',
-        'RD': 'Recurring Deposit',
-        'Loan': 'Loan',
-        'Shares': 'Shares',
-        'Pigmmy': 'Pigmmy',
-        'Agent': 'Agent',
-    }
+    if rt in ('saving', 'current', 'security'):
+        from apps.savings.models import AccountTransaction, SavingsAccount
 
-    def _status_class(status):
-        m = {
-            'active': ('Running', 'bg-green-100 text-green-700'),
-            'running': ('Running', 'bg-green-100 text-green-700'),
-            'closed': ('Closed', 'bg-gray-100 text-gray-600'),
-            'matured': ('Matured', 'bg-gray-100 text-gray-600'),
-            'frozen': ('Frozen', 'bg-blue-100 text-blue-700'),
-            'dormant': ('Dormant', 'bg-yellow-100 text-yellow-700'),
-            'disbursed': ('Running', 'bg-green-100 text-green-700'),
-            'npa': ('NPA', 'bg-red-100 text-red-700'),
-            'surrendered': ('Closed', 'bg-gray-100 text-gray-600'),
-            'inactive': ('Closed', 'bg-gray-100 text-gray-600'),
-            'terminated': ('Closed', 'bg-gray-100 text-gray-600'),
-        }
-        label, css = m.get(status, (status.title(), 'bg-gray-100 text-gray-600'))
-        return label, css
+        acct = SavingsAccount.objects.filter(account_no=account_no).first()
+        if acct:
+            txns = AccountTransaction.objects.filter(account=acct, is_reversed=False).order_by(
+                '-txn_date', '-created_at'
+            )[:50]
+            for t in txns:
+                dr = t.amount if t.txn_type in ('withdrawal', 'charge') else Decimal('0')
+                cr = t.amount if t.txn_type in ('deposit', 'interest_credit', 'transfer') else Decimal('0')
+                if t.txn_type == 'interest_credit':
+                    total_interest += t.amount
+                raw_rows.append(
+                    {
+                        'date_obj': t.txn_date,
+                        'dr': dr,
+                        'cr': cr,
+                        'narration': t.narration or t.get_txn_type_display(),
+                        'is_interest': t.txn_type == 'interest_credit',
+                    }
+                )
 
-    def _normalise_status(status):
-        running = {'active', 'running', 'disbursed'}
-        closed_set = {'closed', 'matured', 'surrendered', 'inactive', 'terminated'}
-        frozen_set = {'frozen', 'dormant'}
-        npa_set = {'npa'}
-        if status in running:
-            return 'running'
-        if status in closed_set:
-            return 'closed'
-        if status in frozen_set:
-            return 'frozen'
-        if status in npa_set:
-            return 'npa'
-        return status
+    elif rt in ('loan', 'advance'):
+        from apps.loans.models import LoanAccount, LoanRepayment
 
-    rows = []
+        loan = LoanAccount.objects.filter(loan_no=account_no).first()
+        if loan:
+            reps = LoanRepayment.objects.filter(loan=loan).order_by('-payment_date')[:50]
+            for r in reps:
+                interest = r.interest_amount if hasattr(r, 'interest_amount') else Decimal('0')
+                if interest:
+                    total_interest += interest
+                raw_rows.append(
+                    {
+                        'date_obj': r.payment_date,
+                        'dr': Decimal('0'),
+                        'cr': r.amount,
+                        'narration': f'EMI #{r.installment_no}'
+                        if hasattr(r, 'installment_no') and r.installment_no
+                        else 'Repayment',
+                        'is_interest': False,
+                    }
+                )
 
-    def _add(acct_no, member_name, member_no, member_pk, acct_type, balance, status, opened, detail_url, gl_code=''):
-        norm = _normalise_status(status)
-        if status_filter and status_filter != norm:
-            return
-        if type_filter and type_filter != acct_type:
-            return
-        if q:
-            haystack = f'{acct_no} {member_name} {member_no} {gl_code}'.lower()
-            if q.lower() not in haystack:
-                return
-        label, css = _status_class(status)
-        rows.append(
+    elif rt == 'fixed':
+        from apps.deposits.models import FixedDeposit
+
+        fd = FixedDeposit.objects.filter(fd_no=account_no).first()
+        if fd:
+            maturity = fd.maturity_amount if hasattr(fd, 'maturity_amount') and fd.maturity_amount else None
+            if maturity and maturity > fd.deposit_amount:
+                total_interest = maturity - fd.deposit_amount
+            narr = f'FD Opening — Rate: {fd.interest_rate}%'
+            if maturity:
+                narr += f', Maturity: ₹{maturity}'
+            raw_rows.append(
+                {
+                    'date_obj': fd.start_date,
+                    'dr': Decimal('0'),
+                    'cr': fd.deposit_amount,
+                    'narration': narr,
+                    'is_interest': False,
+                }
+            )
+
+    elif rt == 'recurring':
+        from apps.deposits.models import RDInstallment, RecurringDeposit
+
+        rd = RecurringDeposit.objects.filter(rd_no=account_no).first()
+        if rd:
+            installments = RDInstallment.objects.filter(rd=rd, is_paid=True).order_by('-due_date')[:50]
+            for inst in installments:
+                raw_rows.append(
+                    {
+                        'date_obj': inst.paid_date or inst.due_date,
+                        'dr': Decimal('0'),
+                        'cr': inst.amount,
+                        'narration': f'Installment #{inst.installment_no}'
+                        if hasattr(inst, 'installment_no') and inst.installment_no
+                        else 'Paid',
+                        'is_interest': False,
+                    }
+                )
+
+    if not raw_rows:
+        from apps.accounting.models import JournalLine
+
+        base_qs = JournalLine.objects.filter(
+            gl_account=head,
+            journal_entry__is_reversed=False,
+            journal_entry__is_rejected=False,
+        ).select_related('journal_entry')
+
+        recent = base_qs.filter(account_number=account_no).order_by(
+            '-journal_entry__entry_date', '-journal_entry__created_at'
+        )[:50]
+        if not recent.exists():
+            recent = base_qs.order_by('-journal_entry__entry_date', '-journal_entry__created_at')[:50]
+        for line in recent:
+            je = line.journal_entry
+            narr = (line.narration or je.narration or '').strip()
+            is_int = 'interest' in narr.lower() or 'intt' in narr.lower()
+            if is_int:
+                total_interest += line.credit_amount or line.debit_amount or Decimal('0')
+            raw_rows.append(
+                {
+                    'date_obj': je.entry_date,
+                    'dr': line.debit_amount or Decimal('0'),
+                    'cr': line.credit_amount or Decimal('0'),
+                    'narration': narr,
+                    'is_interest': is_int,
+                }
+            )
+
+    from collections import OrderedDict
+
+    date_map = OrderedDict()
+    for r in raw_rows:
+        d = r['date_obj']
+        key = d.isoformat() if d else '0000-01-01'
+        if key not in date_map:
+            date_map[key] = {
+                'date': d.strftime('%d-%b-%Y') if d else '',
+                'dr': Decimal('0'),
+                'cr': Decimal('0'),
+                'interest': Decimal('0'),
+                'vouchers': 0,
+                'remarks': [],
+            }
+        entry = date_map[key]
+        entry['dr'] += r['dr']
+        entry['cr'] += r['cr']
+        entry['vouchers'] += 1
+        if r['is_interest']:
+            entry['interest'] += r['cr'] or r['dr']
+        narr = r.get('narration', '')
+        if narr and narr not in entry['remarks']:
+            entry['remarks'].append(narr)
+
+    history = []
+    running = Decimal('0')
+    for _key, e in reversed(list(date_map.items())):
+        net = e['cr'] - e['dr']
+        running += net
+        history.append(
             {
-                'account_no': acct_no,
-                'member_name': member_name,
-                'member_no': member_no,
-                'member_pk': member_pk,
-                'type': acct_type,
-                'type_label': type_labels.get(acct_type, acct_type),
-                'gl_code': gl_code,
-                'balance': balance,
-                'status': status,
-                'status_label': label,
-                'status_css': css,
-                'norm_status': norm,
-                'opened': opened,
-                'detail_url': detail_url,
+                'date': e['date'],
+                'vouchers': e['vouchers'],
+                'debit': str(e['dr']) if e['dr'] else '',
+                'credit': str(e['cr']) if e['cr'] else '',
+                'net': str(net),
+                'balance': str(running),
+                'interest': str(e['interest']) if e['interest'] else '',
+                'remarks': '; '.join(e['remarks'][:3]),
             }
         )
+    history.reverse()
 
-    from django.urls import reverse
-
-    if not type_filter or type_filter == 'SB':
-        for a in SavingsAccount.objects.select_related('member', 'gl_head').all():
-            _add(
-                a.account_no,
-                a.member.name,
-                a.member.member_no,
-                a.member.pk,
-                'SB',
-                a.current_balance,
-                a.status,
-                a.opening_date,
-                reverse('savings:detail', args=[a.pk]),
-                gl_code=a.gl_head.code if a.gl_head else '',
-            )
-
-    if not type_filter or type_filter == 'FD':
-        for a in FixedDeposit.objects.select_related('member', 'gl_head').all():
-            _add(
-                a.fd_no,
-                a.member.name,
-                a.member.member_no,
-                a.member.pk,
-                'FD',
-                a.deposit_amount,
-                a.status,
-                a.start_date,
-                reverse('deposits:fd_detail', args=[a.pk]),
-                gl_code=a.gl_head.code if a.gl_head else '',
-            )
-
-    if not type_filter or type_filter == 'RD':
-        for a in RecurringDeposit.objects.select_related('member', 'gl_head').all():
-            _add(
-                a.rd_no,
-                a.member.name,
-                a.member.member_no,
-                a.member.pk,
-                'RD',
-                a.monthly_installment,
-                a.status,
-                a.start_date,
-                reverse('deposits:rd_detail', args=[a.pk]),
-                gl_code=a.gl_head.code if a.gl_head else '',
-            )
-
-    if not type_filter or type_filter == 'Loan':
-        for a in LoanAccount.objects.select_related('member', 'gl_head').all():
-            _add(
-                a.loan_no,
-                a.member.name,
-                a.member.member_no,
-                a.member.pk,
-                'Loan',
-                a.outstanding_principal,
-                a.status,
-                a.disbursed_date or a.applied_date,
-                reverse('loans:detail', args=[a.pk]),
-                gl_code=a.gl_head.code if a.gl_head else '',
-            )
-
-    shares_head = ChartOfAccounts.objects.filter(related_table_name='shares').first()
-    if not type_filter or type_filter == 'Shares':
-        for a in ShareHolding.objects.select_related('member').all():
-            _add(
-                f'SH-{a.member.member_no}',
-                a.member.name,
-                a.member.member_no,
-                a.member.pk,
-                'Shares',
-                a.total_amount,
-                a.status,
-                a.purchase_date,
-                reverse('shares:list'),
-                gl_code=shares_head.code if shares_head else '',
-            )
-
-    pigmmy_head = ChartOfAccounts.objects.filter(related_table_name='client').first()
-    if not type_filter or type_filter == 'Pigmmy':
-        for a in PigmmyAccount.objects.select_related('member').all():
-            _add(
-                a.account_no,
-                a.member.name,
-                a.member.member_no,
-                a.member.pk,
-                'Pigmmy',
-                a.current_balance,
-                a.status,
-                a.opening_date,
-                reverse('agents:pigmmy_detail', args=[a.pk]),
-                gl_code=pigmmy_head.code if pigmmy_head else '',
-            )
-
-    agent_head = ChartOfAccounts.objects.filter(related_table_name='agent').first()
-    if not type_filter or type_filter == 'Agent':
-        for a in Agent.objects.select_related('member').all():
-            _add(
-                a.agent_code,
-                a.member.name,
-                a.member.member_no,
-                a.member.pk,
-                'Agent',
-                a.security_deposit_amount,
-                a.status,
-                a.joining_date,
-                reverse('agents:detail', args=[a.pk]),
-                gl_code=agent_head.code if agent_head else '',
-            )
-
-    rows.sort(key=lambda r: r['account_no'])
-    paginator = Paginator(rows, 50)
-    page = paginator.get_page(request.GET.get('page'))
-
-    type_counts = {}
-    for t in type_labels:
-        type_counts[t] = sum(1 for r in rows if r['type'] == t) if type_filter == '' else 0
-    if not type_filter:
-        for r in rows:
-            type_counts[r['type']] = type_counts.get(r['type'], 0)
-
-    status_counts = {}
-    for r in rows:
-        s = r['norm_status']
-        status_counts[s] = status_counts.get(s, 0) + 1
-
-    return render(
-        request,
-        'accounting/account_master.html',
-        {
-            'title': 'Account Master',
-            'accounts': page,
-            'paginator': paginator,
-            'q': q,
-            'type_filter': type_filter,
-            'status_filter': status_filter,
-            'type_labels': type_labels,
-            'total_count': len(rows),
-        },
-    )
+    return JsonResponse({'history': history, 'total_interest': str(total_interest)})

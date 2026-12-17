@@ -5,7 +5,7 @@
     <span class="text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap">{{ working_date|date:"d-M-Y" }}</span>
 </div>
 {% endif %}
-{% if user.can_access_all_branches and available_branches %}
+{% if available_branches and available_branches|length > 1 %}
 <div x-data="{ open: false }" class="relative">
     <button @click="open = !open"
             class="flex items-center space-x-2 px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 border border-gray-200 dark:bg-slate-800 dark:text-gray-300 dark:border-slate-600 dark:hover:bg-slate-700">

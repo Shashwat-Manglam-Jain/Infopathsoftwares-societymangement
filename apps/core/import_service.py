@@ -1995,12 +1995,13 @@ def run_import(workbook, selected_sheets, branch, user, progress_cb=None):
             if fallback:
                 actual_sheet = fallback
             else:
+                available = ', '.join(workbook.sheetnames)
                 results[key] = {
                     'label': label,
                     'created': 0,
                     'updated': 0,
                     'skipped': 0,
-                    'errors': [f"Sheet '{sheet_name}' not found in workbook"],
+                    'errors': [f"Sheet '{sheet_name}' not found. Available: {available}"],
                 }
                 continue
 

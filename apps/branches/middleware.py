@@ -24,7 +24,7 @@ class BranchMiddleware:
             branches = self._get_active_branches(schema)
             branches_by_id = {b.id: b for b in branches}
 
-            if request.user.can_access_all_branches:
+            if request.user.can_access_all_branches or request.user.is_admin:
                 request.available_branches = branches
                 branch_id = request.session.get('current_branch_id')
                 if branch_id and branch_id != 'all':

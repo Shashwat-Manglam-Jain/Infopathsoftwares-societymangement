@@ -46,17 +46,17 @@
                 {% endif %}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                     <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Group" %} <span class="text-red-500">*</span></label>
+                        {{ form.account_group }}
+                        <p class="text-xs text-gray-400 mt-0.5" x-show="parentGroup" x-cloak>{% trans "Inherited from parent head" %}</p>
+                    </div>
+                    <div>
                         <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Parent Head" %}</label>
                         {{ form.parent }}
                         <p class="text-xs text-gray-400 mt-0.5" x-show="parentGroup" x-cloak>
                             {% trans "Account Group auto-set from parent:" %}
                             <span class="font-medium text-gray-600" x-text="parentGroupLabel"></span>
                         </p>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Group" %} <span class="text-red-500">*</span></label>
-                        {{ form.account_group }}
-                        <p class="text-xs text-gray-400 mt-0.5" x-show="parentGroup" x-cloak>{% trans "Inherited from parent head" %}</p>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Head Name" %} <span class="text-red-500">*</span></label>
@@ -79,6 +79,7 @@
             </div>
         </div>
     </form>
+
 </div>
 
 <script>
@@ -97,28 +98,19 @@ function headForm() {
 
             groupEl.addEventListener('change', () => {
                 if (this.lockedGroup) {
-                    if (groupEl.tomselect) groupEl.tomselect.setValue(this.lockedGroup, true);
-                    else groupEl.value = this.lockedGroup;
+                    this.setGroup(groupEl, this.lockedGroup);
                 }
-            });
-
-            this.$el.closest('form').addEventListener('submit', () => {
-                if (groupEl.tomselect) groupEl.tomselect.enable();
-                groupEl.disabled = false;
             });
 
             {% if not head %}
             if (parentEl.value) setTimeout(() => this.onParentChange(parentEl, groupEl), 100);
             {% endif %}
         },
-        setGroup(groupEl, value, lock) {
+        setGroup(groupEl, value) {
             if (groupEl.tomselect) {
                 groupEl.tomselect.setValue(value, true);
-                if (lock) groupEl.tomselect.disable();
-                else groupEl.tomselect.enable();
             } else {
                 groupEl.value = value;
-                groupEl.disabled = lock;
             }
         },
         onParentChange(parentEl, groupEl) {
@@ -127,7 +119,6 @@ function headForm() {
                 this.parentGroup = '';
                 this.parentGroupLabel = '';
                 this.lockedGroup = '';
-                this.setGroup(groupEl, '', false);
                 return;
             }
             fetch('{% url "accounting:parent_head_info" %}?pk=' + parentId)
@@ -137,10 +128,10 @@ function headForm() {
                         this.parentGroup = d.group;
                         this.parentGroupLabel = groupLabels[d.group] || d.group;
                         this.lockedGroup = d.group;
-                        this.setGroup(groupEl, d.group, true);
+                        this.setGroup(groupEl, d.group);
                     }
                 });
-        }
+        },
     };
 }
 </script>
