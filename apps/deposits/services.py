@@ -394,7 +394,7 @@ def _create_fd_creation_journal(fd, branch, user):
     from apps.core.gl_utils import get_account_gl_code
     from apps.savings.services import _get_cash_code
 
-    fd_code = get_account_gl_code(fd, 'fixed', 'L002')
+    fd_code = get_account_gl_code(fd, 'fixed', 'L016')
     create_journal_entry(
         entry_date=fd.start_date,
         voucher_type='receipt',
@@ -416,7 +416,7 @@ def _create_fd_maturity_journal(fd, branch, user, amount=None):
     from apps.core.gl_utils import get_account_gl_code, get_gl_code, get_interest_head_code
     from apps.savings.services import _get_cash_code
 
-    fd_code = get_account_gl_code(fd, 'fixed', 'L002')
+    fd_code = get_account_gl_code(fd, 'fixed', 'L016')
     gl_head = fd.gl_head if hasattr(fd, 'gl_head') and fd.gl_head_id else None
     interest_expense_code = get_interest_head_code(gl_head, get_gl_code('interest_paid', 'E002'))
 
@@ -447,7 +447,7 @@ def _create_rd_journal(rd, amount, branch, user, installment):
     from apps.core.gl_utils import get_account_gl_code
     from apps.savings.services import _get_cash_code
 
-    rd_code = get_account_gl_code(rd, 'recurring', 'L003')
+    rd_code = get_account_gl_code(rd, 'recurring', 'L019')
     entry_date = get_transaction_date(branch)
     create_journal_entry(
         entry_date=entry_date,
@@ -470,7 +470,7 @@ def _create_rd_maturity_journal(rd, branch, user):
     from apps.core.gl_utils import get_account_gl_code, get_gl_code, get_interest_head_code
     from apps.savings.services import _get_cash_code
 
-    rd_code = get_account_gl_code(rd, 'recurring', 'L003')
+    rd_code = get_account_gl_code(rd, 'recurring', 'L019')
     gl_head = rd.gl_head if hasattr(rd, 'gl_head') and rd.gl_head_id else None
     interest_expense_code = get_interest_head_code(gl_head, get_gl_code('interest_paid', 'E002'))
 

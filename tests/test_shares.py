@@ -47,7 +47,7 @@ class SharePurchaseTests(BaseTestCase):
     def _setup_coa(self):
         """Create minimal chart of accounts for journal entries."""
         self.cash_account = ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -150,7 +150,7 @@ class ShareTransferTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -225,7 +225,7 @@ class ShareSurrenderTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -292,7 +292,7 @@ class DividendTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',

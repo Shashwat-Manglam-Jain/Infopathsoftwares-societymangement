@@ -137,7 +137,7 @@ class EMIScheduleTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -145,14 +145,14 @@ class EMIScheduleTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='S003',
+            code='S010',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='I001',
+            code='I003',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
@@ -244,7 +244,7 @@ class LoanLifecycleTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -252,14 +252,14 @@ class LoanLifecycleTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='S003',
+            code='S010',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='I001',
+            code='I003',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
@@ -273,7 +273,7 @@ class LoanLifecycleTests(BaseTestCase):
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='I003',
+            code='I006',
             name='Penal Interest',
             account_group='income',
             account_type='other',
@@ -475,7 +475,7 @@ class LoanOverdueNPATests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -483,14 +483,14 @@ class LoanOverdueNPATests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='S003',
+            code='S010',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='I001',
+            code='I003',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
@@ -504,7 +504,7 @@ class LoanOverdueNPATests(BaseTestCase):
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='I003',
+            code='I006',
             name='Penal Interest',
             account_group='income',
             account_type='other',
@@ -821,7 +821,7 @@ class StandingInstructionTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash',
             account_group='asset',
             account_type='cash',

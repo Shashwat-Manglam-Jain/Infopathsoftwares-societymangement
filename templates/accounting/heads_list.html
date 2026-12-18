@@ -52,10 +52,6 @@
             <button @click="collapseAll()" class="px-3 py-1.5 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
                 {% trans "Collapse All" %}
             </button>
-            <a href="{% url 'accounting:heads_create' %}" class="inline-flex items-center px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 shadow-sm">
-                <svg class="h-4 w-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                {% trans "New Head" %}
-            </a>
         </div>
     </div>
 
@@ -121,9 +117,7 @@
                         <td class="px-4 py-2 text-center hidden md:table-cell">
                             {% if item.head.allow_transactions %}<span class="text-green-600 font-bold text-xs">Y</span>{% else %}<span class="text-gray-300">-</span>{% endif %}
                         </td>
-                        <td class="px-4 py-2 text-right">
-                            <a href="{% url 'accounting:heads_edit' pk=item.head.pk %}" class="text-primary-600 hover:text-primary-800 text-xs font-medium">{% trans "Edit" %}</a>
-                        </td>
+                        <td class="px-4 py-2 text-right"></td>
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -132,7 +132,7 @@ class FDLifecycleTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -140,7 +140,7 @@ class FDLifecycleTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='L002',
+            code='L016',
             name='Fixed Deposits',
             account_group='liability',
             account_type='deposits_taken',
@@ -290,7 +290,7 @@ class RecurringDepositTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -298,7 +298,7 @@ class RecurringDepositTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='L003',
+            code='L019',
             name='Recurring Deposits',
             account_group='liability',
             account_type='deposits_taken',

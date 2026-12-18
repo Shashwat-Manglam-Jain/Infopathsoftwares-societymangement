@@ -8,6 +8,12 @@ tw = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-pr
 
 
 class ChartOfAccountsForm(forms.ModelForm):
+    interest_rate = forms.DecimalField(
+        max_digits=5, decimal_places=2, required=False, min_value=0, max_value=100,
+        widget=forms.NumberInput(attrs={'class': tw, 'step': '0.01', 'min': '0', 'max': '100'}),
+        help_text='Saves to Interest Master',
+    )
+
     class Meta:
         model = ChartOfAccounts
         fields = [
@@ -15,14 +21,24 @@ class ChartOfAccountsForm(forms.ModelForm):
             'head_name_regional',
             'account_group',
             'parent',
+            'related_table_name',
             'opening_balance',
+            'allow_transactions',
+            'interest_given',
+            'overdue_affected',
+            'interest_affected',
         ]
         widgets = {
             'name': forms.TextInput(attrs={'class': tw}),
             'head_name_regional': forms.TextInput(attrs={'class': tw}),
             'account_group': forms.Select(attrs={'class': tw}),
             'parent': forms.Select(attrs={'class': 'searchable ' + tw}),
+            'related_table_name': forms.Select(attrs={'class': tw}),
             'opening_balance': forms.NumberInput(attrs={'class': tw, 'step': '0.01'}),
+            'allow_transactions': forms.CheckboxInput(attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}),
+            'interest_given': forms.CheckboxInput(attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}),
+            'overdue_affected': forms.CheckboxInput(attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}),
+            'interest_affected': forms.CheckboxInput(attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -32,6 +48,12 @@ class ChartOfAccountsForm(forms.ModelForm):
         )
         self.fields['parent'].required = False
         self.fields['account_group'].required = False
+        if self.instance and self.instance.pk:
+            slab = InterestMaster.objects.filter(
+                account_head=self.instance, is_active=True,
+            ).first()
+            if slab:
+                self.fields['interest_rate'].initial = slab.interest_rate
 
     def clean(self):
         cleaned = super().clean()
@@ -42,6 +64,23 @@ class ChartOfAccountsForm(forms.ModelForm):
         elif not group:
             self.add_error('account_group', 'Select an account group or a parent head.')
         return cleaned
+
+    def save_interest_rate(self, head):
+        rate = self.cleaned_data.get('interest_rate')
+        if rate is None:
+            return
+        slab = InterestMaster.objects.filter(account_head=head, is_active=True).first()
+        if slab:
+            slab.interest_rate = rate
+            slab.save(update_fields=['interest_rate'])
+        elif rate > 0:
+            InterestMaster.objects.create(
+                account_head=head,
+                interest_rate=rate,
+                min_period=1,
+                max_period=999,
+                period_unit='months',
+            )
 
 
 class VoucherForm(forms.Form):

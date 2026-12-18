@@ -351,7 +351,7 @@ def _create_disbursement_journal(loan, branch, user, processing_fee):
     from apps.accounting.services import create_journal_entry
     from apps.core.gl_utils import get_account_gl_code, get_gl_code
 
-    loan_code = get_account_gl_code(loan, 'loan', 'S003')
+    loan_code = get_account_gl_code(loan, 'loan', 'S010')
     disbursed = loan.disbursed_amount
     cash_credit = disbursed - processing_fee if processing_fee > 0 else disbursed
 
@@ -385,9 +385,9 @@ def _create_emi_collection_journal(loan, repayment, branch, user):
     from apps.accounting.services import create_journal_entry
     from apps.core.gl_utils import get_account_gl_code, get_gl_code
 
-    loan_code = get_account_gl_code(loan, 'loan', 'S003')
-    interest_income_code = get_gl_code('interest_received', 'I001')
-    penal_income_code = get_gl_code('interest_receivable', 'I003')
+    loan_code = get_account_gl_code(loan, 'loan', 'S010')
+    interest_income_code = get_gl_code('interest_received', 'I003')
+    penal_income_code = get_gl_code('interest_receivable', 'I006')
 
     lines = [
         {'account_code': _get_cash_code(branch), 'debit': repayment.amount, 'credit': Decimal('0')},
@@ -509,7 +509,7 @@ def add_standing_instruction(loan, charge_type, amount, branch, narration, creat
         from apps.accounting.services import create_journal_entry
         from apps.core.gl_utils import get_account_gl_code, get_gl_code
 
-        loan_code = get_account_gl_code(loan, 'loan', 'S003')
+        loan_code = get_account_gl_code(loan, 'loan', 'S010')
         fee_income_code = get_gl_code('interest_received', 'I002')
 
         if ChartOfAccounts.objects.filter(code__in=[loan_code, fee_income_code]).count() == 2:

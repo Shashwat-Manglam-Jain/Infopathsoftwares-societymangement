@@ -2622,6 +2622,39 @@ def _find_gl_head(legacy_code, account_type):
     return ChartOfAccounts.objects.filter(related_table_name=account_type).first()
 
 
+def get_xlsx_sheets_info(file_path):
+    """Return list of importable sheets from a master data .xlsx file with row counts."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    sheets = []
+    for key in IMPORT_ORDER:
+        sheet_name, label, _func, _needs_user = SHEET_IMPORTERS[key]
+        actual_sheet = None
+        if sheet_name in wb.sheetnames:
+            actual_sheet = sheet_name
+        else:
+            fallback = next((s for s in wb.sheetnames if s.lower() == sheet_name.lower()), None)
+            if not fallback and key == 'head_master':
+                fallback = next((s for s in wb.sheetnames if s.startswith('Sheet')), None)
+            actual_sheet = fallback
+
+        if actual_sheet:
+            ws = wb[actual_sheet]
+            data_rows = sum(1 for _ in ws.iter_rows(min_row=2)) if ws.max_row else 0
+            if data_rows > 0:
+                sheets.append(
+                    {
+                        'key': key,
+                        'sheet': actual_sheet,
+                        'label': label,
+                        'data_rows': data_rows,
+                    }
+                )
+    wb.close()
+    return sheets
+
+
 def detect_legacy_format(file_path):
     """Check if a file is in legacy subsidiary ledger format (.xls with <> GL codes)."""
     try:

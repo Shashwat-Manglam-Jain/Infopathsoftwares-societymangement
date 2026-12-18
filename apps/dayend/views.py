@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Count, Sum
 from django.shortcuts import redirect, render
 from django.views import View
 
@@ -62,6 +62,40 @@ def dayend_index(request):
         status='completed',
     ).exists()
 
+    quarter_ends = [
+        date(wd_date.year, 6, 30),
+        date(wd_date.year, 9, 30),
+        date(wd_date.year, 12, 31),
+        date(wd_date.year + 1, 3, 31),
+        date(wd_date.year, 3, 31),
+    ]
+    quarter_end_date = min((d for d in quarter_ends if d >= wd_date), default=quarter_ends[0])
+
+    from apps.savings.models import SavingsAccount
+
+    interest_qs = SavingsAccount.objects.filter(status='active', interest_rate__gt=0)
+    if not request.user.can_access_all_branches:
+        interest_qs = interest_qs.filter(branch=branch)
+    interest_summary = (
+        interest_qs.values('interest_posting_frequency')
+        .annotate(
+            count=Count('id'),
+            total_accrued=Sum('accrued_interest'),
+            total_balance=Sum('current_balance'),
+        )
+        .order_by('interest_posting_frequency')
+    )
+    interest_data = {}
+    for row in interest_summary:
+        freq = row['interest_posting_frequency']
+        interest_data[freq] = {
+            'count': row['count'] or 0,
+            'accrued': row['total_accrued'] or Decimal('0'),
+            'balance': row['total_balance'] or Decimal('0'),
+        }
+    total_active_accounts = sum(d['count'] for d in interest_data.values())
+    total_accrued = sum(d['accrued'] for d in interest_data.values())
+
     branch_statuses = None
     if request.user.can_access_all_branches:
         from apps.branches.models import Branch
@@ -119,6 +153,10 @@ def dayend_index(request):
             'current_fy': current_fy,
             'fy_start': current_fy.start_date if current_fy else None,
             'fy_end': current_fy.end_date if current_fy else None,
+            'quarter_end_date': quarter_end_date,
+            'interest_data': interest_data,
+            'total_active_accounts': total_active_accounts,
+            'total_accrued': total_accrued,
         },
     )
 
@@ -381,6 +419,92 @@ class RunQuarterEndView(ManagerRequiredMixin, View):
             messages.error(request, str(e))
 
         return redirect('dayend:index')
+
+
+@admin_required
+def interest_posting_status(request):
+    """Show interest posting status and allow manual posting / bulk frequency change."""
+    branch = request.current_branch
+    working_day = WorkingDay.objects.filter(branch=branch).first()
+    wd_date = working_day.current_date if working_day else date.today()
+
+    from apps.savings.models import SavingsAccount
+
+    base_qs = SavingsAccount.objects.filter(status='active', interest_rate__gt=0)
+    if not request.user.can_access_all_branches:
+        base_qs = base_qs.filter(branch=branch)
+
+    frequencies = ['monthly', 'quarterly', 'yearly']
+    freq_data = []
+    for freq in frequencies:
+        accounts = base_qs.filter(interest_posting_frequency=freq)
+        total = accounts.count()
+        with_accrued = accounts.filter(accrued_interest__gt=0)
+        accrued_count = with_accrued.count()
+        accrued_total = with_accrued.aggregate(total=Sum('accrued_interest'))['total'] or Decimal('0')
+        balance_total = accounts.aggregate(total=Sum('current_balance'))['total'] or Decimal('0')
+        avg_rate = accounts.aggregate(avg=Sum('interest_rate'))['avg'] or Decimal('0')
+        if total > 0:
+            avg_rate = avg_rate / total
+
+        last_posted = (
+            accounts.filter(last_interest_posted_date__isnull=False)
+            .order_by('-last_interest_posted_date')
+            .values_list('last_interest_posted_date', flat=True)
+            .first()
+        )
+
+        freq_data.append(
+            {
+                'frequency': freq,
+                'label': freq.title(),
+                'total_accounts': total,
+                'accrued_count': accrued_count,
+                'accrued_total': accrued_total,
+                'balance_total': balance_total,
+                'avg_rate': avg_rate,
+                'last_posted': last_posted,
+            }
+        )
+
+    all_accounts_count = base_qs.count()
+    total_balance = sum(fd['balance_total'] for fd in freq_data)
+    total_accrued = sum(fd['accrued_total'] for fd in freq_data)
+
+    return render(
+        request,
+        'dayend/interest_posting.html',
+        {
+            'freq_data': freq_data,
+            'working_date': wd_date,
+            'all_accounts_count': all_accounts_count,
+            'total_balance': total_balance,
+            'total_accrued': total_accrued,
+        },
+    )
+
+
+@admin_required
+def bulk_update_frequency(request):
+    """Bulk update interest posting frequency for all savings accounts."""
+    if request.method != 'POST':
+        return redirect('dayend:interest_posting')
+
+    branch = request.current_branch
+    new_frequency = request.POST.get('frequency', '')
+    if new_frequency not in ('monthly', 'quarterly', 'yearly'):
+        messages.error(request, 'Invalid frequency.')
+        return redirect('dayend:interest_posting')
+
+    from apps.savings.models import SavingsAccount
+
+    qs = SavingsAccount.objects.filter(status='active', interest_rate__gt=0)
+    if not request.user.can_access_all_branches:
+        qs = qs.filter(branch=branch)
+    count = qs.update(interest_posting_frequency=new_frequency)
+
+    messages.success(request, f'Updated {count} accounts to {new_frequency} interest posting.')
+    return redirect('dayend:interest_posting')
 
 
 @admin_required

@@ -191,7 +191,7 @@ def _create_deposit_journal(account, amount, branch, user, txn):
     from apps.accounting.services import create_journal_entry
     from apps.core.gl_utils import get_account_gl_code
 
-    savings_code = get_account_gl_code(account, 'saving', 'L001')
+    savings_code = get_account_gl_code(account, 'saving', 'L014')
     create_journal_entry(
         entry_date=txn.txn_date,
         voucher_type='receipt',
@@ -212,7 +212,7 @@ def _create_withdrawal_journal(account, amount, branch, user, txn):
     from apps.accounting.services import create_journal_entry
     from apps.core.gl_utils import get_account_gl_code
 
-    savings_code = get_account_gl_code(account, 'saving', 'L001')
+    savings_code = get_account_gl_code(account, 'saving', 'L014')
     create_journal_entry(
         entry_date=txn.txn_date,
         voucher_type='payment',
@@ -233,9 +233,9 @@ def _create_interest_journal(account, amount, branch, user, txn):
     from apps.accounting.services import create_journal_entry
     from apps.core.gl_utils import get_account_gl_code, get_gl_code, get_interest_head_code
 
-    savings_code = get_account_gl_code(account, 'saving', 'L001')
+    savings_code = get_account_gl_code(account, 'saving', 'L014')
     gl_head = account.gl_head if hasattr(account, 'gl_head') and account.gl_head_id else None
-    interest_expense_code = get_interest_head_code(gl_head, get_gl_code('interest_paid', 'E001'))
+    interest_expense_code = get_interest_head_code(gl_head, get_gl_code('interest_paid', 'E006'))
     create_journal_entry(
         entry_date=txn.txn_date,
         voucher_type='journal',

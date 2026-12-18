@@ -131,21 +131,21 @@ SAWITRIBAI_COA = [
 ]
 
 EXISTING_HEAD_UPDATES = {
-    'L001': Decimal('3553320.44'),    # Savings Deposits ← L014
-    'L002': Decimal('52809755.00'),   # Fixed Deposits ← L016
-    'L003': Decimal('5185200.00'),    # Recurring Deposits ← L017
-    'L005': Decimal('8663666.00'),    # Daily/Pigmmy ← L015
-    'L501': Decimal('3626797.00'),    # Share Capital ← L002
-    'L007': Decimal('551288.00'),     # Agent Security ← L049
-    'S003': Decimal('36650788.00'),   # Loans ← sum(S011..S016 abs closings)
-    'S009': Decimal('40488520.00'),   # Bank FD Investments ← sum of S-FD heads
+    'L014': Decimal('3553320.44'),    # Savings Deposits
+    'L016': Decimal('52809755.00'),   # Fixed Deposits
+    'L019': Decimal('5185200.00'),    # Recurring Deposits
+    'L015': Decimal('8663666.00'),    # Daily/Pigmmy
+    'L501': Decimal('3626797.00'),    # Share Capital
+    'L049': Decimal('551288.00'),     # Agent Security
+    'S010': Decimal('36650788.00'),   # Loans & Advances
+    'S009': Decimal('40488520.00'),   # Bank FD Investments
 }
 
 PARENT_MAP = {
-    'asset': 'S000',
-    'liability': 'L000',
-    'income': 'I000',
-    'expense': 'E000',
+    'asset': 'S001',
+    'liability': 'L001',
+    'income': 'I001',
+    'expense': 'E001',
 }
 # Reserves/funds/share capital go under Capital & Reserves (L500)
 RESERVES_PARENT_CODE = 'L500'
@@ -225,7 +225,7 @@ class Command(BaseCommand):
                     self.stderr.write(self.style.WARNING(f'  Head {code} not found, skipping'))
 
             # Set cash opening balance
-            cash_heads = ChartOfAccounts.objects.filter(code__startswith='S001')
+            cash_heads = ChartOfAccounts.objects.filter(code__startswith='S002')
             for ch in cash_heads:
                 ch.opening_balance = Decimal('1612.00')
                 ch.current_balance = Decimal('1612.00')

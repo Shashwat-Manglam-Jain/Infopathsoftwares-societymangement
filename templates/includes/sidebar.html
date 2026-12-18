@@ -131,20 +131,8 @@
         <svg class="h-4 w-4 transition-transform" :class="acctOpen && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
     </button>
     <div x-show="acctOpen" x-collapse class="space-y-0.5">
-        <a href="{% url 'savings:list' %}?type=savings" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'savings' and request.GET.type == 'savings' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Savings Accounts" %}
-        </a>
-        <a href="{% url 'savings:list' %}?type=current" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'savings' and request.GET.type == 'current' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Current Accounts" %}
-        </a>
-        <a href="{% url 'savings:list' %}?type=security" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'savings' and request.GET.type == 'security' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Security Deposits" %}
-        </a>
-        <a href="{% url 'deposits:fd_list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'deposits' and 'fd' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Fixed Deposits" %}
-        </a>
-        <a href="{% url 'deposits:rd_list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'deposits' and 'rd' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Recurring Deposits" %}
+        <a href="{% url 'savings:general_account_list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'savings' or request.resolver_match.app_name == 'deposits' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "General Account" %}
         </a>
         <a href="{% url 'loans:list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'loans' and 'product' not in request.path and 'charge' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Loan Accounts" %}
@@ -301,8 +289,11 @@
         <svg class="h-4 w-4 transition-transform" :class="admin && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
     </button>
     <div x-show="admin" x-collapse class="space-y-0.5">
-        <a href="{% url 'dayend:index' %}" class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg {% if request.resolver_match.app_name == 'dayend' %}bg-primary-50 text-primary-700{% else %}text-gray-700 hover:bg-gray-100{% endif %}">
+        <a href="{% url 'dayend:index' %}" class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg {% if request.resolver_match.app_name == 'dayend' and 'interest' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-700 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Day Operations" %}
+        </a>
+        <a href="{% url 'dayend:interest_posting' %}" class="group flex items-center px-3 py-1.5 text-sm font-semibold rounded-lg {% if 'interest-posting' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-700 hover:bg-gray-100{% endif %}">
+            <span class="mr-3 w-5 text-center text-primary-400">&#9656;</span> {% trans "Interest Posting" %}
         </a>
         {% if request.user.is_admin %}
         <!-- Setup -->

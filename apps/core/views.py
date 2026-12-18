@@ -22,6 +22,7 @@ from .import_service import (
     SHEET_IMPORTERS,
     detect_legacy_format,
     get_legacy_sheets_info,
+    get_xlsx_sheets_info,
     run_combined_import,
     run_import,
     run_legacy_import,
@@ -270,12 +271,15 @@ def data_import(request):
         )
 
     if request.method == 'POST':
-        master_file = request.FILES.get('master_file')
-        balance_file = request.FILES.get('balance_file')
         excel_file = request.FILES.get('excel_file')
 
-        if not (master_file or balance_file or excel_file):
-            messages.error(request, _('Please upload at least one Excel file.'))
+        if not excel_file:
+            messages.error(request, _('Please upload an Excel file.'))
+            return redirect('core:data_import')
+
+        filename = excel_file.name.lower()
+        if not filename.endswith(('.xlsx', '.xls')):
+            messages.error(request, _('Please upload an Excel file (.xlsx or .xls)'))
             return redirect('core:data_import')
 
         upload_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
@@ -284,80 +288,50 @@ def data_import(request):
         branch_id = request.current_branch.pk
         user_id = request.user.pk
 
-        if master_file and balance_file:
-            fd1, xlsx_path = tempfile.mkstemp(suffix='.xlsx', dir=upload_dir)
-            with os.fdopen(fd1, 'wb') as tmp:
-                for chunk in master_file.chunks():
-                    tmp.write(chunk)
+        is_xls = filename.endswith('.xls') and not filename.endswith('.xlsx')
+        file_type = request.POST.get('file_type', '')
+        suffix = '.xls' if is_xls else '.xlsx'
+        fd, tmp_path = tempfile.mkstemp(suffix=suffix, dir=upload_dir)
+        with os.fdopen(fd, 'wb') as tmp:
+            for chunk in excel_file.chunks():
+                tmp.write(chunk)
 
-            fd2, xls_path = tempfile.mkstemp(suffix='.xls', dir=upload_dir)
-            with os.fdopen(fd2, 'wb') as tmp:
-                for chunk in balance_file.chunks():
-                    tmp.write(chunk)
+        selected = request.POST.getlist('sheets')
 
+        if file_type == 'legacy_xls' or (is_xls and detect_legacy_format(tmp_path)):
+            if not selected:
+                selected = [s['key'] for s in get_legacy_sheets_info(tmp_path)]
+            if not selected:
+                os.remove(tmp_path)
+                messages.error(request, _('No importable sheets found in the file.'))
+                return redirect('core:data_import')
             task_id = uuid.uuid4().hex
             cache.set(
                 f'import_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting import...'}, IMPORT_CACHE_TTL
             )
             thread = threading.Thread(
-                target=_run_combined_import_in_thread,
-                args=(task_id, xlsx_path, xls_path, branch_id, user_id, schema_name),
+                target=_run_legacy_import_in_thread,
+                args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
                 daemon=True,
             )
             thread.start()
-
         else:
-            single_file = master_file or excel_file or balance_file
-            is_xls = single_file.name.endswith('.xls') and not single_file.name.endswith('.xlsx')
-
-            if not single_file.name.endswith(('.xlsx', '.xls')):
-                messages.error(request, _('Please upload an Excel file (.xlsx or .xls)'))
-                return redirect('core:data_import')
-
-            suffix = '.xls' if is_xls else '.xlsx'
-            fd, tmp_path = tempfile.mkstemp(suffix=suffix, dir=upload_dir)
-            with os.fdopen(fd, 'wb') as tmp:
-                for chunk in single_file.chunks():
-                    tmp.write(chunk)
-
-            if is_xls and detect_legacy_format(tmp_path):
-                selected = request.POST.getlist('balance_sheets')
-                if not selected:
-                    selected = [s['key'] for s in get_legacy_sheets_info(tmp_path)]
-                if not selected:
-                    os.remove(tmp_path)
-                    messages.error(request, _('No importable sheets found in the file.'))
-                    return redirect('core:data_import')
+            if not selected:
+                selected = list(IMPORT_ORDER)
+            task_id = _try_celery_import(tmp_path, selected, branch_id, user_id, schema_name)
+            if not task_id:
                 task_id = uuid.uuid4().hex
                 cache.set(
-                    f'import_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting import...'}, IMPORT_CACHE_TTL
+                    f'import_progress_{task_id}',
+                    {'state': 'PENDING', 'detail': 'Starting import...'},
+                    IMPORT_CACHE_TTL,
                 )
                 thread = threading.Thread(
-                    target=_run_legacy_import_in_thread,
+                    target=_run_import_in_thread,
                     args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
                     daemon=True,
                 )
                 thread.start()
-            else:
-                selected = request.POST.getlist('sheets') or request.POST.getlist('master_sheets')
-                if not selected:
-                    os.remove(tmp_path)
-                    messages.error(request, _('Please select at least one sheet to import.'))
-                    return redirect('core:data_import')
-                task_id = _try_celery_import(tmp_path, selected, branch_id, user_id, schema_name)
-                if not task_id:
-                    task_id = uuid.uuid4().hex
-                    cache.set(
-                        f'import_progress_{task_id}',
-                        {'state': 'PENDING', 'detail': 'Starting import...'},
-                        IMPORT_CACHE_TTL,
-                    )
-                    thread = threading.Thread(
-                        target=_run_import_in_thread,
-                        args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
-                        daemon=True,
-                    )
-                    thread.start()
 
         from django.urls import reverse
 
@@ -375,31 +349,46 @@ def data_import(request):
 
 
 @admin_required
-def legacy_import_sheets(request):
-    """AJAX endpoint: return available sheets from an uploaded legacy .xls file."""
+def detect_sheets(request):
+    """AJAX endpoint: detect importable sheets from an uploaded Excel file (.xlsx or .xls)."""
     if request.method != 'POST' or not request.FILES.get('excel_file'):
-        return JsonResponse({'sheets': []})
+        return JsonResponse({'sheets': [], 'file_type': ''})
 
     excel_file = request.FILES['excel_file']
-    if not excel_file.name.endswith('.xls') or excel_file.name.endswith('.xlsx'):
-        return JsonResponse({'sheets': [], 'legacy': False})
+    filename = excel_file.name.lower()
+
+    if not filename.endswith(('.xlsx', '.xls')):
+        return JsonResponse({'sheets': [], 'file_type': '', 'error': 'Unsupported file format'})
+
+    is_xls = filename.endswith('.xls') and not filename.endswith('.xlsx')
+    suffix = '.xls' if is_xls else '.xlsx'
 
     upload_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
     os.makedirs(upload_dir, exist_ok=True)
-    fd, tmp_path = tempfile.mkstemp(suffix='.xls', dir=upload_dir)
+    fd, tmp_path = tempfile.mkstemp(suffix=suffix, dir=upload_dir)
     with os.fdopen(fd, 'wb') as tmp:
         for chunk in excel_file.chunks():
             tmp.write(chunk)
 
     try:
-        is_legacy = detect_legacy_format(tmp_path)
-        if is_legacy:
+        if is_xls and detect_legacy_format(tmp_path):
             sheets = get_legacy_sheets_info(tmp_path)
-            return JsonResponse({'legacy': True, 'sheets': sheets})
-        return JsonResponse({'legacy': False, 'sheets': []})
+            return JsonResponse({'file_type': 'legacy_xls', 'sheets': sheets})
+        if not is_xls:
+            sheets = get_xlsx_sheets_info(tmp_path)
+            return JsonResponse({'file_type': 'xlsx', 'sheets': sheets})
+        return JsonResponse({'file_type': 'unknown', 'sheets': [], 'error': 'File format not recognized'})
+    except Exception as exc:
+        return JsonResponse({'sheets': [], 'file_type': '', 'error': str(exc)})
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+
+
+@admin_required
+def legacy_import_sheets(request):
+    """AJAX endpoint (legacy, redirects to detect_sheets)."""
+    return detect_sheets(request)
 
 
 @admin_required

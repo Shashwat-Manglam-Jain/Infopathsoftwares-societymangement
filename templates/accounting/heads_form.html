@@ -46,11 +46,6 @@
                 {% endif %}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                     <div>
-                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Group" %} <span class="text-red-500">*</span></label>
-                        {{ form.account_group }}
-                        <p class="text-xs text-gray-400 mt-0.5" x-show="parentGroup" x-cloak>{% trans "Inherited from parent head" %}</p>
-                    </div>
-                    <div>
                         <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Parent Head" %}</label>
                         {{ form.parent }}
                         <p class="text-xs text-gray-400 mt-0.5" x-show="parentGroup" x-cloak>
@@ -59,16 +54,54 @@
                         </p>
                     </div>
                     <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Group" %} <span class="text-red-500">*</span></label>
+                        {{ form.account_group }}
+                        <p class="text-xs text-gray-400 mt-0.5" x-show="parentGroup" x-cloak>{% trans "Inherited from parent head" %}</p>
+                    </div>
+                    <div>
                         <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Head Name" %} <span class="text-red-500">*</span></label>
                         {{ form.name }}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Head Name (Regional)" %}</label>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Head Name (Marathi)" %}</label>
                         {{ form.head_name_regional }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Transaction Type" %}</label>
+                        {{ form.related_table_name }}
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Opening Balance" %}</label>
                         {{ form.opening_balance }}
+                    </div>
+                </div>
+
+                <div class="border-t border-gray-100 pt-4 mt-2">
+                    <p class="text-xs font-medium text-gray-500 mb-3">{% trans "Interest & Transaction" %}</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mb-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Interest Rate (%)" %}</label>
+                            {{ form.interest_rate }}
+                            <p class="text-xs text-gray-400 mt-0.5">{% trans "Saves to Interest Master automatically" %}</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-x-8 gap-y-3">
+                        <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                            {{ form.allow_transactions }}
+                            {% trans "Allow transactions" %}
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                            {{ form.interest_given }}
+                            {% trans "Interest given to this head" %}
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                            {{ form.overdue_affected }}
+                            {% trans "Overdue amount affects principal" %}
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                            {{ form.interest_affected }}
+                            {% trans "Interest affects principal" %}
+                        </label>
                     </div>
                 </div>
             </div>

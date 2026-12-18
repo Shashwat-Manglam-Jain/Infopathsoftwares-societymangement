@@ -1,0 +1,401 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}General Account Opening — InfoSociety{% endblock %}
+{% block page_title %}General Account Opening{% endblock %}
+
+{% block content %}
+<div x-data="generalAccount()">
+
+    <!-- Top bar with Create Customer button -->
+    <div class="flex items-center justify-between mb-4">
+        <div>
+            <h2 class="text-lg font-bold text-gray-800">{% trans "General Account Opening" %}</h2>
+            <p class="text-xs text-gray-500">{% trans "Savings, Current, Security, Fixed Deposit, Recurring Deposit" %}</p>
+        </div>
+        <a href="{% url 'members:create' %}?next={% url 'savings:general_account_open' %}"
+           class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 shadow-sm">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+            {% trans "Create Customer" %}
+        </a>
+    </div>
+
+    {% if messages %}
+    {% for message in messages %}
+    <div class="rounded-lg {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-800{% else %}bg-green-50 border-green-200 text-green-800{% endif %} border p-4 mb-4">
+        <p class="text-sm font-medium flex items-center gap-2">
+            {% if message.tags == 'error' %}
+            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+            {% endif %}
+            {{ message }}
+        </p>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <form method="post" @submit="submitting = true">
+        {% csrf_token %}
+
+        <!-- Customer Details -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4">
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                    {% trans "Customer Details" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                <!-- Customer Search -->
+                <div class="relative">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Customer ID / Name" %} <span class="text-red-500">*</span></label>
+                    <input type="text" x-model="memberQuery" @input.debounce.300ms="searchMember()"
+                           @focus="if (memberQuery.length >= 2) showMemberDropdown = true"
+                           placeholder="Search by name or member no..."
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                    <input type="hidden" name="member" :value="selectedMember?.id || ''">
+
+                    <!-- Search Results Dropdown -->
+                    <div x-show="showMemberDropdown" @click.away="showMemberDropdown = false"
+                         class="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-56 overflow-y-auto">
+                        <template x-for="m in memberResults" :key="m.id">
+                            <button type="button" @click="selectMember(m)"
+                                    class="w-full text-left px-3 py-2 text-sm hover:bg-primary-50 border-b border-gray-100">
+                                <span class="font-medium" x-text="m.name"></span>
+                                <span class="text-gray-400 ml-2" x-text="'#' + m.member_no"></span>
+                                <span class="text-gray-400 ml-2" x-text="m.phone" x-show="m.phone"></span>
+                            </button>
+                        </template>
+                        <!-- No results → Create -->
+                        <div x-show="memberResults.length === 0 && searchDone" class="px-3 py-3 text-center">
+                            <p class="text-sm text-gray-500 mb-2">No customer found</p>
+                            <a :href="'{% url 'members:create' %}?next={% url 'savings:general_account_open' %}&name=' + encodeURIComponent(memberQuery)"
+                               class="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 text-white text-xs font-semibold rounded-lg hover:bg-green-700">
+                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                                Create New Customer
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selected Member Info -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Member No" %}</label>
+                    <input type="text" :value="selectedMember?.member_no || ''" readonly
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Mobile Number" %}</label>
+                    <input type="text" :value="selectedMember?.phone || ''" readonly maxlength="10"
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Deposit Date" %}</label>
+                    <input type="date" value="{{ txn_date|date:'Y-m-d' }}" readonly
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed">
+                </div>
+            </div>
+        </div>
+
+        <!-- Account Details -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4">
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                    {% trans "Account Details" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                <!-- Account Head -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Head" %} <span class="text-red-500">*</span></label>
+                    <select name="gl_head" x-model="selectedHeadId" @change="onHeadChange()"
+                            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        <option value="">-- Select Account Head --</option>
+                        {% for h in heads %}
+                        <option value="{{ h.pk }}">{{ h.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Account Type (Ownership) -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Type" %} <span class="text-red-500">*</span></label>
+                    <select name="ownership_type"
+                            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        <option value="personal">Personal</option>
+                        <option value="joint">Joint</option>
+                        <option value="society">Society</option>
+                    </select>
+                </div>
+
+                <!-- Interest Rate -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Interest Rate" %} (%)</label>
+                    <input type="number" name="interest_rate" :value="selectedHead?.rate || 0" step="0.01" min="0" max="100" readonly
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed">
+                    <p class="text-xs text-green-600 mt-0.5" x-show="selectedHead?.rate > 0">Auto-filled from Interest Master</p>
+                </div>
+            </div>
+
+            <!-- Yellow warning: no interest rate defined -->
+            <div x-show="selectedHead && selectedHead.rate === 0" x-transition
+                 class="mx-5 mb-4 rounded-lg border border-yellow-300 bg-yellow-50 p-4">
+                <div class="flex items-center gap-3">
+                    <svg class="h-5 w-5 text-yellow-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                    <div class="flex-1">
+                        <p class="text-sm font-semibold text-yellow-800" x-text="'No interest rate defined for ' + (selectedHead?.name || '')"></p>
+                        <p class="text-xs text-yellow-700 mt-0.5">Please create the interest rate in Interest Master first.</p>
+                    </div>
+                    <a :href="'{% url 'accounting:interest_master_create' %}?head=' + selectedHeadId + '&next={% url 'savings:general_account_open' %}'"
+                       @click="saveFormState()"
+                       class="inline-flex items-center gap-1.5 px-4 py-2 bg-yellow-600 text-white text-sm font-semibold rounded-lg hover:bg-yellow-700 whitespace-nowrap">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        Create Interest Rate
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Deposit Details (FD/RD only) -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4"
+             x-show="isDeposit" x-transition>
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    {% trans "Deposit Details" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                <!-- Deposit / Installment Amount -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">
+                        <span x-text="headRelated === 'recurring' ? 'Monthly Installment' : 'Deposit Amount'"></span>
+                        <span class="text-red-500">*</span>
+                    </label>
+                    <input type="number" name="deposit_amount" x-model="depositAmount" step="0.01" min="1"
+                           @input="calcMaturity()"
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                </div>
+
+                <!-- Period -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Period" %} <span class="text-red-500">*</span></label>
+                    <div class="flex gap-2">
+                        <input type="number" name="period_value" x-model="periodValue" min="1"
+                               @input="calcMaturity()"
+                               class="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        <select name="period_type" x-model="periodType" @change="calcMaturity()"
+                                class="w-28 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                            <option value="day" x-show="headRelated === 'fixed'">Days</option>
+                            <option value="month">Months</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Maturity Date -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Maturity Date" %}</label>
+                    <input type="date" :value="maturityDate" readonly
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed">
+                </div>
+
+                <!-- Maturity Amount -->
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Maturity Amount" %}</label>
+                    <input type="text" :value="maturityAmount ? '₹ ' + Number(maturityAmount).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'" readonly
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed font-semibold text-green-700">
+                </div>
+
+                <!-- Certificate No (FD only) -->
+                <div x-show="headRelated === 'fixed'">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Certificate No" %}</label>
+                    <input type="text" name="certificate_no"
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500"
+                           placeholder="Auto-generated if blank">
+                </div>
+
+                <!-- Transfer To Account (FD only) -->
+                <div x-show="headRelated === 'fixed'">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Transfer To Account" %}</label>
+                    <select name="transfer_to_account" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        <option value="">-- None --</option>
+                        <template x-for="a in memberAccounts" :key="a.id">
+                            <option :value="a.id" x-text="a.account_no + ' (' + a.type + ')'"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+            <div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex gap-2">
+                    <a href="{% url 'savings:general_account_list' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Cancel" %}</a>
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit" :disabled="!canSubmit || submitting"
+                            :class="canSubmit && !submitting ? 'bg-primary-600 hover:bg-primary-700 text-white shadow-sm' : 'bg-gray-300 text-gray-500 cursor-not-allowed'"
+                            class="px-6 py-2 text-sm font-semibold rounded-lg">
+                        <span x-show="!submitting">{% trans "Save" %}</span>
+                        <span x-show="submitting" class="flex items-center gap-2">
+                            <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                            Saving...
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function generalAccount() {
+    return {
+        memberQuery: '',
+        memberResults: [],
+        showMemberDropdown: false,
+        searchDone: false,
+        selectedMember: null,
+        selectedHeadId: '',
+        selectedHead: null,
+        headRelated: '',
+        depositAmount: '',
+        periodValue: '',
+        periodType: 'month',
+        maturityDate: '',
+        maturityAmount: '',
+        memberAccounts: [],
+        submitting: false,
+        headsData: [],
+
+        get isDeposit() {
+            return this.headRelated === 'fixed' || this.headRelated === 'recurring';
+        },
+        get canSubmit() {
+            if (!this.selectedMember || !this.selectedHeadId) return false;
+            if (this.isDeposit && (!this.depositAmount || !this.periodValue)) return false;
+            return true;
+        },
+
+        init() {
+            var self = this;
+            fetch('/savings/api/general-heads/')
+                .then(r => r.json())
+                .then(d => {
+                    self.headsData = d.heads || [];
+                    self.restoreFormState();
+                    if (self.selectedHeadId) self.onHeadChange();
+                });
+        },
+
+        searchMember() {
+            this.selectedMember = null;
+            this.searchDone = false;
+            if (this.memberQuery.length < 2) {
+                this.memberResults = [];
+                this.showMemberDropdown = false;
+                return;
+            }
+            fetch('/savings/api/member-search/?q=' + encodeURIComponent(this.memberQuery))
+                .then(r => r.json())
+                .then(d => {
+                    this.memberResults = d.results || [];
+                    this.searchDone = true;
+                    this.showMemberDropdown = true;
+                });
+        },
+
+        selectMember(m) {
+            this.selectedMember = m;
+            this.memberQuery = m.name;
+            this.showMemberDropdown = false;
+            this.loadMemberAccounts(m.id);
+        },
+
+        loadMemberAccounts(memberId) {
+            fetch('/savings/api/member-savings-transfer/?member_id=' + memberId)
+                .then(r => r.json())
+                .then(d => { this.memberAccounts = d.accounts || []; });
+        },
+
+        onHeadChange() {
+            var hid = parseInt(this.selectedHeadId);
+            this.selectedHead = this.headsData.find(h => h.id === hid) || null;
+            this.headRelated = this.selectedHead ? this.selectedHead.related : '';
+            if (this.headRelated === 'fixed') {
+                this.periodType = 'day';
+            } else {
+                this.periodType = 'month';
+            }
+            this.calcMaturity();
+        },
+
+        saveFormState() {
+            sessionStorage.setItem('ga_form', JSON.stringify({
+                memberQuery: this.memberQuery,
+                selectedMember: this.selectedMember,
+                selectedHeadId: this.selectedHeadId,
+                depositAmount: this.depositAmount,
+                periodValue: this.periodValue,
+                periodType: this.periodType,
+            }));
+        },
+
+        restoreFormState() {
+            var saved = sessionStorage.getItem('ga_form');
+            if (!saved) return;
+            sessionStorage.removeItem('ga_form');
+            var s = JSON.parse(saved);
+            this.memberQuery = s.memberQuery || '';
+            this.selectedMember = s.selectedMember || null;
+            this.depositAmount = s.depositAmount || '';
+            this.periodValue = s.periodValue || '';
+            this.periodType = s.periodType || 'month';
+            this.selectedHeadId = s.selectedHeadId || '';
+            if (this.selectedMember) this.loadMemberAccounts(this.selectedMember.id);
+        },
+
+
+        calcMaturity() {
+            if (!this.isDeposit || !this.depositAmount || !this.periodValue) {
+                this.maturityDate = '';
+                this.maturityAmount = '';
+                return;
+            }
+            var rate = this.selectedHead ? this.selectedHead.rate : 0;
+            var amt = parseFloat(this.depositAmount);
+            var pv = parseInt(this.periodValue);
+            var today = new Date('{{ txn_date|date:"Y-m-d" }}');
+
+            if (this.headRelated === 'fixed') {
+                var days = this.periodType === 'day' ? pv : pv * 30;
+                var matDate = new Date(today);
+                matDate.setDate(matDate.getDate() + days);
+                this.maturityDate = matDate.toISOString().split('T')[0];
+                var r = rate / 100;
+                var t = days / 365;
+                var n = 4;
+                var matAmt = amt * Math.pow(1 + r / n, n * t);
+                this.maturityAmount = matAmt.toFixed(2);
+            } else {
+                var months = this.periodType === 'month' ? pv : Math.max(1, Math.floor(pv / 30));
+                var matDate2 = new Date(today);
+                matDate2.setMonth(matDate2.getMonth() + months);
+                this.maturityDate = matDate2.toISOString().split('T')[0];
+                var r2 = rate / 100 / 12;
+                var total = 0;
+                for (var i = 0; i < months; i++) {
+                    total = (total + amt) * (1 + r2);
+                }
+                this.maturityAmount = total.toFixed(2);
+            }
+        }
+    };
+}
+</script>
+{% endblock %}

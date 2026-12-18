@@ -72,8 +72,14 @@
             <p class="text-xs font-semibold text-gray-900 mb-1">Run Day End</p>
             <p class="text-xs text-gray-500 mb-2">Post cashbook, accrue interest, mark overdue.</p>
             <form method="post" action="{% url 'dayend:run_dayend' %}"
-                  onsubmit="return confirm('Run Day End?\n\nThis will:\n• Calculate daily interest on savings & loans\n• Create journal entries for interest\n• Mark overdue EMIs & NPA loans\n• Post cashbook summary\n• Auto-run Month/Quarter/Year End if applicable\n• Auto-process matured FD/RD deposits\n\nDay will be closed after this.')">
+                  onsubmit="return confirm('Run Day End?\n\nThis will:\n• Calculate daily interest on savings and loans\n• Create journal entries for interest\n• Mark overdue EMIs and NPA loans\n• Post cashbook summary\n• Auto-run Month/Quarter/Year End if applicable\n• Auto-process matured FD/RD deposits\n\nDay will be closed after this.')">
                 {% csrf_token %}
+                <div class="w-full rounded border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm mb-2 text-gray-700 font-medium">
+                    {{ today|date:"d M Y" }}
+                </div>
+                {% if current_fy %}
+                <p class="text-xs text-gray-400 mb-2">FY: {{ current_fy.fy_code }} ({{ current_fy.start_date|date:"d M Y" }} – {{ current_fy.end_date|date:"d M Y" }})</p>
+                {% endif %}
                 <button type="submit" class="w-full px-3 py-1.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700">Run Day End</button>
             </form>
         </div>
@@ -83,11 +89,14 @@
             <p class="text-xs font-semibold text-gray-900 mb-1">Day End Rollback</p>
             <p class="text-xs text-gray-500 mb-2">Undo a day end and re-open the day.</p>
             <form method="post" action="{% url 'dayend:rollback' %}"
-                  onsubmit="return confirm('Rollback Day End?\n\nThis will:\n• Reverse daily interest accrual (savings & loans)\n• Reverse daily accrual journal entries\n• Re-open the day for corrections\n\nNote: Monthly/Quarterly/Yearly interest posting will NOT be reversed.\n\nYou can re-run Day End after making changes.')">
+                  onsubmit="return confirm('Rollback Day End?\n\nThis will:\n• Reverse daily interest accrual (savings and loans)\n• Reverse daily accrual journal entries\n• Re-open the day for corrections\n\nYou can re-run Day End after making changes.')">
                 {% csrf_token %}
                 <div class="w-full rounded border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm mb-2 text-gray-700 font-medium">
                     {% if last_completed_date %}{{ last_completed_date|date:"d M Y" }}{% else %}—{% endif %}
                 </div>
+                {% if current_fy %}
+                <p class="text-xs text-gray-400 mb-2">FY: {{ current_fy.fy_code }} ({{ current_fy.start_date|date:"d M Y" }} – {{ current_fy.end_date|date:"d M Y" }})</p>
+                {% endif %}
                 <button type="submit" class="w-full px-3 py-1.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700" {% if not last_completed_date %}disabled{% endif %}>Rollback</button>
             </form>
         </div>
@@ -95,71 +104,120 @@
         <!-- Month End -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
             <p class="text-xs font-semibold text-gray-900 mb-1">Month End</p>
-            <p class="text-xs text-gray-500 mb-2">Loan interest, demand, RD dues.</p>
-            <form method="post" action="{% url 'dayend:month_end' %}">
-                {% csrf_token %}
-                <div class="w-full rounded border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm mb-2 text-gray-700 font-medium flex items-center justify-between">
-                    <span>{{ today|date:"M Y" }}</span>
-                    {% if month_end_done %}
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Completed</span>
-                    {% endif %}
-                </div>
+            <p class="text-xs text-gray-500 mb-2">Loan demand, RD dues.</p>
+            <div class="w-full rounded border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm mb-2 text-gray-700 font-medium flex items-center justify-between">
+                <span>{{ today|date:"M Y" }}</span>
                 {% if month_end_done %}
-                <button type="button" disabled class="w-full px-3 py-1.5 bg-gray-400 text-white text-sm font-medium rounded cursor-not-allowed">Month End Done</button>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Completed</span>
                 {% else %}
-                <button type="submit" class="w-full px-3 py-1.5 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700"
-                        onclick="return confirm('Run Month End Procedure?')">Run Month End</button>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Pending</span>
                 {% endif %}
-            </form>
+            </div>
+            <div class="w-full px-3 py-1.5 bg-green-50 border border-green-200 text-green-700 text-xs font-medium rounded-lg text-center">Auto-runs during Day End on last day of month</div>
         </div>
 
         <!-- Quarter End -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
             <p class="text-xs font-semibold text-gray-900 mb-1">Quarter End</p>
-            <p class="text-xs text-gray-500 mb-2">Post interest for quarterly-frequency savings accounts.</p>
-            <form method="post" action="{% url 'dayend:quarter_end' %}"
-                  onsubmit="return confirm('Post quarterly interest?\n\nThis will credit accrued interest to savings accounts with quarterly posting frequency.\n\nNote: Monthly and yearly accounts are posted at their own period-end.')">
-                {% csrf_token %}
-                <button type="submit" class="w-full px-3 py-1.5 bg-teal-600 text-white text-sm font-medium rounded-lg hover:bg-teal-700">Run Quarter End</button>
-            </form>
+            <p class="text-xs text-gray-500 mb-2">Interest posting for quarterly accounts.</p>
+            <div class="w-full rounded border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm mb-2 text-gray-700 font-medium">
+                {% trans "Next:" %} {{ quarter_end_date|date:"d M Y" }}
+            </div>
+            <div class="w-full px-3 py-1.5 bg-green-50 border border-green-200 text-green-700 text-xs font-medium rounded-lg text-center">Auto-runs during Day End on Jun 30, Sep 30, Dec 31, Mar 31</div>
         </div>
 
         <!-- Year End -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
             <p class="text-xs font-semibold text-gray-900 mb-1">Year End</p>
-            <p class="text-xs text-gray-500 mb-2">Close financial year, zero P&L, update opening balances.</p>
-            <form method="post" action="{% url 'dayend:year_end' %}">
-                {% csrf_token %}
-                <button type="submit" class="w-full px-3 py-1.5 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700"
-                        onclick="return confirm('Run Year End Procedure? This is irreversible.')">Run Year End</button>
-            </form>
+            <p class="text-xs text-gray-500 mb-2">Close FY, zero P&L, opening balances.</p>
+            <div class="w-full rounded border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm mb-2 text-gray-700 font-medium">
+                {% if current_fy %}{{ current_fy.fy_code }} ({{ current_fy.start_date|date:"d M Y" }} – {{ current_fy.end_date|date:"d M Y" }}){% else %}—{% endif %}
+            </div>
+            <div class="w-full px-3 py-1.5 bg-green-50 border border-green-200 text-green-700 text-xs font-medium rounded-lg text-center">Auto-runs during Day End on Mar 31</div>
         </div>
 
-        <!-- Interest & Maturity Info -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3 lg:col-span-2">
-            <p class="text-xs font-semibold text-gray-900 mb-1">Automatic Interest & Maturity</p>
-            <p class="text-xs text-gray-500 mb-2">All calculations run automatically during Day End:</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-green-50 border border-green-200 rounded-lg">
-                    <svg class="h-3.5 w-3.5 text-green-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span class="text-xs text-green-800"><strong>Monthly</strong> → credited on last day of month</span>
-                </div>
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-teal-50 border border-teal-200 rounded-lg">
-                    <svg class="h-3.5 w-3.5 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span class="text-xs text-teal-800"><strong>Quarterly</strong> → Jun 30, Sep 30, Dec 31, Mar 31</span>
-                </div>
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg">
-                    <svg class="h-3.5 w-3.5 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span class="text-xs text-blue-800"><strong>Yearly</strong> → on FY end date</span>
-                </div>
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-purple-50 border border-purple-200 rounded-lg">
-                    <svg class="h-3.5 w-3.5 text-purple-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span class="text-xs text-purple-800"><strong>FD/RD Maturity</strong> → auto-credited to savings on maturity date</span>
-                </div>
+    </div>
+
+    <!-- Interest Posting Status — full width -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-4">
+        <div class="px-5 py-3 border-b border-gray-200 flex items-center justify-between">
+            <div>
+                <p class="text-sm font-bold text-gray-900">{% trans "Interest Posting Status" %}</p>
+                <p class="text-xs text-gray-500">{{ total_active_accounts }} {% trans "accounts" %} | {% trans "Total Accrued:" %} ₹{{ total_accrued|floatformat:2 }}</p>
             </div>
-            <div class="mt-2 px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-lg">
-                <span class="text-xs text-amber-800"><strong>Rollback:</strong> Only reverses daily interest accrual. Monthly/Quarterly/Yearly posting and FD/RD maturity are permanent.</span>
-            </div>
+            <a href="{% url 'dayend:interest_posting' %}" class="px-4 py-2 text-xs font-semibold text-primary-700 bg-primary-50 border border-primary-200 rounded-lg hover:bg-primary-100">
+                {% trans "Manage Interest" %} &rarr;
+            </a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-left text-xs font-semibold text-gray-500 uppercase bg-gray-50">
+                        <th class="px-5 py-2.5">{% trans "Frequency" %}</th>
+                        <th class="px-5 py-2.5 text-right">{% trans "Accounts" %}</th>
+                        <th class="px-5 py-2.5 text-right">{% trans "Total Balance" %}</th>
+                        <th class="px-5 py-2.5 text-right">{% trans "Accrued Interest" %}</th>
+                        <th class="px-5 py-2.5">{% trans "Schedule" %}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <tr class="hover:bg-gray-50/50">
+                        <td class="px-5 py-3">
+                            <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-green-500"></span><span class="font-medium text-gray-900">{% trans "Monthly" %}</span></span>
+                        </td>
+                        <td class="px-5 py-3 text-right font-semibold text-gray-900">{{ interest_data.monthly.count|default:"0" }}</td>
+                        <td class="px-5 py-3 text-right text-gray-700">₹{{ interest_data.monthly.balance|default:"0"|floatformat:0 }}</td>
+                        <td class="px-5 py-3 text-right">
+                            {% if interest_data.monthly.accrued and interest_data.monthly.accrued > 0 %}
+                            <span class="inline-flex px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800">₹{{ interest_data.monthly.accrued|floatformat:2 }}</span>
+                            {% else %}
+                            <span class="text-gray-400">₹0.00</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-3"><span class="text-xs px-2 py-1 rounded border bg-green-50 border-green-200 text-green-700">{% trans "Last day of month" %}</span></td>
+                    </tr>
+                    <tr class="hover:bg-gray-50/50">
+                        <td class="px-5 py-3">
+                            <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span><span class="font-medium text-gray-900">{% trans "Quarterly" %}</span></span>
+                        </td>
+                        <td class="px-5 py-3 text-right font-semibold text-gray-900">{{ interest_data.quarterly.count|default:"0" }}</td>
+                        <td class="px-5 py-3 text-right text-gray-700">₹{{ interest_data.quarterly.balance|default:"0"|floatformat:0 }}</td>
+                        <td class="px-5 py-3 text-right">
+                            {% if interest_data.quarterly.accrued and interest_data.quarterly.accrued > 0 %}
+                            <span class="inline-flex px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800">₹{{ interest_data.quarterly.accrued|floatformat:2 }}</span>
+                            {% else %}
+                            <span class="text-gray-400">₹0.00</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-3"><span class="text-xs px-2 py-1 rounded border bg-teal-50 border-teal-200 text-teal-700">{% trans "Jun, Sep, Dec, Mar" %}</span></td>
+                    </tr>
+                    <tr class="hover:bg-gray-50/50">
+                        <td class="px-5 py-3">
+                            <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span><span class="font-medium text-gray-900">{% trans "Yearly" %}</span></span>
+                        </td>
+                        <td class="px-5 py-3 text-right font-semibold text-gray-900">{{ interest_data.yearly.count|default:"0" }}</td>
+                        <td class="px-5 py-3 text-right text-gray-700">₹{{ interest_data.yearly.balance|default:"0"|floatformat:0 }}</td>
+                        <td class="px-5 py-3 text-right">
+                            {% if interest_data.yearly.accrued and interest_data.yearly.accrued > 0 %}
+                            <span class="inline-flex px-2 py-0.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800">₹{{ interest_data.yearly.accrued|floatformat:2 }}</span>
+                            {% else %}
+                            <span class="text-gray-400">₹0.00</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-3"><span class="text-xs px-2 py-1 rounded border bg-blue-50 border-blue-200 text-blue-700">{% trans "Mar 31 (FY End)" %}</span></td>
+                    </tr>
+                </tbody>
+                <tfoot class="border-t-2 border-gray-200 bg-gray-50">
+                    <tr>
+                        <td class="px-5 py-2.5 text-sm font-bold text-gray-900">{% trans "Total" %}</td>
+                        <td class="px-5 py-2.5 text-right font-bold text-gray-900">{{ total_active_accounts }}</td>
+                        <td class="px-5 py-2.5 text-right" colspan="3"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <div class="px-5 py-2.5 bg-amber-50 border-t border-amber-200">
+            <span class="text-xs text-amber-800"><strong>{% trans "Auto:" %}</strong> {% trans "Interest accrues daily during Day End. Posts automatically on period-end dates. FD/RD maturity auto-credited to savings." %}</span>
         </div>
     </div>
 

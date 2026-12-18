@@ -50,6 +50,15 @@ def personal_ledger(request):
         ('pigmmy_monthly', 'Monthly Deposit (Pigmy)'),
     ]
 
+    society = getattr(request, 'tenant', None)
+    working_date_iso = ''
+    from apps.dayend.models import WorkingDay
+    branch = getattr(request, 'current_branch', None)
+    if branch:
+        wd = WorkingDay.objects.filter(branch=branch).first()
+        if wd:
+            working_date_iso = wd.current_date.isoformat()
+
     context = {
         'members': members,
         'selected_member': member_id,
@@ -57,6 +66,8 @@ def personal_ledger(request):
         'to_date': to_date,
         'head_choices': head_choices,
         'selected_head': account_head,
+        'society': society,
+        'working_date_iso': working_date_iso,
     }
 
     if member_id and from_date and to_date:
@@ -121,6 +132,8 @@ def personal_ledger(request):
                         'opening_balance': opening,
                         'current_balance': sa.current_balance,
                         'closing_balance': running if rows else opening,
+                        'total_credit': sum(r['credit'] for r in rows),
+                        'total_debit': sum(r['debit'] for r in rows),
                         'rows': rows,
                     }
                 )
@@ -158,6 +171,8 @@ def personal_ledger(request):
                     'opening_balance': 0,
                     'current_balance': holding.total_amount if holding else 0,
                     'closing_balance': holding.total_amount if holding else 0,
+                    'total_credit': sum(r['credit'] for r in rows),
+                    'total_debit': sum(r['debit'] for r in rows),
                     'rows': rows,
                 }
             )
@@ -197,6 +212,8 @@ def personal_ledger(request):
                         'opening_balance': 0,
                         'current_balance': la.outstanding_principal,
                         'closing_balance': la.outstanding_principal,
+                        'total_credit': sum(r['credit'] for r in rows),
+                        'total_debit': sum(r['debit'] for r in rows),
                         'rows': rows,
                     }
                 )
@@ -232,6 +249,8 @@ def personal_ledger(request):
                         'opening_balance': fd.deposit_amount,
                         'current_balance': fd.deposit_amount if fd.status == 'active' else 0,
                         'closing_balance': fd.deposit_amount if fd.status == 'active' else 0,
+                        'total_credit': sum(r['credit'] for r in rows),
+                        'total_debit': sum(r['debit'] for r in rows),
                         'rows': rows,
                     }
                 )
@@ -271,6 +290,8 @@ def personal_ledger(request):
                         'opening_balance': 0,
                         'current_balance': paid_total,
                         'closing_balance': paid_total,
+                        'total_credit': sum(r['credit'] for r in rows),
+                        'total_debit': sum(r['debit'] for r in rows),
                         'rows': rows,
                     }
                 )
@@ -325,6 +346,8 @@ def personal_ledger(request):
                         'opening_balance': opening,
                         'current_balance': pa.current_balance,
                         'closing_balance': running if rows else opening,
+                        'total_credit': sum(r['credit'] for r in rows),
+                        'total_debit': sum(r['debit'] for r in rows),
                         'rows': rows,
                     }
                 )

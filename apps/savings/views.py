@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -431,3 +432,309 @@ def joint_holder_delete(request, holder_pk):
                 h.save(update_fields=['sr_no'])
         messages.success(request, f'Joint holder {name} deleted successfully.')
     return redirect('savings:joint_holders', pk=account_id)
+
+
+_GENERAL_ACCT_RELATED_TYPES = (
+    'saving', 'current', 'security', 'fixed', 'recurring', 'shares', 'client', 'agent',
+)
+
+
+def _get_general_heads():
+    return (
+        ChartOfAccounts.objects.filter(
+            related_table_name__in=_GENERAL_ACCT_RELATED_TYPES,
+            account_group__in=['liability', 'equity'],
+            allow_transactions=True,
+            is_active=True,
+        )
+        .exclude(name__icontains='interest payable')
+        .exclude(name__icontains='provision')
+        .order_by('display_order', 'name')
+    )
+
+
+@auditor_or_above
+def general_account_list(request):
+    from apps.deposits.models import FixedDeposit, RecurringDeposit
+
+    q = request.GET.get('q', '').strip()
+    acct_type = request.GET.get('type', '')
+    status_filter = request.GET.get('status', 'active')
+
+    rows = []
+
+    savings_qs = SavingsAccount.objects.select_related('member', 'branch', 'gl_head')
+    fd_qs = FixedDeposit.objects.select_related('member', 'branch', 'gl_head')
+    rd_qs = RecurringDeposit.objects.select_related('member', 'branch', 'gl_head')
+
+    if not request.user.can_access_all_branches:
+        savings_qs = savings_qs.filter(branch=request.current_branch)
+        fd_qs = fd_qs.filter(branch=request.current_branch)
+        rd_qs = rd_qs.filter(branch=request.current_branch)
+
+    if q:
+        name_q = Q(member__name__icontains=q) | Q(member__member_no__icontains=q)
+        savings_qs = savings_qs.filter(name_q | Q(account_no__icontains=q))
+        fd_qs = fd_qs.filter(name_q | Q(fd_no__icontains=q))
+        rd_qs = rd_qs.filter(name_q | Q(rd_no__icontains=q))
+
+    if status_filter:
+        savings_qs = savings_qs.filter(status=status_filter)
+        fd_qs = fd_qs.filter(status=status_filter)
+        rd_qs = rd_qs.filter(status=status_filter)
+
+    show_savings = acct_type in ('', 'savings', 'current', 'security')
+    show_fd = acct_type in ('', 'fd')
+    show_rd = acct_type in ('', 'rd')
+
+    if show_savings:
+        if acct_type in ('savings', 'current', 'security'):
+            savings_qs = savings_qs.filter(account_type=acct_type)
+        for a in savings_qs:
+            rows.append({
+                'account_no': a.account_no,
+                'member_name': a.member.name,
+                'member_pk': a.member.pk,
+                'head_name': a.gl_head.name if a.gl_head else a.get_account_type_display(),
+                'category': a.get_account_type_display(),
+                'balance': a.current_balance,
+                'date': a.opening_date,
+                'status': a.status,
+                'detail_url': f'/savings/{a.pk}/',
+                'edit_url': f'/savings/{a.pk}/edit/',
+            })
+
+    if show_fd:
+        for f in fd_qs:
+            rows.append({
+                'account_no': f.fd_no,
+                'member_name': f.member.name,
+                'member_pk': f.member.pk,
+                'head_name': f.gl_head.name if f.gl_head else 'Fixed Deposit',
+                'category': 'Fixed Deposit',
+                'balance': f.deposit_amount,
+                'date': f.start_date,
+                'status': f.status,
+                'detail_url': f'/deposits/fd/{f.pk}/',
+                'edit_url': '',
+            })
+
+    if show_rd:
+        for r in rd_qs:
+            rows.append({
+                'account_no': r.rd_no,
+                'member_name': r.member.name,
+                'member_pk': r.member.pk,
+                'head_name': r.gl_head.name if r.gl_head else 'Recurring Deposit',
+                'category': 'Recurring Deposit',
+                'balance': r.monthly_installment,
+                'date': r.start_date,
+                'status': r.status,
+                'detail_url': f'/deposits/rd/{r.pk}/',
+                'edit_url': '',
+            })
+
+    rows.sort(key=lambda x: x['account_no'])
+
+    paginator = Paginator(rows, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    return render(request, 'savings/general_account_list.html', {
+        'rows': page_obj,
+        'page_obj': page_obj,
+        'is_paginated': page_obj.has_other_pages(),
+        'paginator': paginator,
+        'q': q,
+        'acct_type': acct_type,
+        'status_filter': status_filter,
+    })
+
+
+@cashier_required
+@day_open_required
+def general_account_open(request):
+    if request.current_branch is None:
+        messages.warning(request, 'Please select a specific branch first.')
+        return redirect('savings:general_account_list')
+
+    branch = request.current_branch
+    heads = _get_general_heads()
+    txn_date = get_transaction_date(branch)
+
+    members_qs = Member.objects.filter(status='active').order_by('name')
+    if not request.user.can_access_all_branches:
+        members_qs = members_qs.filter(branch=branch)
+
+    if request.method == 'POST':
+        head_id = request.POST.get('gl_head')
+        member_id = request.POST.get('member')
+        ownership_type = request.POST.get('ownership_type', 'personal')
+
+        head = ChartOfAccounts.objects.filter(pk=head_id, is_active=True).first()
+        member = Member.objects.filter(pk=member_id, status='active').first()
+
+        if not head or not member:
+            messages.error(request, 'Please select a valid customer and account head.')
+            return render(request, 'savings/general_account_open.html', {
+                'heads': heads, 'members': members_qs, 'txn_date': txn_date,
+            })
+
+        related = head.related_table_name
+        try:
+            if related in ('fixed',):
+                redirect_url = _create_fd_from_general(request, member, head, branch)
+            elif related in ('recurring',):
+                redirect_url = _create_rd_from_general(request, member, head, branch)
+            else:
+                redirect_url = _create_savings_from_general(
+                    request, member, head, branch, ownership_type,
+                )
+            return redirect(redirect_url)
+        except ValueError as e:
+            messages.error(request, str(e))
+
+    return render(request, 'savings/general_account_open.html', {
+        'heads': heads,
+        'members': members_qs,
+        'txn_date': txn_date,
+    })
+
+
+def _create_savings_from_general(request, member, head, branch, ownership_type):
+    dup = SavingsAccount.objects.filter(member=member, gl_head=head, status='active')
+    if dup.exists():
+        raise ValueError(f'Customer already has an active {head.name}.')
+    account = SavingsAccount(
+        member=member,
+        branch=branch,
+        gl_head=head,
+        ownership_type=ownership_type,
+        opening_date=get_transaction_date(branch),
+        created_by=request.user,
+    )
+    _apply_interest_rate(account)
+    account.save()
+    messages.success(request, f'Account {account.account_no} created for {member.name}.')
+    return f'/savings/{account.pk}/'
+
+
+def _create_fd_from_general(request, member, _head, branch):
+    from apps.deposits.services import create_fd
+
+    amount = Decimal(request.POST.get('deposit_amount') or '0')
+    if amount <= 0:
+        raise ValueError('Deposit amount is required for Fixed Deposit.')
+
+    period_type = request.POST.get('period_type', 'day')
+    period_value = int(request.POST.get('period_value') or '0')
+    if period_value <= 0:
+        raise ValueError('Period is required for Fixed Deposit.')
+
+    tenure_days = period_value if period_type == 'day' else period_value * 30
+    certificate_no = request.POST.get('certificate_no', '')
+    transfer_account_id = request.POST.get('transfer_to_account', '')
+
+    linked = None
+    if transfer_account_id:
+        linked = SavingsAccount.objects.filter(
+            pk=transfer_account_id, member=member, status='active',
+        ).first()
+
+    fd = create_fd(
+        member=member,
+        amount=amount,
+        tenure_days=tenure_days,
+        branch=branch,
+        user=request.user,
+        certificate_no=certificate_no or None,
+    )
+    if linked:
+        fd.transfer_to_account = linked
+        fd.save(update_fields=['transfer_to_account'])
+    messages.success(request, f'Fixed Deposit {fd.fd_no} created for {member.name}.')
+    return f'/deposits/fd/{fd.pk}/'
+
+
+def _create_rd_from_general(request, member, _head, branch):
+    from apps.deposits.services import create_rd
+
+    installment = Decimal(request.POST.get('deposit_amount') or '0')
+    if installment <= 0:
+        raise ValueError('Monthly installment amount is required for Recurring Deposit.')
+
+    period_type = request.POST.get('period_type', 'month')
+    period_value = int(request.POST.get('period_value') or '0')
+    if period_value <= 0:
+        raise ValueError('Period (months) is required for Recurring Deposit.')
+
+    tenure_months = period_value if period_type == 'month' else max(1, period_value // 30)
+    interest_rate = Decimal(request.POST.get('interest_rate') or '0')
+
+    rd = create_rd(
+        member=member,
+        monthly_installment=installment,
+        tenure_months=tenure_months,
+        interest_rate=interest_rate,
+        branch=branch,
+        user=request.user,
+    )
+    messages.success(request, f'Recurring Deposit {rd.rd_no} created for {member.name}.')
+    return f'/deposits/rd/{rd.pk}/'
+
+
+@login_required
+def general_account_heads_api(request):
+    heads = _get_general_heads()
+    result = []
+    for h in heads:
+        slab = InterestMaster.objects.filter(account_head=h, is_active=True).first()
+        result.append({
+            'id': h.pk,
+            'name': h.name,
+            'code': h.code,
+            'related': h.related_table_name,
+            'rate': float(slab.interest_rate) if slab else 0,
+            'account_code': h.account_code or '',
+        })
+    return JsonResponse({'heads': result})
+
+
+@login_required
+def member_search_api(request):
+    q = request.GET.get('q', '').strip()
+    if len(q) < 2:
+        return JsonResponse({'results': []})
+    members = Member.objects.filter(
+        Q(name__icontains=q) | Q(member_no__icontains=q),
+        status='active',
+    ).order_by('name')[:20]
+    branch = getattr(request, 'current_branch', None)
+    if branch and not request.user.can_access_all_branches:
+        members = members.filter(branch=branch)
+    return JsonResponse({
+        'results': [
+            {
+                'id': m.pk,
+                'member_no': m.member_no,
+                'name': m.name,
+                'phone': m.phone,
+            }
+            for m in members
+        ]
+    })
+
+
+@login_required
+def member_savings_for_transfer_api(request):
+    member_id = request.GET.get('member_id', '')
+    if not member_id:
+        return JsonResponse({'accounts': []})
+    accounts = SavingsAccount.objects.filter(
+        member_id=member_id, status='active',
+    ).select_related('gl_head').order_by('account_no')
+    return JsonResponse({
+        'accounts': [
+            {'id': a.pk, 'account_no': a.account_no, 'type': a.get_account_type_display()}
+            for a in accounts
+        ]
+    })

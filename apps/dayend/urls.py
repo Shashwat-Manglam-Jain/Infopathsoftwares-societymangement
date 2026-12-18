@@ -12,6 +12,8 @@ urlpatterns = [
     path('month-end/', views.RunMonthEndView.as_view(), name='month_end'),
     path('quarter-end/', views.RunQuarterEndView.as_view(), name='quarter_end'),
     path('year-end/', views.RunYearEndView.as_view(), name='year_end'),
+    path('interest-posting/', views.interest_posting_status, name='interest_posting'),
+    path('interest-posting/update-frequency/', views.bulk_update_frequency, name='bulk_update_frequency'),
     path('reupdate-balance/', views.reupdate_account_balance, name='reupdate_balance'),
     path('reupdate-gl-balance/', views.reupdate_gl_balance, name='reupdate_gl_balance'),
 ]

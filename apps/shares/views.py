@@ -125,7 +125,7 @@ def share_list(request):
                     from apps.accounting.services import create_journal_entry
                     from apps.core.gl_utils import get_gl_code
 
-                    savings_code = get_gl_code('saving', 'L001')
+                    savings_code = get_gl_code('saving', 'L014')
                     share_code = get_gl_code('shares', 'L501')
                     create_journal_entry(
                         entry_date=today,

@@ -460,7 +460,7 @@ def _accrue_savings_interest(branch, processing_date, user):
         from apps.accounting.models import ChartOfAccounts
 
         if (
-            ChartOfAccounts.objects.filter(code='E001', is_active=True).exists()
+            ChartOfAccounts.objects.filter(code='E006', is_active=True).exists()
             and ChartOfAccounts.objects.filter(code='L008', is_active=True).exists()
         ):
             create_journal_entry(
@@ -469,7 +469,7 @@ def _accrue_savings_interest(branch, processing_date, user):
                 branch=branch,
                 narration=f'Daily savings interest accrual — {count} accounts, {processing_date}',
                 lines=[
-                    {'account_code': 'E001', 'debit': total_interest, 'credit': Decimal('0')},
+                    {'account_code': 'E006', 'debit': total_interest, 'credit': Decimal('0')},
                     {'account_code': 'L008', 'debit': Decimal('0'), 'credit': total_interest},
                 ],
                 user=user,
@@ -511,7 +511,7 @@ def _accrue_loan_interest(branch, processing_date, user):
 
         if (
             ChartOfAccounts.objects.filter(code='S005', is_active=True).exists()
-            and ChartOfAccounts.objects.filter(code='I001', is_active=True).exists()
+            and ChartOfAccounts.objects.filter(code='I003', is_active=True).exists()
         ):
             create_journal_entry(
                 entry_date=processing_date,
@@ -520,7 +520,7 @@ def _accrue_loan_interest(branch, processing_date, user):
                 narration=f'Daily loan interest accrual — {count} loans, {processing_date}',
                 lines=[
                     {'account_code': 'S005', 'debit': total_interest, 'credit': Decimal('0')},
-                    {'account_code': 'I001', 'debit': Decimal('0'), 'credit': total_interest},
+                    {'account_code': 'I003', 'debit': Decimal('0'), 'credit': total_interest},
                 ],
                 user=user,
                 reference_type='interest_accrual',
@@ -781,7 +781,7 @@ def _post_savings_interest(branch, posting_date, frequency, user):
 
     if not ChartOfAccounts.objects.filter(code='L008', is_active=True).exists():
         raise ValueError('GL head 2008 (Interest Payable on Deposits) not found.')
-    if not ChartOfAccounts.objects.filter(code='L001', is_active=True).exists():
+    if not ChartOfAccounts.objects.filter(code='L014', is_active=True).exists():
         raise ValueError('GL head 2001 (Savings Deposits) not found.')
 
     accounts = SavingsAccount.objects.select_for_update().filter(
@@ -813,7 +813,7 @@ def _post_savings_interest(branch, posting_date, frequency, user):
             narration=f'{label} interest posting — {count} savings accounts, total ₹{total_posted}',
             lines=[
                 {'account_code': 'L008', 'debit': total_posted, 'credit': Decimal('0')},
-                {'account_code': 'L001', 'debit': Decimal('0'), 'credit': total_posted},
+                {'account_code': 'L014', 'debit': Decimal('0'), 'credit': total_posted},
             ],
             user=user,
             reference_type='interest_posting',
@@ -869,8 +869,8 @@ def _process_fd_maturity(branch, processing_date, user):
             {'account_code': fd.gl_head.code, 'debit': fd.deposit_amount, 'credit': Decimal('0')},
         ]
         if interest_earned > 0:
-            lines.append({'account_code': 'E001', 'debit': interest_earned, 'credit': Decimal('0')})
-        lines.append({'account_code': 'L001', 'debit': Decimal('0'), 'credit': fd.maturity_amount})
+            lines.append({'account_code': 'E006', 'debit': interest_earned, 'credit': Decimal('0')})
+        lines.append({'account_code': 'L014', 'debit': Decimal('0'), 'credit': fd.maturity_amount})
 
         je = create_journal_entry(
             entry_date=processing_date,
@@ -938,8 +938,8 @@ def _process_rd_maturity(branch, processing_date, user):
             {'account_code': rd.gl_head.code, 'debit': total_paid, 'credit': Decimal('0')},
         ]
         if interest_earned > 0:
-            lines.append({'account_code': 'E001', 'debit': interest_earned, 'credit': Decimal('0')})
-        lines.append({'account_code': 'L001', 'debit': Decimal('0'), 'credit': rd.maturity_amount})
+            lines.append({'account_code': 'E006', 'debit': interest_earned, 'credit': Decimal('0')})
+        lines.append({'account_code': 'L014', 'debit': Decimal('0'), 'credit': rd.maturity_amount})
 
         je = create_journal_entry(
             entry_date=processing_date,

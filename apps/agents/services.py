@@ -230,7 +230,7 @@ def post_collection(collection, posted_by):
     from apps.core.gl_utils import get_cash_code, get_gl_code
 
     cash_code = get_cash_code(collection.branch)
-    pigmmy_code = get_gl_code('client', 'L005')
+    pigmmy_code = get_gl_code('client', 'L015')
 
     create_journal_entry(
         entry_date=collection.collection_date,

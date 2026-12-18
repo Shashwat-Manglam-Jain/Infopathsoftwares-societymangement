@@ -453,7 +453,7 @@ class RecordAgentCollectionServiceTests(BaseTestCase):
         from apps.accounting.models import ChartOfAccounts
 
         ChartOfAccounts.objects.create(
-            code='S001',
+            code='S002',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',

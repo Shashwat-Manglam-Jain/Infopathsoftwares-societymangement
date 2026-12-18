@@ -44,61 +44,30 @@ def _ensure_coa_exists():
         logger.exception('Failed to auto-create COA heads')
 
 
-_GROUP_TO_VISUAL_CHILD = {
-    'expense': 'E001',
-    'income': 'I001',
-    'liability': 'L001',
-    'equity': 'L001',
+_GROUP_ROOT_CODES = {
     'asset': 'S001',
+    'liability': 'L001',
+    'income': 'I001',
+    'expense': 'E001',
+    'equity': 'L001',
 }
-
-_VISUAL_CHILDREN = [
-    ('E001', 'EXPENDITURE', 'expense', 1),
-    ('I001', 'INCOME', 'income', 2),
-    ('L001', 'LIABILITIES', 'liability', 3),
-    ('S001', 'ASSETS', 'asset', 4),
-]
-
-
-def _ensure_visual_tree():
-    """Create VISUAL root + EXPENDITURE/INCOME/LIABILITIES/ASSETS if missing."""
-    visual = ChartOfAccounts.objects.filter(code='A001', is_active=True).first()
-    if not visual:
-        visual = ChartOfAccounts.objects.create(
-            code='A001',
-            name='VISUAL',
-            account_group='asset',
-            allow_transactions=False,
-            display_order=0,
-            report_position='balance_sheet',
-        )
-    for code, name, group, order in _VISUAL_CHILDREN:
-        if not ChartOfAccounts.objects.filter(code=code, is_active=True).exists():
-            ChartOfAccounts.objects.create(
-                code=code,
-                name=name,
-                account_group=group,
-                parent=visual,
-                allow_transactions=False,
-                display_order=order,
-                report_position='balance_sheet' if group != 'income' else 'profit_loss',
-            )
 
 
 def _reparent_orphan_roots():
-    """Create VISUAL tree if needed, then move orphan roots under it."""
-    _ensure_visual_tree()
-    visual = ChartOfAccounts.objects.filter(code='A001', is_active=True).first()
-    if not visual:
-        return
-    child_by_code = {
-        h.code: h for h in ChartOfAccounts.objects.filter(parent=visual, code__in=_GROUP_TO_VISUAL_CHILD.values())
+    """Move orphan heads under their group's root head (S001/L001/I001/E001)."""
+    root_by_code = {
+        h.code: h for h in ChartOfAccounts.objects.filter(code__in=_GROUP_ROOT_CODES.values(), is_active=True)
     }
-    orphans = ChartOfAccounts.objects.filter(parent__isnull=True, is_active=True).exclude(pk=visual.pk)
+    if not root_by_code:
+        return
+    orphans = ChartOfAccounts.objects.filter(
+        parent__isnull=True,
+        is_active=True,
+    ).exclude(code__in=_GROUP_ROOT_CODES.values())
     to_update = []
     for head in orphans:
-        target_code = _GROUP_TO_VISUAL_CHILD.get(head.account_group)
-        target = child_by_code.get(target_code) if target_code else None
+        target_code = _GROUP_ROOT_CODES.get(head.account_group)
+        target = root_by_code.get(target_code) if target_code else None
         if target:
             head.parent = target
             to_update.append(head)
@@ -1066,10 +1035,11 @@ def chart_of_accounts_create(request):
             head = form.save(commit=False)
             head.account_group = form.cleaned_data['account_group']
             head.code = _next_head_code(head.account_group)
-            if head.parent_id and head.parent.related_table_name not in ('group', 'general', ''):
-                head.related_table_name = head.parent.related_table_name
-            else:
-                head.related_table_name = GROUP_RELATED_TABLE_MAP.get(head.account_group, 'general')
+            if not head.related_table_name or head.related_table_name == 'general':
+                if head.parent_id and head.parent.related_table_name not in ('group', 'general', ''):
+                    head.related_table_name = head.parent.related_table_name
+                else:
+                    head.related_table_name = GROUP_RELATED_TABLE_MAP.get(head.account_group, 'general')
             personal_related_types = (
                 'saving',
                 'current',
@@ -1084,7 +1054,6 @@ def chart_of_accounts_create(request):
             if head.related_table_name in personal_related_types:
                 head.account_code = _next_account_code()
             head.report_position = GROUP_REPORT_MAP.get(head.account_group, 'balance_sheet')
-            head.allow_transactions = True
             if head.parent_id:
                 sibling_max = (
                     ChartOfAccounts.objects.filter(parent=head.parent).aggregate(m=models.Max('display_order'))['m']
@@ -1099,10 +1068,11 @@ def chart_of_accounts_create(request):
                     or 0
                 ) + 1
             head.save()
+            form.save_interest_rate(head)
             messages.success(request, f'Account head "{head.name}" created with code {head.code}.')
             return redirect('accounting:heads')
     else:
-        initial = {}
+        initial = {'allow_transactions': True}
         parent_pk = request.GET.get('parent')
         if parent_pk:
             parent_head = ChartOfAccounts.objects.filter(pk=parent_pk, is_active=True).first()
@@ -1119,7 +1089,8 @@ def chart_of_accounts_edit(request, pk):
     if request.method == 'POST':
         form = ChartOfAccountsForm(request.POST, instance=head)
         if form.is_valid():
-            form.save()
+            head = form.save()
+            form.save_interest_rate(head)
             messages.success(request, 'Account head updated.')
             return redirect('accounting:heads')
     else:

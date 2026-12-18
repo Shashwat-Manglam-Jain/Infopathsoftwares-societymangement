@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Interest Posting" %} — InfoSociety{% endblock %}
+{% block page_title %}{% trans "Interest Posting" %}{% endblock %}
+
+{% block content %}
+<div class="w-full space-y-5">
+
+    <!-- Header -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+            <div>
+                <h2 class="text-xl font-bold text-gray-900">{% trans "Interest Posting Status" %}</h2>
+                <p class="text-sm text-gray-500 mt-0.5">{% trans "Interest is calculated and posted automatically during Day End — no manual action needed." %}</p>
+            </div>
+            <a href="{% url 'dayend:index' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Back to Day End" %}</a>
+        </div>
+
+        <!-- Summary Stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-5">
+            <div class="bg-primary-50 border border-primary-200 rounded-xl p-4 text-center">
+                <div class="text-2xl font-bold text-primary-700">{{ all_accounts_count }}</div>
+                <div class="text-xs font-medium text-primary-600 mt-1">{% trans "Total Accounts" %}</div>
+            </div>
+            {% for fd in freq_data %}
+            <div class="rounded-xl p-4 text-center border
+                {% if fd.frequency == 'monthly' %}bg-green-50 border-green-200{% elif fd.frequency == 'quarterly' %}bg-teal-50 border-teal-200{% else %}bg-blue-50 border-blue-200{% endif %}">
+                <div class="text-2xl font-bold {% if fd.frequency == 'monthly' %}text-green-700{% elif fd.frequency == 'quarterly' %}text-teal-700{% else %}text-blue-700{% endif %}">{{ fd.total_accounts }}</div>
+                <div class="text-xs font-medium {% if fd.frequency == 'monthly' %}text-green-600{% elif fd.frequency == 'quarterly' %}text-teal-600{% else %}text-blue-600{% endif %} mt-1">{{ fd.label }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- How it Works -->
+    <div class="bg-green-50 border border-green-200 rounded-xl p-5" x-data="{ show: true }" x-show="show">
+        <div class="flex items-start gap-4">
+            <div class="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center shrink-0">
+                <svg class="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div class="flex-1">
+                <h3 class="text-sm font-bold text-green-800 mb-2">{% trans "Fully Automatic — No Manual Steps Needed" %}</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white/60 rounded-lg p-3 border border-green-200">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-green-600 text-white text-xs font-bold">1</span>
+                            <span class="text-xs font-bold text-green-800">{% trans "Daily Accrual" %}</span>
+                        </div>
+                        <p class="text-xs text-green-700">{% trans "Each Day End automatically calculates daily interest on every account and adds it to accrued interest." %}</p>
+                    </div>
+                    <div class="bg-white/60 rounded-lg p-3 border border-green-200">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-green-600 text-white text-xs font-bold">2</span>
+                            <span class="text-xs font-bold text-green-800">{% trans "Auto Posting" %}</span>
+                        </div>
+                        <p class="text-xs text-green-700">{% trans "On period-end dates, Day End automatically credits accrued interest to account balances and creates journal entries." %}</p>
+                    </div>
+                    <div class="bg-white/60 rounded-lg p-3 border border-green-200">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-green-600 text-white text-xs font-bold">3</span>
+                            <span class="text-xs font-bold text-green-800">{% trans "Auto Schedule" %}</span>
+                        </div>
+                        <p class="text-xs text-green-700">
+                            <strong>{% trans "Monthly" %}</strong> → {% trans "last day of month" %}<br>
+                            <strong>{% trans "Quarterly" %}</strong> → {% trans "Jun 30, Sep 30, Dec 31, Mar 31" %}<br>
+                            <strong>{% trans "Yearly" %}</strong> → {% trans "Mar 31 (FY end)" %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <button @click="show = false" class="text-green-400 hover:text-green-600 shrink-0 p-0.5">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Full-width Interest Table -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 bg-gray-50/50">
+            <h3 class="text-sm font-bold text-gray-800">{% trans "Interest by Frequency" %}</h3>
+            <p class="text-xs text-gray-500 mt-0.5">{% trans "Current status of interest accrual and posting across all accounts" %}</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="text-left text-xs font-semibold text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
+                        <th class="px-5 py-3">{% trans "Frequency" %}</th>
+                        <th class="px-5 py-3 text-right">{% trans "Accounts" %}</th>
+                        <th class="px-5 py-3 text-right">{% trans "Total Balance" %}</th>
+                        <th class="px-5 py-3 text-right">{% trans "Accrued Interest" %}</th>
+                        <th class="px-5 py-3">{% trans "Last Posted" %}</th>
+                        <th class="px-5 py-3">{% trans "Posts Automatically On" %}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for fd in freq_data %}
+                    <tr class="hover:bg-gray-50/50">
+                        <td class="px-5 py-4">
+                            <div class="flex items-center gap-3">
+                                <span class="w-3 h-3 rounded-full shrink-0
+                                    {% if fd.frequency == 'monthly' %}bg-green-500{% elif fd.frequency == 'quarterly' %}bg-teal-500{% else %}bg-blue-500{% endif %}"></span>
+                                <div>
+                                    <span class="text-sm font-bold text-gray-900">{{ fd.label }}</span>
+                                    <span class="block text-xs text-gray-500 mt-0.5">
+                                        {% if fd.frequency == 'monthly' %}{% trans "Every month end" %}
+                                        {% elif fd.frequency == 'quarterly' %}{% trans "Every quarter end" %}
+                                        {% else %}{% trans "Financial year end" %}{% endif %}
+                                    </span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-5 py-4 text-right">
+                            <span class="text-lg font-bold text-gray-900">{{ fd.total_accounts }}</span>
+                        </td>
+                        <td class="px-5 py-4 text-right">
+                            <span class="text-sm font-semibold text-gray-700">₹{{ fd.balance_total|floatformat:0 }}</span>
+                        </td>
+                        <td class="px-5 py-4 text-right">
+                            {% if fd.accrued_total > 0 %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-bold bg-amber-100 text-amber-800">₹{{ fd.accrued_total|floatformat:2 }}</span>
+                            <span class="block text-xs text-gray-500 mt-1">{{ fd.accrued_count }} {% trans "accounts" %}</span>
+                            {% else %}
+                            <span class="text-sm text-gray-400">₹0.00</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-4">
+                            {% if fd.last_posted %}
+                            <span class="text-sm font-medium text-gray-700">{{ fd.last_posted|date:"d M Y" }}</span>
+                            {% else %}
+                            <span class="text-sm text-gray-400">{% trans "Never" %}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-4">
+                            <span class="text-xs px-2 py-1 rounded-lg border
+                                {% if fd.frequency == 'monthly' %}bg-green-50 border-green-200 text-green-700
+                                {% elif fd.frequency == 'quarterly' %}bg-teal-50 border-teal-200 text-teal-700
+                                {% else %}bg-blue-50 border-blue-200 text-blue-700{% endif %}">
+                                {% if fd.frequency == 'monthly' %}{% trans "Last day of month" %}
+                                {% elif fd.frequency == 'quarterly' %}{% trans "Jun 30, Sep 30, Dec 31, Mar 31" %}
+                                {% else %}{% trans "Mar 31 (FY End)" %}{% endif %}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="border-t-2 border-gray-200 bg-gray-50">
+                    <tr>
+                        <td class="px-5 py-3 text-sm font-bold text-gray-900">{% trans "Total" %}</td>
+                        <td class="px-5 py-3 text-right text-lg font-bold text-gray-900">{{ all_accounts_count }}</td>
+                        <td class="px-5 py-3 text-right text-sm font-bold text-gray-700">₹{{ total_balance|floatformat:0 }}</td>
+                        <td class="px-5 py-3 text-right">
+                            {% if total_accrued > 0 %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-sm font-bold bg-amber-100 text-amber-800">₹{{ total_accrued|floatformat:2 }}</span>
+                            {% else %}
+                            <span class="text-sm text-gray-400">₹0.00</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-5 py-3" colspan="2"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <!-- Change Frequency -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200 bg-gray-50/50">
+            <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2">
+                <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                {% trans "Change Posting Frequency" %}
+            </h3>
+            <p class="text-xs text-gray-500 mt-0.5">{% trans "Choose how often accrued interest gets credited to account balances. This only changes the schedule — interest still accrues daily." %}</p>
+        </div>
+        <div class="p-5">
+            <form method="post" action="{% url 'dayend:bulk_update_frequency' %}"
+                  onsubmit="return confirm('Change all {{ all_accounts_count }} accounts to this posting frequency?')">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <label class="relative flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors hover:bg-green-50 has-[:checked]:border-green-500 has-[:checked]:bg-green-50/50 border-gray-200">
+                        <input type="radio" name="frequency" value="monthly" class="mt-0.5 text-green-600 focus:ring-green-500">
+                        <div>
+                            <span class="text-sm font-bold text-gray-900">{% trans "Monthly" %}</span>
+                            <p class="text-xs text-gray-500 mt-0.5">{% trans "Interest credited on the last day of every month. Members see updated balance every month." %}</p>
+                        </div>
+                    </label>
+                    <label class="relative flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors hover:bg-teal-50 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/50 border-gray-200">
+                        <input type="radio" name="frequency" value="quarterly" class="mt-0.5 text-teal-600 focus:ring-teal-500" checked>
+                        <div>
+                            <span class="text-sm font-bold text-gray-900">{% trans "Quarterly" %}</span>
+                            <p class="text-xs text-gray-500 mt-0.5">{% trans "Standard for cooperative societies. Posts Jun 30, Sep 30, Dec 31, Mar 31." %}</p>
+                        </div>
+                    </label>
+                    <label class="relative flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors hover:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50 border-gray-200">
+                        <input type="radio" name="frequency" value="yearly" class="mt-0.5 text-blue-600 focus:ring-blue-500">
+                        <div>
+                            <span class="text-sm font-bold text-gray-900">{% trans "Yearly" %}</span>
+                            <p class="text-xs text-gray-500 mt-0.5">{% trans "Interest credited once at financial year end (Mar 31)." %}</p>
+                        </div>
+                    </label>
+                </div>
+                <div class="flex items-center justify-between">
+                    <p class="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                        {% trans "This changes when accrued interest is posted to balance. Daily accrual continues regardless." %}
+                    </p>
+                    <button type="submit" class="px-6 py-2.5 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 shadow-sm shrink-0 ml-4">
+                        {% trans "Update All Accounts" %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
