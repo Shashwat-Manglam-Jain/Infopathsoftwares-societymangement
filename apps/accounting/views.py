@@ -1066,11 +1066,23 @@ def chart_of_accounts_create(request):
             head = form.save(commit=False)
             head.account_group = form.cleaned_data['account_group']
             head.code = _next_head_code(head.account_group)
-            head.account_code = _next_account_code()
             if head.parent_id and head.parent.related_table_name not in ('group', 'general', ''):
                 head.related_table_name = head.parent.related_table_name
             else:
                 head.related_table_name = GROUP_RELATED_TABLE_MAP.get(head.account_group, 'general')
+            personal_related_types = (
+                'saving',
+                'current',
+                'fixed',
+                'recurring',
+                'security',
+                'loan',
+                'shares',
+                'client',
+                'agent',
+            )
+            if head.related_table_name in personal_related_types:
+                head.account_code = _next_account_code()
             head.report_position = GROUP_REPORT_MAP.get(head.account_group, 'balance_sheet')
             head.allow_transactions = True
             if head.parent_id:

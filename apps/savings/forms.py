@@ -18,6 +18,7 @@ def _get_leaf_heads(related_types):
     )
     children = ChartOfAccounts.objects.filter(
         parent__in=parents,
+        account_group__in=['liability', 'equity'],
         allow_transactions=True,
         is_active=True,
     )
