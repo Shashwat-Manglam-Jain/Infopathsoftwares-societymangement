@@ -53,6 +53,7 @@ def personal_ledger(request):
     society = getattr(request, 'tenant', None)
     working_date_iso = ''
     from apps.dayend.models import WorkingDay
+
     branch = getattr(request, 'current_branch', None)
     if branch:
         wd = WorkingDay.objects.filter(branch=branch).first()

@@ -435,7 +435,14 @@ def joint_holder_delete(request, holder_pk):
 
 
 _GENERAL_ACCT_RELATED_TYPES = (
-    'saving', 'current', 'security', 'fixed', 'recurring', 'shares', 'client', 'agent',
+    'saving',
+    'current',
+    'security',
+    'fixed',
+    'recurring',
+    'shares',
+    'client',
+    'agent',
 )
 
 
@@ -491,63 +498,73 @@ def general_account_list(request):
         if acct_type in ('savings', 'current', 'security'):
             savings_qs = savings_qs.filter(account_type=acct_type)
         for a in savings_qs:
-            rows.append({
-                'account_no': a.account_no,
-                'member_name': a.member.name,
-                'member_pk': a.member.pk,
-                'head_name': a.gl_head.name if a.gl_head else a.get_account_type_display(),
-                'category': a.get_account_type_display(),
-                'balance': a.current_balance,
-                'date': a.opening_date,
-                'status': a.status,
-                'detail_url': f'/savings/{a.pk}/',
-                'edit_url': f'/savings/{a.pk}/edit/',
-            })
+            rows.append(
+                {
+                    'account_no': a.account_no,
+                    'member_name': a.member.name,
+                    'member_pk': a.member.pk,
+                    'head_name': a.gl_head.name if a.gl_head else a.get_account_type_display(),
+                    'category': a.get_account_type_display(),
+                    'balance': a.current_balance,
+                    'date': a.opening_date,
+                    'status': a.status,
+                    'detail_url': f'/savings/{a.pk}/',
+                    'edit_url': f'/savings/{a.pk}/edit/',
+                }
+            )
 
     if show_fd:
         for f in fd_qs:
-            rows.append({
-                'account_no': f.fd_no,
-                'member_name': f.member.name,
-                'member_pk': f.member.pk,
-                'head_name': f.gl_head.name if f.gl_head else 'Fixed Deposit',
-                'category': 'Fixed Deposit',
-                'balance': f.deposit_amount,
-                'date': f.start_date,
-                'status': f.status,
-                'detail_url': f'/deposits/fd/{f.pk}/',
-                'edit_url': '',
-            })
+            rows.append(
+                {
+                    'account_no': f.fd_no,
+                    'member_name': f.member.name,
+                    'member_pk': f.member.pk,
+                    'head_name': f.gl_head.name if f.gl_head else 'Fixed Deposit',
+                    'category': 'Fixed Deposit',
+                    'balance': f.deposit_amount,
+                    'date': f.start_date,
+                    'status': f.status,
+                    'detail_url': f'/deposits/fd/{f.pk}/',
+                    'edit_url': '',
+                }
+            )
 
     if show_rd:
         for r in rd_qs:
-            rows.append({
-                'account_no': r.rd_no,
-                'member_name': r.member.name,
-                'member_pk': r.member.pk,
-                'head_name': r.gl_head.name if r.gl_head else 'Recurring Deposit',
-                'category': 'Recurring Deposit',
-                'balance': r.monthly_installment,
-                'date': r.start_date,
-                'status': r.status,
-                'detail_url': f'/deposits/rd/{r.pk}/',
-                'edit_url': '',
-            })
+            rows.append(
+                {
+                    'account_no': r.rd_no,
+                    'member_name': r.member.name,
+                    'member_pk': r.member.pk,
+                    'head_name': r.gl_head.name if r.gl_head else 'Recurring Deposit',
+                    'category': 'Recurring Deposit',
+                    'balance': r.monthly_installment,
+                    'date': r.start_date,
+                    'status': r.status,
+                    'detail_url': f'/deposits/rd/{r.pk}/',
+                    'edit_url': '',
+                }
+            )
 
     rows.sort(key=lambda x: x['account_no'])
 
     paginator = Paginator(rows, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
 
-    return render(request, 'savings/general_account_list.html', {
-        'rows': page_obj,
-        'page_obj': page_obj,
-        'is_paginated': page_obj.has_other_pages(),
-        'paginator': paginator,
-        'q': q,
-        'acct_type': acct_type,
-        'status_filter': status_filter,
-    })
+    return render(
+        request,
+        'savings/general_account_list.html',
+        {
+            'rows': page_obj,
+            'page_obj': page_obj,
+            'is_paginated': page_obj.has_other_pages(),
+            'paginator': paginator,
+            'q': q,
+            'acct_type': acct_type,
+            'status_filter': status_filter,
+        },
+    )
 
 
 @cashier_required
@@ -575,9 +592,15 @@ def general_account_open(request):
 
         if not head or not member:
             messages.error(request, 'Please select a valid customer and account head.')
-            return render(request, 'savings/general_account_open.html', {
-                'heads': heads, 'members': members_qs, 'txn_date': txn_date,
-            })
+            return render(
+                request,
+                'savings/general_account_open.html',
+                {
+                    'heads': heads,
+                    'members': members_qs,
+                    'txn_date': txn_date,
+                },
+            )
 
         related = head.related_table_name
         try:
@@ -587,17 +610,25 @@ def general_account_open(request):
                 redirect_url = _create_rd_from_general(request, member, head, branch)
             else:
                 redirect_url = _create_savings_from_general(
-                    request, member, head, branch, ownership_type,
+                    request,
+                    member,
+                    head,
+                    branch,
+                    ownership_type,
                 )
             return redirect(redirect_url)
         except ValueError as e:
             messages.error(request, str(e))
 
-    return render(request, 'savings/general_account_open.html', {
-        'heads': heads,
-        'members': members_qs,
-        'txn_date': txn_date,
-    })
+    return render(
+        request,
+        'savings/general_account_open.html',
+        {
+            'heads': heads,
+            'members': members_qs,
+            'txn_date': txn_date,
+        },
+    )
 
 
 def _create_savings_from_general(request, member, head, branch, ownership_type):
@@ -637,7 +668,9 @@ def _create_fd_from_general(request, member, _head, branch):
     linked = None
     if transfer_account_id:
         linked = SavingsAccount.objects.filter(
-            pk=transfer_account_id, member=member, status='active',
+            pk=transfer_account_id,
+            member=member,
+            status='active',
         ).first()
 
     fd = create_fd(
@@ -688,14 +721,16 @@ def general_account_heads_api(request):
     result = []
     for h in heads:
         slab = InterestMaster.objects.filter(account_head=h, is_active=True).first()
-        result.append({
-            'id': h.pk,
-            'name': h.name,
-            'code': h.code,
-            'related': h.related_table_name,
-            'rate': float(slab.interest_rate) if slab else 0,
-            'account_code': h.account_code or '',
-        })
+        result.append(
+            {
+                'id': h.pk,
+                'name': h.name,
+                'code': h.code,
+                'related': h.related_table_name,
+                'rate': float(slab.interest_rate) if slab else 0,
+                'account_code': h.account_code or '',
+            }
+        )
     return JsonResponse({'heads': result})
 
 
@@ -711,17 +746,19 @@ def member_search_api(request):
     branch = getattr(request, 'current_branch', None)
     if branch and not request.user.can_access_all_branches:
         members = members.filter(branch=branch)
-    return JsonResponse({
-        'results': [
-            {
-                'id': m.pk,
-                'member_no': m.member_no,
-                'name': m.name,
-                'phone': m.phone,
-            }
-            for m in members
-        ]
-    })
+    return JsonResponse(
+        {
+            'results': [
+                {
+                    'id': m.pk,
+                    'member_no': m.member_no,
+                    'name': m.name,
+                    'phone': m.phone,
+                }
+                for m in members
+            ]
+        }
+    )
 
 
 @login_required
@@ -729,12 +766,14 @@ def member_savings_for_transfer_api(request):
     member_id = request.GET.get('member_id', '')
     if not member_id:
         return JsonResponse({'accounts': []})
-    accounts = SavingsAccount.objects.filter(
-        member_id=member_id, status='active',
-    ).select_related('gl_head').order_by('account_no')
-    return JsonResponse({
-        'accounts': [
-            {'id': a.pk, 'account_no': a.account_no, 'type': a.get_account_type_display()}
-            for a in accounts
-        ]
-    })
+    accounts = (
+        SavingsAccount.objects.filter(
+            member_id=member_id,
+            status='active',
+        )
+        .select_related('gl_head')
+        .order_by('account_no')
+    )
+    return JsonResponse(
+        {'accounts': [{'id': a.pk, 'account_no': a.account_no, 'type': a.get_account_type_display()} for a in accounts]}
+    )

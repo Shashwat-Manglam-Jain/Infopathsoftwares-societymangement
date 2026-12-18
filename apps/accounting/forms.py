@@ -9,7 +9,11 @@ tw = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-pr
 
 class ChartOfAccountsForm(forms.ModelForm):
     interest_rate = forms.DecimalField(
-        max_digits=5, decimal_places=2, required=False, min_value=0, max_value=100,
+        max_digits=5,
+        decimal_places=2,
+        required=False,
+        min_value=0,
+        max_value=100,
         widget=forms.NumberInput(attrs={'class': tw, 'step': '0.01', 'min': '0', 'max': '100'}),
         help_text='Saves to Interest Master',
     )
@@ -35,10 +39,18 @@ class ChartOfAccountsForm(forms.ModelForm):
             'parent': forms.Select(attrs={'class': 'searchable ' + tw}),
             'related_table_name': forms.Select(attrs={'class': tw}),
             'opening_balance': forms.NumberInput(attrs={'class': tw, 'step': '0.01'}),
-            'allow_transactions': forms.CheckboxInput(attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}),
-            'interest_given': forms.CheckboxInput(attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}),
-            'overdue_affected': forms.CheckboxInput(attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}),
-            'interest_affected': forms.CheckboxInput(attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}),
+            'allow_transactions': forms.CheckboxInput(
+                attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}
+            ),
+            'interest_given': forms.CheckboxInput(
+                attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}
+            ),
+            'overdue_affected': forms.CheckboxInput(
+                attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}
+            ),
+            'interest_affected': forms.CheckboxInput(
+                attrs={'class': 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'}
+            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -50,7 +62,8 @@ class ChartOfAccountsForm(forms.ModelForm):
         self.fields['account_group'].required = False
         if self.instance and self.instance.pk:
             slab = InterestMaster.objects.filter(
-                account_head=self.instance, is_active=True,
+                account_head=self.instance,
+                is_active=True,
             ).first()
             if slab:
                 self.fields['interest_rate'].initial = slab.interest_rate
