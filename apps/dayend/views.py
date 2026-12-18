@@ -398,7 +398,7 @@ def reupdate_account_balance(request):
         if account_type == 'savings':
             from apps.savings.models import AccountTransaction, SavingsAccount
 
-            accounts = SavingsAccount.objects.filter(status='active').select_related('member')
+            accounts = SavingsAccount.objects.select_for_update().filter(status='active').select_related('member')
             if not request.user.can_access_all_branches:
                 accounts = accounts.filter(branch=request.current_branch)
             with transaction.atomic():

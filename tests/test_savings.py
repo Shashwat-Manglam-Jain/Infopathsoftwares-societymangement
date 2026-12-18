@@ -76,7 +76,7 @@ class DepositTests(BaseTestCase):
 
     def _setup_coa(self):
         self.cash_account = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -84,14 +84,14 @@ class DepositTests(BaseTestCase):
             branch=self.head_office,
         )
         self.savings_deposit_account = ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',
             is_system=True,
         )
         self.interest_expense_account = ChartOfAccounts.objects.create(
-            code='4001',
+            code='E001',
             name='Interest on Savings',
             account_group='expense',
             account_type='interest_expense',
@@ -184,7 +184,7 @@ class WithdrawalTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -192,7 +192,7 @@ class WithdrawalTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',
@@ -256,7 +256,7 @@ class InterestCalculationTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -264,14 +264,14 @@ class InterestCalculationTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='4001',
+            code='E001',
             name='Interest on Savings',
             account_group='expense',
             account_type='interest_expense',
@@ -377,7 +377,7 @@ class TransactionReversalTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -385,7 +385,7 @@ class TransactionReversalTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',
@@ -451,7 +451,7 @@ class PassbookTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -459,7 +459,7 @@ class PassbookTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',

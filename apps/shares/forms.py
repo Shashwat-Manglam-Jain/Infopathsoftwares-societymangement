@@ -11,6 +11,11 @@ class SharePurchaseForm(forms.Form):
         widget=forms.Select(attrs={'class': 'searchable ' + _tw}),
     )
     share_count = forms.IntegerField(min_value=1, widget=forms.NumberInput(attrs={'class': _tw}))
+    director_recommendation = forms.CharField(
+        required=False,
+        label='Director Recommendation',
+        widget=forms.Textarea(attrs={'class': _tw, 'rows': 2, 'placeholder': 'Board of Directors recommendation'}),
+    )
 
 
 class ShareTransferForm(forms.Form):

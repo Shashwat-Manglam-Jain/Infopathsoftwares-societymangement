@@ -222,6 +222,7 @@ class JournalLine(models.Model):
     class Meta:
         indexes = [
             models.Index(fields=['gl_account', 'journal_entry'], name='jl_account_entry_idx'),
+            models.Index(fields=['account_number'], name='jl_account_number_idx'),
         ]
 
     def __str__(self):

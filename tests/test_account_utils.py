@@ -12,12 +12,12 @@ class GenerateAccountNumberTests(BaseTestCase):
     """Tests for account number generation utility.
 
     Format: SocietyCode(3) + BranchCode(2) + AccountCode(3) + Sequential(7) = 15 chars
-    Default society_code = '001', branch HO -> 'HO', account code '2001' -> '200'
+    Default society_code = '001', branch HO -> 'HO', account code '200'
     So prefix = '001HO200', first = '001HO2000000001'
     """
 
     def test_first_account_number(self):
-        result = generate_account_number(self.head_office, '2001')
+        result = generate_account_number(self.head_office, '200')
         self.assertEqual(result, '001HO2000000001')
         self.assertEqual(len(result), 15)
 
@@ -30,23 +30,23 @@ class GenerateAccountNumberTests(BaseTestCase):
             opening_date=date(2024, 1, 1),
             status='active',
         )
-        result = generate_account_number(self.head_office, '2001')
+        result = generate_account_number(self.head_office, '200')
         self.assertEqual(result, '001HO2000000002')
 
     def test_different_branch_codes(self):
-        result_ho = generate_account_number(self.head_office, '2001')
-        result_br = generate_account_number(self.branch_a, '2001')
+        result_ho = generate_account_number(self.head_office, '200')
+        result_br = generate_account_number(self.branch_a, '200')
         self.assertNotEqual(result_ho, result_br)
         self.assertEqual(len(result_ho), 15)
         self.assertEqual(len(result_br), 15)
 
     def test_different_account_codes(self):
-        result_savings = generate_account_number(self.head_office, '2001')
-        result_loans = generate_account_number(self.head_office, '1003')
+        result_savings = generate_account_number(self.head_office, '200')
+        result_loans = generate_account_number(self.head_office, '100')
         self.assertNotEqual(result_savings, result_loans)
 
     def test_account_number_length(self):
-        result = generate_account_number(self.branch_a, '2001')
+        result = generate_account_number(self.branch_a, '200')
         self.assertEqual(len(result), 15)
 
     def test_sequential_across_multiple_accounts(self):
@@ -60,7 +60,7 @@ class GenerateAccountNumberTests(BaseTestCase):
                 opening_date=date(2024, 1, 1),
                 status='active',
             )
-        result = generate_account_number(self.head_office, '2001')
+        result = generate_account_number(self.head_office, '200')
         self.assertEqual(result, '001HO2000000004')
 
     def test_loan_accounts_included_in_sequence(self):
@@ -83,5 +83,5 @@ class GenerateAccountNumberTests(BaseTestCase):
             tenure_months=12,
             status='applied',
         )
-        result = generate_account_number(self.head_office, '1003')
+        result = generate_account_number(self.head_office, '100')
         self.assertEqual(result, '001HO1000000002')

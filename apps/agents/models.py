@@ -199,6 +199,9 @@ class PigmmyTransaction(models.Model):
 
     class Meta:
         ordering = ['-txn_date', '-created_at']
+        indexes = [
+            models.Index(fields=['txn_date', 'collected_by'], name='pigmmy_txn_date_agent_idx'),
+        ]
 
     def __str__(self):
         return f'{self.account.account_no} - {self.amount} on {self.txn_date}'

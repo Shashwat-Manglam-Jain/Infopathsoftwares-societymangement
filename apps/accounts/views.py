@@ -19,8 +19,10 @@ def login_view(request):
         form = AuthenticationForm(request, data=data)
         if form.is_valid():
             login(request, form.get_user())
-            next_url = request.GET.get('next', 'dashboard:index')
-            return redirect(next_url)
+            next_url = request.GET.get('next', '')
+            if next_url and next_url.startswith('/'):
+                return redirect(next_url)
+            return redirect('dashboard:index')
     else:
         form = AuthenticationForm()
     return render(request, 'registration/login.html', {'form': form})

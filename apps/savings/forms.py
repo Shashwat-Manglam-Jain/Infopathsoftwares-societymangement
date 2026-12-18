@@ -9,9 +9,11 @@ _tw_s = 'searchable ' + _tw
 
 def _get_leaf_heads(related_types):
     """Return children of heads with matching related_table_name.
-    Falls back to the parent heads themselves if no children exist."""
+    Falls back to the parent heads themselves if no children exist.
+    Only liability/equity heads are valid for savings/deposit accounts."""
     parents = ChartOfAccounts.objects.filter(
         related_table_name__in=related_types,
+        account_group__in=['liability', 'equity'],
         is_active=True,
     )
     children = ChartOfAccounts.objects.filter(

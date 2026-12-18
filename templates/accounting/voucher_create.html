@@ -46,6 +46,9 @@
                         </button>
                     </div>
                     {% if form.cashbook_head.errors %}<p class="text-xs text-red-600 mt-0.5">{{ form.cashbook_head.errors.0 }}</p>{% endif %}
+                    <div x-show="headBalance !== null" x-cloak class="mt-1 text-xs text-gray-600 bg-gray-50 rounded px-2 py-1 inline-block">
+                        {% trans "Current Balance" %}: <span class="font-semibold" :class="{'text-green-700': parseFloat(headBalance) >= 0, 'text-red-700': parseFloat(headBalance) < 0}" x-text="'₹' + parseFloat(headBalance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                    </div>
                 </div>
 
                 <!-- Row 2: Select Type + Mode + Date + Amount -->
@@ -186,7 +189,23 @@ function voucherForm() {
         finderQuery: '',
         finderResults: [],
         headTree: tree,
+        headBalance: null,
         cat_labels: { expense: 'Expenditure', income: 'Income', liability: 'Liabilities', asset: 'Assets' },
+        init() {
+            var self = this;
+            var sel = document.querySelector('select[name="cashbook_head"]');
+            if (sel) {
+                sel.addEventListener('change', function() { self.fetchBalance(sel.value); });
+                if (sel.value) this.fetchBalance(sel.value);
+            }
+        },
+        fetchBalance(pk) {
+            if (!pk) { this.headBalance = null; return; }
+            var self = this;
+            fetch('{% url "accounting:head_balance" %}?pk=' + pk)
+                .then(function(r) { return r.json(); })
+                .then(function(d) { self.headBalance = d.balance; });
+        },
         openFinder() {
             this.showFinder = true;
             this.finderQuery = '';
@@ -210,6 +229,7 @@ function voucherForm() {
                     sel.tomselect.setValue(head.pk);
                 }
             }
+            this.fetchBalance(head.pk);
         }
     };
 }

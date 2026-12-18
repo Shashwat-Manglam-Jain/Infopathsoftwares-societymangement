@@ -43,14 +43,7 @@ def send_sms(phone, message, member=None, message_type='custom'):
             logger.info('SMS [console] to %s: %s', phone, message)
             log.status = 'sent'
         else:
-            # Production: integrate MSG91 or other provider here
-            # import requests
-            # response = requests.post(
-            #     'https://control.msg91.com/api/v5/flow/',
-            #     headers={'authkey': settings.SMS_API_KEY},
-            #     json={...}
-            # )
-            # log.provider_message_id = response.json().get('request_id')
+            # TODO: integrate MSG91 or other SMS provider
             log.status = 'sent'
 
         log.save()

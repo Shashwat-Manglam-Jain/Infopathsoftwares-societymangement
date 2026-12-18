@@ -132,7 +132,7 @@ class FDLifecycleTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -140,14 +140,14 @@ class FDLifecycleTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2002',
+            code='L002',
             name='Fixed Deposits',
             account_group='liability',
             account_type='deposits_taken',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='4002',
+            code='E002',
             name='Interest on FD',
             account_group='expense',
             account_type='interest_expense',
@@ -290,7 +290,7 @@ class RecurringDepositTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -298,29 +298,29 @@ class RecurringDepositTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2003',
+            code='L003',
             name='Recurring Deposits',
             account_group='liability',
             account_type='deposits_taken',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='4003',
+            code='E003',
             name='Interest on RD',
             account_group='expense',
             account_type='interest_expense',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='4002',
+            code='E002',
             name='Interest Paid on Deposits',
             account_group='expense',
             account_type='interest_expense',
             is_system=True,
         )
-        if not ChartOfAccounts.objects.filter(code='4002').exists():
+        if not ChartOfAccounts.objects.filter(code='E002').exists():
             ChartOfAccounts.objects.create(
-                code='4002',
+                code='E002',
                 name='Interest on Deposits',
                 account_group='expense',
                 account_type='interest_expense',

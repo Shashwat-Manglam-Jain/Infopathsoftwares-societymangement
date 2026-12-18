@@ -351,7 +351,7 @@ def _create_disbursement_journal(loan, branch, user, processing_fee):
     from apps.accounting.services import create_journal_entry
     from apps.core.gl_utils import get_account_gl_code, get_gl_code
 
-    loan_code = get_account_gl_code(loan, 'loan', '1003')
+    loan_code = get_account_gl_code(loan, 'loan', 'S003')
     disbursed = loan.disbursed_amount
     cash_credit = disbursed - processing_fee if processing_fee > 0 else disbursed
 
@@ -362,7 +362,7 @@ def _create_disbursement_journal(loan, branch, user, processing_fee):
     if processing_fee > 0:
         from apps.accounting.models import ChartOfAccounts
 
-        fee_income_code = get_gl_code('processing_fee_income', '3002')
+        fee_income_code = get_gl_code('processing_fee_income', 'I002')
         if ChartOfAccounts.objects.filter(code=fee_income_code).exists():
             lines.append({'account_code': fee_income_code, 'debit': Decimal('0'), 'credit': processing_fee})
         else:
@@ -385,9 +385,9 @@ def _create_emi_collection_journal(loan, repayment, branch, user):
     from apps.accounting.services import create_journal_entry
     from apps.core.gl_utils import get_account_gl_code, get_gl_code
 
-    loan_code = get_account_gl_code(loan, 'loan', '1003')
-    interest_income_code = get_gl_code('interest_received', '3001')
-    penal_income_code = get_gl_code('interest_receivable', '3003')
+    loan_code = get_account_gl_code(loan, 'loan', 'S003')
+    interest_income_code = get_gl_code('interest_received', 'I001')
+    penal_income_code = get_gl_code('interest_receivable', 'I003')
 
     lines = [
         {'account_code': _get_cash_code(branch), 'debit': repayment.amount, 'credit': Decimal('0')},
@@ -403,6 +403,12 @@ def _create_emi_collection_journal(loan, repayment, branch, user):
     if repayment.penalty_adjusted > 0:
         lines.append(
             {'account_code': penal_income_code, 'debit': Decimal('0'), 'credit': repayment.penalty_adjusted},
+        )
+    others = repayment.amount - repayment.principal_adjusted - repayment.interest_adjusted - repayment.penalty_adjusted
+    if others > 0:
+        fee_income_code = get_gl_code('interest_received', 'I002')
+        lines.append(
+            {'account_code': fee_income_code, 'debit': Decimal('0'), 'credit': others},
         )
     create_journal_entry(
         entry_date=repayment.payment_date,
@@ -503,8 +509,8 @@ def add_standing_instruction(loan, charge_type, amount, branch, narration, creat
         from apps.accounting.services import create_journal_entry
         from apps.core.gl_utils import get_account_gl_code, get_gl_code
 
-        loan_code = get_account_gl_code(loan, 'loan', '1003')
-        fee_income_code = get_gl_code('interest_received', '3002')
+        loan_code = get_account_gl_code(loan, 'loan', 'S003')
+        fee_income_code = get_gl_code('interest_received', 'I002')
 
         if ChartOfAccounts.objects.filter(code__in=[loan_code, fee_income_code]).count() == 2:
             create_journal_entry(

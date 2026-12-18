@@ -29,6 +29,7 @@ class ShareHolding(models.Model):
     certificate_no = models.CharField(max_length=50, blank=True)
     meeting_no = models.CharField(max_length=20, blank=True, help_text='Board Meeting Number')
     meeting_date = models.DateField(null=True, blank=True, help_text='Board Meeting Date')
+    director_recommendation = models.TextField(blank=True, help_text='Board of Directors recommendation')
     status = models.CharField(
         max_length=15,
         choices=[

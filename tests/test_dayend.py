@@ -34,7 +34,7 @@ class DayEndProcessingTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -42,35 +42,35 @@ class DayEndProcessingTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='1003',
+            code='S003',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3001',
+            code='I001',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3003',
+            code='I003',
             name='Penal Interest',
             account_group='income',
             account_type='other',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='4001',
+            code='E001',
             name='Interest on Savings',
             account_group='expense',
             account_type='interest_expense',
@@ -354,7 +354,7 @@ class WorkingDayTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             account_type='cash',
@@ -362,7 +362,7 @@ class WorkingDayTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings',
             account_group='liability',
             account_type='deposits_taken',
@@ -416,7 +416,7 @@ class DayEndServicesTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             account_type='cash',
@@ -424,7 +424,7 @@ class DayEndServicesTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings',
             account_group='liability',
             account_type='deposits_taken',
@@ -432,21 +432,21 @@ class DayEndServicesTests(BaseTestCase):
             related_table_name='saving',
         )
         ChartOfAccounts.objects.create(
-            code='1003',
+            code='S003',
             name='Loans',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3001',
+            code='I001',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3003',
+            code='I003',
             name='Penal Interest',
             account_group='income',
             account_type='other',
@@ -545,7 +545,7 @@ class MonthEndServicesTests(BaseTestCase):
         super().setUp()
         WorkingDay.objects.all().delete()
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             account_type='cash',
@@ -553,21 +553,21 @@ class MonthEndServicesTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='1003',
+            code='S003',
             name='Loans',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3001',
+            code='I001',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3003',
+            code='I003',
             name='Penal Interest',
             account_group='income',
             account_type='other',
@@ -618,7 +618,7 @@ class YearEndServicesTests(BaseTestCase):
         super().setUp()
         WorkingDay.objects.all().delete()
         self.income_account = ChartOfAccounts.objects.create(
-            code='3101',
+            code='I101',
             name='Interest Income',
             account_group='income',
             account_type='interest_income',
@@ -626,7 +626,7 @@ class YearEndServicesTests(BaseTestCase):
             current_balance=Decimal('50000.00'),
         )
         self.expense_account = ChartOfAccounts.objects.create(
-            code='4001',
+            code='E001',
             name='Interest Expense',
             account_group='expense',
             account_type='interest_expense',
@@ -634,7 +634,7 @@ class YearEndServicesTests(BaseTestCase):
             current_balance=Decimal('20000.00'),
         )
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             account_type='cash',
@@ -739,12 +739,12 @@ class InterestPostingFrequencyTests(BaseTestCase):
 
     def _setup_coa(self):
         for code, name, group, related in [
-            ('1001', 'Cash', 'asset', 'general'),
-            ('2001', 'Savings Deposits', 'liability', 'saving'),
-            ('2008', 'Interest Payable', 'liability', 'interest_payable'),
-            ('4001', 'Interest on Savings', 'expense', 'interest_paid'),
-            ('1005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
-            ('3001', 'Interest on Loans', 'income', 'interest_received'),
+            ('S001', 'Cash', 'asset', 'general'),
+            ('L001', 'Savings Deposits', 'liability', 'saving'),
+            ('L008', 'Interest Payable', 'liability', 'interest_payable'),
+            ('E001', 'Interest on Savings', 'expense', 'interest_paid'),
+            ('S005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
+            ('I001', 'Interest on Loans', 'income', 'interest_received'),
         ]:
             ChartOfAccounts.objects.create(
                 code=code,
@@ -845,13 +845,13 @@ class RollbackDailyOnlyTests(BaseTestCase):
 
     def _setup_coa(self):
         for code, name, group, related in [
-            ('1001', 'Cash', 'asset', 'general'),
-            ('2001', 'Savings Deposits', 'liability', 'saving'),
-            ('2008', 'Interest Payable', 'liability', 'interest_payable'),
-            ('4001', 'Interest on Savings', 'expense', 'interest_paid'),
-            ('1005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
-            ('3001', 'Interest on Loans', 'income', 'interest_received'),
-            ('3003', 'Penal Interest', 'income', 'general'),
+            ('S001', 'Cash', 'asset', 'general'),
+            ('L001', 'Savings Deposits', 'liability', 'saving'),
+            ('L008', 'Interest Payable', 'liability', 'interest_payable'),
+            ('E001', 'Interest on Savings', 'expense', 'interest_paid'),
+            ('S005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
+            ('I001', 'Interest on Loans', 'income', 'interest_received'),
+            ('I003', 'Penal Interest', 'income', 'general'),
         ]:
             ChartOfAccounts.objects.create(
                 code=code,
@@ -922,20 +922,20 @@ class FDMaturityTests(BaseTestCase):
 
     def _setup_coa(self):
         self.fd_gl = ChartOfAccounts.objects.create(
-            code='2003',
+            code='L003',
             name='Fixed Deposits',
             account_group='liability',
             related_table_name='fixed',
             is_system=True,
         )
         for code, name, group, related in [
-            ('1001', 'Cash', 'asset', 'general'),
-            ('2001', 'Savings Deposits', 'liability', 'saving'),
-            ('4001', 'Interest on Savings', 'expense', 'interest_paid'),
-            ('2008', 'Interest Payable', 'liability', 'interest_payable'),
-            ('1005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
-            ('3001', 'Interest on Loans', 'income', 'interest_received'),
-            ('3003', 'Penal Interest', 'income', 'general'),
+            ('S001', 'Cash', 'asset', 'general'),
+            ('L001', 'Savings Deposits', 'liability', 'saving'),
+            ('E001', 'Interest on Savings', 'expense', 'interest_paid'),
+            ('L008', 'Interest Payable', 'liability', 'interest_payable'),
+            ('S005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
+            ('I001', 'Interest on Loans', 'income', 'interest_received'),
+            ('I003', 'Penal Interest', 'income', 'general'),
         ]:
             ChartOfAccounts.objects.create(
                 code=code,
@@ -1133,20 +1133,20 @@ class RDMaturityTests(BaseTestCase):
 
     def _setup_coa(self):
         self.rd_gl = ChartOfAccounts.objects.create(
-            code='2004',
+            code='L004',
             name='Recurring Deposits',
             account_group='liability',
             related_table_name='recurring',
             is_system=True,
         )
         for code, name, group, related in [
-            ('1001', 'Cash', 'asset', 'general'),
-            ('2001', 'Savings Deposits', 'liability', 'saving'),
-            ('4001', 'Interest on Savings', 'expense', 'interest_paid'),
-            ('2008', 'Interest Payable', 'liability', 'interest_payable'),
-            ('1005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
-            ('3001', 'Interest on Loans', 'income', 'interest_received'),
-            ('3003', 'Penal Interest', 'income', 'general'),
+            ('S001', 'Cash', 'asset', 'general'),
+            ('L001', 'Savings Deposits', 'liability', 'saving'),
+            ('E001', 'Interest on Savings', 'expense', 'interest_paid'),
+            ('L008', 'Interest Payable', 'liability', 'interest_payable'),
+            ('S005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
+            ('I001', 'Interest on Loans', 'income', 'interest_received'),
+            ('I003', 'Penal Interest', 'income', 'general'),
         ]:
             ChartOfAccounts.objects.create(
                 code=code,

@@ -125,8 +125,8 @@ def share_list(request):
                     from apps.accounting.services import create_journal_entry
                     from apps.core.gl_utils import get_gl_code
 
-                    savings_code = get_gl_code('saving', '2001')
-                    share_code = get_gl_code('shares', '2501')
+                    savings_code = get_gl_code('saving', 'L001')
+                    share_code = get_gl_code('shares', 'L501')
                     create_journal_entry(
                         entry_date=today,
                         voucher_type='journal',
@@ -141,7 +141,7 @@ def share_list(request):
                         is_posted=True,
                     )
 
-            messages.success(request, f'Dividend posted to {posted} accounts. Total: ₹{total_dividend:,.2f}')
+            messages.success(request, f'Dividend posted to {posted} accounts. Total: ₹{total_dividend_posted:,.2f}')
             return redirect('shares:list')
 
     paginator = Paginator(holdings, 25)
@@ -176,6 +176,7 @@ def share_purchase(request):
                     branch=request.current_branch,
                     count=form.cleaned_data['share_count'],
                     user=request.user,
+                    director_recommendation=form.cleaned_data.get('director_recommendation', ''),
                 )
                 messages.success(
                     request, f'{holding.share_count} shares purchased for {form.cleaned_data["member"].name}.'

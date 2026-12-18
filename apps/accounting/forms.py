@@ -57,8 +57,18 @@ class VoucherForm(forms.Form):
         widget=forms.Select(attrs={'class': tw}),
         label='Select Mode',
     )
+    PERSONAL_TYPES = ('saving', 'current', 'fixed', 'recurring', 'loan', 'shares', 'client', 'agent', 'security')
     cashbook_head = forms.ModelChoiceField(
-        queryset=ChartOfAccounts.objects.filter(allow_transactions=True, is_active=True),
+        queryset=ChartOfAccounts.objects.filter(
+            allow_transactions=True,
+            is_active=True,
+        )
+        .exclude(
+            account_type='cash',
+        )
+        .exclude(
+            related_table_name__in=PERSONAL_TYPES,
+        ),
         widget=forms.Select(attrs={'class': 'searchable ' + tw}),
         label='Cashbook Head',
     )

@@ -82,7 +82,7 @@ class BranchDataIsolationTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash - HO',
             account_group='asset',
             account_type='cash',
@@ -90,7 +90,7 @@ class BranchDataIsolationTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='1002',
+            code='S002',
             name='Cash - BR01',
             account_group='asset',
             account_type='cash',
@@ -98,7 +98,7 @@ class BranchDataIsolationTests(BaseTestCase):
             branch=self.branch_a,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',

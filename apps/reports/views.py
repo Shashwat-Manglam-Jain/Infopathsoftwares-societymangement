@@ -165,8 +165,10 @@ def personal_ledger(request):
         from apps.loans.models import LoanAccount, LoanRepayment
 
         if show('loans'):
-            loan_accounts = LoanAccount.objects.filter(member=member).exclude(
-                status__in=['closed', 'rejected', 'written_off']
+            loan_accounts = (
+                LoanAccount.objects.filter(member=member)
+                .exclude(status__in=['closed', 'rejected', 'written_off'])
+                .select_related('loan_product')
             )
         else:
             loan_accounts = LoanAccount.objects.none()
@@ -862,11 +864,16 @@ def subsidiary_ledger(request):
     elif ledger_type == 'recurring_deposit':
         from apps.deposits.models import RecurringDeposit
 
-        qs = RecurringDeposit.objects.filter(status='active').select_related('member').order_by('rd_no')
+        qs = (
+            RecurringDeposit.objects.filter(status='active')
+            .select_related('member')
+            .annotate(paid_total=Sum('installments__paid_amount', filter=Q(installments__status='paid')))
+            .order_by('rd_no')
+        )
         if branch:
             qs = qs.filter(branch=branch)
         for rd in qs:
-            paid = rd.installments.filter(status='paid').aggregate(t=Sum('paid_amount'))['t'] or Decimal('0')
+            paid = rd.paid_total or Decimal('0')
             items.append(
                 {
                     'account_no': rd.rd_no,
@@ -1572,9 +1579,14 @@ def pigmmy_reports(request):
                 'agent__member'
             )
             context['commissions'] = qs.order_by('agent__agent_code', 'month')
-            context['total_commission'] = qs.aggregate(t=Sum('commission_amount'))['t'] or Decimal('0')
-            context['total_tds'] = qs.aggregate(t=Sum('tds_amount'))['t'] or Decimal('0')
-            context['total_net'] = qs.aggregate(t=Sum('net_amount'))['t'] or Decimal('0')
+            totals = qs.aggregate(
+                total_commission=Sum('commission_amount'),
+                total_tds=Sum('tds_amount'),
+                total_net=Sum('net_amount'),
+            )
+            context['total_commission'] = totals['total_commission'] or Decimal('0')
+            context['total_tds'] = totals['total_tds'] or Decimal('0')
+            context['total_net'] = totals['total_net'] or Decimal('0')
 
     if request.GET.get('format') == 'csv':
         if report_type == 'agent_clients' and context.get('accounts') is not None:
@@ -2031,13 +2043,12 @@ def loan_reports(request):
                     disbursed_date__lte=to_date,
                 )
                 .select_related('member', 'loan_product')
+                .prefetch_related('guarantors__guarantor_member')
                 .order_by('disbursed_date'),
             )
             items = []
             for la in loans:
-                guarantor_names = ', '.join(
-                    g.guarantor_member.name for g in la.guarantors.select_related('guarantor_member').all()
-                )
+                guarantor_names = ', '.join(g.guarantor_member.name for g in la.guarantors.all())
                 items.append(
                     {
                         'loan_no': la.loan_no,
@@ -2326,8 +2337,10 @@ def notices(request):
                     )
                 from apps.loans.models import LoanAccount
 
-                for la in LoanAccount.objects.filter(member=member).exclude(
-                    status__in=['closed', 'rejected', 'written_off']
+                for la in (
+                    LoanAccount.objects.filter(member=member)
+                    .exclude(status__in=['closed', 'rejected', 'written_off'])
+                    .select_related('loan_product')
                 ):
                     accounts.append(
                         {

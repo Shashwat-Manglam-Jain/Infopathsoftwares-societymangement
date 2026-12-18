@@ -12,14 +12,14 @@ def _get_config():
 
 
 @transaction.atomic
-def purchase_shares(member, branch, count, user):
+def purchase_shares(member, branch, count, user, director_recommendation=''):
     config = _get_config()
     if not config:
         raise ValueError('Share configuration not found.')
     if count < config.min_shares_required:
         raise ValueError(f'Minimum {config.min_shares_required} shares required.')
 
-    existing_holding = ShareHolding.objects.filter(member=member, status='active').first()
+    existing_holding = ShareHolding.objects.select_for_update().filter(member=member, status='active').first()
     existing = (
         ShareHolding.objects.filter(
             member=member,
@@ -37,6 +37,8 @@ def purchase_shares(member, branch, count, user):
     if existing_holding:
         existing_holding.share_count += count
         existing_holding.total_amount += total_amount
+        if director_recommendation:
+            existing_holding.director_recommendation = director_recommendation
         existing_holding.save()
         holding = existing_holding
     else:
@@ -50,6 +52,7 @@ def purchase_shares(member, branch, count, user):
             certificate_no=_generate_certificate_no(),
             status='active',
             created_by=user,
+            director_recommendation=director_recommendation,
         )
 
     ShareTransaction.objects.create(
@@ -69,7 +72,7 @@ def purchase_shares(member, branch, count, user):
 
 @transaction.atomic
 def transfer_shares(from_member, to_member, count, user):
-    holdings = ShareHolding.objects.filter(
+    holdings = ShareHolding.objects.select_for_update().filter(
         member=from_member,
         status='active',
     )
@@ -111,7 +114,7 @@ def transfer_shares(from_member, to_member, count, user):
                 f'below minimum required ({config.min_shares_required}).'
             )
 
-    existing_to = ShareHolding.objects.filter(member=to_member, status='active').first()
+    existing_to = ShareHolding.objects.select_for_update().filter(member=to_member, status='active').first()
     if config and config.max_shares_per_member:
         total_after = (existing_to.share_count if existing_to else 0) + count
         if total_after > config.max_shares_per_member:
@@ -183,7 +186,7 @@ def transfer_shares(from_member, to_member, count, user):
 
 @transaction.atomic
 def surrender_shares(member, count, user):
-    holdings = ShareHolding.objects.filter(member=member, status='active')
+    holdings = ShareHolding.objects.select_for_update().filter(member=member, status='active')
     total_held = sum(h.share_count for h in holdings)
     if total_held < count:
         raise ValueError(f'Customer only holds {total_held} shares.')
@@ -280,7 +283,7 @@ def _create_share_journal(branch, amount, user, txn_type, ref_id=None):
     from apps.core.gl_utils import get_gl_code
     from apps.savings.services import _get_cash_code
 
-    share_capital_code = get_gl_code('shares', '2501')
+    share_capital_code = get_gl_code('shares', 'L501')
     entry_date = get_transaction_date(branch)
 
     if txn_type == 'purchase':

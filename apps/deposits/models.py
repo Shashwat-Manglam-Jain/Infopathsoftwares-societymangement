@@ -222,6 +222,9 @@ class RDInstallment(models.Model):
     class Meta:
         ordering = ['due_date']
         unique_together = ['rd', 'installment_no']
+        indexes = [
+            models.Index(fields=['due_date', 'status'], name='rd_inst_due_status_idx'),
+        ]
 
     def __str__(self):
         return f'{self.rd.rd_no} - Inst #{self.installment_no}'

@@ -137,7 +137,7 @@ class SavingsAccountAPITests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             account_type='cash',
@@ -145,7 +145,7 @@ class SavingsAccountAPITests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings',
             account_group='liability',
             account_type='deposits_taken',

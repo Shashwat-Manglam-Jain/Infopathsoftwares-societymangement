@@ -23,28 +23,28 @@ class ChartOfAccountsTests(BaseTestCase):
     def test_create_account(self):
         """A GL account stores code, name, group, and type."""
         account = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand - HO',
             account_group='asset',
             account_type='cash',
             is_system=True,
             branch=self.head_office,
         )
-        self.assertEqual(account.code, '1001')
+        self.assertEqual(account.code, 'S001')
         self.assertEqual(account.account_group, 'asset')
         self.assertEqual(account.current_balance, Decimal('0.00'))
 
     def test_chart_of_accounts_tree(self):
         """Accounts can have parent-child hierarchy."""
         parent = ChartOfAccounts.objects.create(
-            code='1000',
+            code='S000',
             name='Current Assets',
             account_group='asset',
             account_type='other',
             is_system=True,
         )
         child1 = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -52,7 +52,7 @@ class ChartOfAccountsTests(BaseTestCase):
             is_system=True,
         )
         child2 = ChartOfAccounts.objects.create(
-            code='1002',
+            code='S002',
             name='Bank Account',
             account_group='asset',
             account_type='bank',
@@ -93,7 +93,7 @@ class ChartOfAccountsTests(BaseTestCase):
     def test_unique_account_code(self):
         """Account codes must be unique."""
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             account_type='cash',
@@ -103,7 +103,7 @@ class ChartOfAccountsTests(BaseTestCase):
 
         with self.assertRaises(IntegrityError):
             ChartOfAccounts.objects.create(
-                code='1001',
+                code='S001',
                 name='Duplicate',
                 account_group='asset',
                 account_type='other',
@@ -116,7 +116,7 @@ class JournalEntryTests(BaseTestCase):
     def setUp(self):
         super().setUp()
         self.cash = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -124,21 +124,21 @@ class JournalEntryTests(BaseTestCase):
             branch=self.head_office,
         )
         self.savings = ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',
             is_system=True,
         )
         self.loans = ChartOfAccounts.objects.create(
-            code='1101',
+            code='S101',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         self.interest_income = ChartOfAccounts.objects.create(
-            code='3101',
+            code='I101',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
@@ -153,8 +153,8 @@ class JournalEntryTests(BaseTestCase):
             branch=self.head_office,
             narration='Member deposit',
             lines=[
-                {'account_code': '1001', 'debit': Decimal('10000.00'), 'credit': Decimal('0.00')},
-                {'account_code': '2001', 'debit': Decimal('0.00'), 'credit': Decimal('10000.00')},
+                {'account_code': 'S001', 'debit': Decimal('10000.00'), 'credit': Decimal('0.00')},
+                {'account_code': 'L001', 'debit': Decimal('0.00'), 'credit': Decimal('10000.00')},
             ],
             user=self.cashier_user,
         )
@@ -175,8 +175,8 @@ class JournalEntryTests(BaseTestCase):
                 branch=self.head_office,
                 narration='Unbalanced entry',
                 lines=[
-                    {'account_code': '1001', 'debit': Decimal('10000.00'), 'credit': Decimal('0.00')},
-                    {'account_code': '2001', 'debit': Decimal('0.00'), 'credit': Decimal('9000.00')},  # imbalanced
+                    {'account_code': 'S001', 'debit': Decimal('10000.00'), 'credit': Decimal('0.00')},
+                    {'account_code': 'L001', 'debit': Decimal('0.00'), 'credit': Decimal('9000.00')},  # imbalanced
                 ],
                 user=self.cashier_user,
             )
@@ -189,9 +189,9 @@ class JournalEntryTests(BaseTestCase):
             branch=self.head_office,
             narration='EMI collection - principal + interest',
             lines=[
-                {'account_code': '1001', 'debit': Decimal('8884.88'), 'credit': Decimal('0.00')},
-                {'account_code': '1101', 'debit': Decimal('0.00'), 'credit': Decimal('7884.88')},
-                {'account_code': '3101', 'debit': Decimal('0.00'), 'credit': Decimal('1000.00')},
+                {'account_code': 'S001', 'debit': Decimal('8884.88'), 'credit': Decimal('0.00')},
+                {'account_code': 'S101', 'debit': Decimal('0.00'), 'credit': Decimal('7884.88')},
+                {'account_code': 'I101', 'debit': Decimal('0.00'), 'credit': Decimal('1000.00')},
             ],
             user=self.cashier_user,
             reference_type='emi_payment',
@@ -213,8 +213,8 @@ class JournalEntryTests(BaseTestCase):
             branch=self.head_office,
             narration='Deposit',
             lines=[
-                {'account_code': '1001', 'debit': Decimal('10000.00'), 'credit': Decimal('0.00')},
-                {'account_code': '2001', 'debit': Decimal('0.00'), 'credit': Decimal('10000.00')},
+                {'account_code': 'S001', 'debit': Decimal('10000.00'), 'credit': Decimal('0.00')},
+                {'account_code': 'L001', 'debit': Decimal('0.00'), 'credit': Decimal('10000.00')},
             ],
             user=self.cashier_user,
             is_posted=True,
@@ -240,7 +240,7 @@ class JournalReversalTests(BaseTestCase):
     def setUp(self):
         super().setUp()
         self.cash = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -248,7 +248,7 @@ class JournalReversalTests(BaseTestCase):
             branch=self.head_office,
         )
         self.savings = ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',
@@ -263,8 +263,8 @@ class JournalReversalTests(BaseTestCase):
             branch=self.head_office,
             narration='Deposit',
             lines=[
-                {'account_code': '1001', 'debit': Decimal('5000.00'), 'credit': Decimal('0.00')},
-                {'account_code': '2001', 'debit': Decimal('0.00'), 'credit': Decimal('5000.00')},
+                {'account_code': 'S001', 'debit': Decimal('5000.00'), 'credit': Decimal('0.00')},
+                {'account_code': 'L001', 'debit': Decimal('0.00'), 'credit': Decimal('5000.00')},
             ],
             user=self.cashier_user,
             is_posted=True,
@@ -289,14 +289,14 @@ class VoucherNumberTests(BaseTestCase):
     def setUp(self):
         super().setUp()
         self.cash = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             is_system=True,
             branch=self.head_office,
         )
         self.savings = ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings',
             account_group='liability',
             is_system=True,
@@ -316,8 +316,8 @@ class VoucherNumberTests(BaseTestCase):
             narration='test',
             user=self.admin_user,
             lines=[
-                {'account_code': '1001', 'debit': Decimal('100'), 'credit': Decimal('0')},
-                {'account_code': '2001', 'debit': Decimal('0'), 'credit': Decimal('100')},
+                {'account_code': 'S001', 'debit': Decimal('100'), 'credit': Decimal('0')},
+                {'account_code': 'L001', 'debit': Decimal('0'), 'credit': Decimal('100')},
             ],
         )
         v2 = generate_voucher_no('receipt', self.head_office)
@@ -340,7 +340,7 @@ class TrialBalanceTests(BaseTestCase):
     def setUp(self):
         super().setUp()
         self.cash = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             account_type='cash',
@@ -348,21 +348,21 @@ class TrialBalanceTests(BaseTestCase):
             branch=self.head_office,
         )
         self.savings = ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings',
             account_group='liability',
             account_type='deposits_taken',
             is_system=True,
         )
         self.loans_given = ChartOfAccounts.objects.create(
-            code='1101',
+            code='S101',
             name='Loans',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         self.interest = ChartOfAccounts.objects.create(
-            code='3101',
+            code='I101',
             name='Interest Income',
             account_group='income',
             account_type='interest_income',
@@ -378,8 +378,8 @@ class TrialBalanceTests(BaseTestCase):
             branch=self.head_office,
             narration='Deposit',
             lines=[
-                {'account_code': '1001', 'debit': Decimal('50000.00'), 'credit': Decimal('0.00')},
-                {'account_code': '2001', 'debit': Decimal('0.00'), 'credit': Decimal('50000.00')},
+                {'account_code': 'S001', 'debit': Decimal('50000.00'), 'credit': Decimal('0.00')},
+                {'account_code': 'L001', 'debit': Decimal('0.00'), 'credit': Decimal('50000.00')},
             ],
             user=self.cashier_user,
             is_posted=True,
@@ -390,8 +390,8 @@ class TrialBalanceTests(BaseTestCase):
             branch=self.head_office,
             narration='Loan disbursement',
             lines=[
-                {'account_code': '1101', 'debit': Decimal('30000.00'), 'credit': Decimal('0.00')},
-                {'account_code': '1001', 'debit': Decimal('0.00'), 'credit': Decimal('30000.00')},
+                {'account_code': 'S101', 'debit': Decimal('30000.00'), 'credit': Decimal('0.00')},
+                {'account_code': 'S001', 'debit': Decimal('0.00'), 'credit': Decimal('30000.00')},
             ],
             user=self.cashier_user,
             is_posted=True,
@@ -410,8 +410,8 @@ class TrialBalanceTests(BaseTestCase):
             branch=self.head_office,
             narration='Entry 1',
             lines=[
-                {'account_code': '1001', 'debit': Decimal('10000.00'), 'credit': Decimal('0.00')},
-                {'account_code': '2001', 'debit': Decimal('0.00'), 'credit': Decimal('10000.00')},
+                {'account_code': 'S001', 'debit': Decimal('10000.00'), 'credit': Decimal('0.00')},
+                {'account_code': 'L001', 'debit': Decimal('0.00'), 'credit': Decimal('10000.00')},
             ],
             user=self.cashier_user,
             is_posted=True,
@@ -422,15 +422,15 @@ class TrialBalanceTests(BaseTestCase):
             branch=self.head_office,
             narration='Entry 2',
             lines=[
-                {'account_code': '1001', 'debit': Decimal('5000.00'), 'credit': Decimal('0.00')},
-                {'account_code': '2001', 'debit': Decimal('0.00'), 'credit': Decimal('5000.00')},
+                {'account_code': 'S001', 'debit': Decimal('5000.00'), 'credit': Decimal('0.00')},
+                {'account_code': 'L001', 'debit': Decimal('0.00'), 'credit': Decimal('5000.00')},
             ],
             user=self.cashier_user,
             is_posted=True,
         )
 
         result = get_ledger(
-            account_code='1001',
+            account_code='S001',
             from_date=date(2024, 3, 1),
             to_date=date(2024, 3, 31),
         )
@@ -444,7 +444,7 @@ class ChartOfAccountsExtendedFieldsTests(BaseTestCase):
 
     def test_related_table_name_saving(self):
         account = ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings Deposits',
             account_group='liability',
             account_type='deposits_taken',
@@ -454,7 +454,7 @@ class ChartOfAccountsExtendedFieldsTests(BaseTestCase):
 
     def test_related_table_name_loan(self):
         account = ChartOfAccounts.objects.create(
-            code='1003',
+            code='S003',
             name='Loans Given',
             account_group='asset',
             account_type='loans_given',
@@ -474,7 +474,7 @@ class ChartOfAccountsExtendedFieldsTests(BaseTestCase):
 
     def test_interest_affected_flag(self):
         account = ChartOfAccounts.objects.create(
-            code='2010',
+            code='L010',
             name='FD Head',
             account_group='liability',
             related_table_name='fixed',
@@ -484,7 +484,7 @@ class ChartOfAccountsExtendedFieldsTests(BaseTestCase):
 
     def test_overdue_affected_flag(self):
         account = ChartOfAccounts.objects.create(
-            code='1010',
+            code='S010',
             name='Loan Head',
             account_group='asset',
             related_table_name='loan',
@@ -494,7 +494,7 @@ class ChartOfAccountsExtendedFieldsTests(BaseTestCase):
 
     def test_interest_given_flag(self):
         account = ChartOfAccounts.objects.create(
-            code='2020',
+            code='L020',
             name='Savings Head',
             account_group='liability',
             related_table_name='saving',
@@ -504,13 +504,13 @@ class ChartOfAccountsExtendedFieldsTests(BaseTestCase):
 
     def test_interest_code_fk(self):
         interest_head = ChartOfAccounts.objects.create(
-            code='3001',
+            code='I001',
             name='Interest on Savings (Expense)',
             account_group='expense',
             related_table_name='interest_paid',
         )
         savings_head = ChartOfAccounts.objects.create(
-            code='2030',
+            code='L030',
             name='Savings Head',
             account_group='liability',
             related_table_name='saving',
@@ -576,14 +576,14 @@ class VoucherApprovalWorkflowTests(BaseTestCase):
     def setUp(self):
         super().setUp()
         self.cash = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             is_system=True,
             branch=self.head_office,
         )
         self.savings = ChartOfAccounts.objects.create(
-            code='2001',
+            code='L001',
             name='Savings',
             account_group='liability',
             is_system=True,
@@ -596,8 +596,8 @@ class VoucherApprovalWorkflowTests(BaseTestCase):
             'branch': self.head_office,
             'narration': 'Test pending',
             'lines': [
-                {'account_code': '1001', 'debit': Decimal('1000'), 'credit': Decimal('0')},
-                {'account_code': '2001', 'debit': Decimal('0'), 'credit': Decimal('1000')},
+                {'account_code': 'S001', 'debit': Decimal('1000'), 'credit': Decimal('0')},
+                {'account_code': 'L001', 'debit': Decimal('0'), 'credit': Decimal('1000')},
             ],
             'user': self.cashier_user,
         }
@@ -684,11 +684,102 @@ class VoucherApprovalWorkflowTests(BaseTestCase):
             branch=self.head_office,
             narration='Auto-posted system entry',
             lines=[
-                {'account_code': '1001', 'debit': Decimal('5000'), 'credit': Decimal('0')},
-                {'account_code': '2001', 'debit': Decimal('0'), 'credit': Decimal('5000')},
+                {'account_code': 'S001', 'debit': Decimal('5000'), 'credit': Decimal('0')},
+                {'account_code': 'L001', 'debit': Decimal('0'), 'credit': Decimal('5000')},
             ],
             user=self.cashier_user,
             is_posted=True,
         )
         self.cash.refresh_from_db()
         self.assertEqual(self.cash.current_balance, Decimal('5000'))
+
+
+class LoanInterestReversalTests(BaseTestCase):
+    """Cancelling a loan receipt must restore both principal and interest."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.accounting.initial_coa import setup_chart_of_accounts
+
+        setup_chart_of_accounts(branches=[self.head_office])
+        from apps.loans.models import LoanAccount, LoanProduct
+
+        self.product = LoanProduct.objects.create(
+            name='Term Loan',
+            interest_rate=Decimal('12.00'),
+            max_tenure_months=12,
+            interest_type='reducing_monthly',
+            max_amount=Decimal('500000'),
+            npa_days_threshold=90,
+            is_active=True,
+        )
+        self.loan = LoanAccount.objects.create(
+            loan_no='L001',
+            member=self.member1,
+            branch=self.head_office,
+            loan_product=self.product,
+            applied_amount=Decimal('100000'),
+            approved_amount=Decimal('100000'),
+            disbursed_amount=Decimal('100000'),
+            outstanding_principal=Decimal('100000'),
+            outstanding_interest=Decimal('5000'),
+            interest_rate=Decimal('12.00'),
+            tenure_months=12,
+            status='disbursed',
+            applied_date=date(2024, 1, 1),
+            disbursed_date=date(2024, 1, 1),
+        )
+        self.loan_head = ChartOfAccounts.objects.filter(related_table_name='loan', is_active=True).first()
+        self.interest_head = ChartOfAccounts.objects.filter(
+            related_table_name='interest_received', is_active=True
+        ).first()
+        self.cash = ChartOfAccounts.objects.filter(code='S001', is_active=True).first()
+        if not self.cash:
+            self.cash = ChartOfAccounts.objects.create(
+                code='S001',
+                name='Cash',
+                account_group='asset',
+                account_type='cash',
+                is_system=True,
+                branch=self.head_office,
+            )
+
+    def test_cancel_receipt_restores_outstanding_interest(self):
+        from apps.accounting.views import _reverse_personal_accounts, _update_personal_account
+
+        if not self.loan_head or not self.interest_head:
+            self.skipTest('Loan or interest GL head not found')
+
+        je = create_journal_entry(
+            entry_date=date(2024, 6, 1),
+            voucher_type='receipt',
+            branch=self.head_office,
+            narration='EMI with interest',
+            lines=[
+                {'account_code': self.loan_head.code, 'debit': Decimal('0'), 'credit': Decimal('10000')},
+                {'account_code': self.interest_head.code, 'debit': Decimal('0'), 'credit': Decimal('2000')},
+                {'account_code': self.cash.code, 'debit': Decimal('12000'), 'credit': Decimal('0')},
+            ],
+            user=self.cashier_user,
+            is_posted=True,
+        )
+        _update_personal_account(
+            head=self.loan_head,
+            account_number='L001',
+            amount=Decimal('10000'),
+            txn_type='receipt',
+            entry_date=date(2024, 6, 1),
+            branch=self.head_office,
+            user=self.cashier_user,
+            journal_entry=je,
+        )
+        self.loan.refresh_from_db()
+        self.assertEqual(self.loan.outstanding_principal, Decimal('90000'))
+        self.assertEqual(self.loan.outstanding_interest, Decimal('3000'))
+
+        reversal = reverse_journal_entry(je, self.admin_user)
+        _reverse_personal_accounts(je, reversal, self.admin_user)
+
+        self.loan.refresh_from_db()
+        self.assertEqual(self.loan.outstanding_principal, Decimal('100000'))
+        self.assertEqual(self.loan.outstanding_interest, Decimal('5000'))

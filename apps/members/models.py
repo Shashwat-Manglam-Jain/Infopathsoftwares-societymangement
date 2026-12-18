@@ -164,6 +164,7 @@ class AccountNominee(models.Model):
     pincode = models.CharField(max_length=10, blank=True)
     phone = models.CharField(max_length=15, blank=True)
     nj_type = models.CharField(max_length=1, choices=NJ_TYPE_CHOICES, default='N')
+    share_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=100)
 
     class Meta:
         ordering = ['account_number', 'pk']

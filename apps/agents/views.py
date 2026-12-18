@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -97,6 +97,9 @@ def agent_detail(request, pk):
         return redirect('agents:list')
     client_accounts = PigmmyAccount.objects.filter(agent=agent).select_related('member')
     recent_collections = AgentCollection.objects.filter(agent=agent).order_by('-collection_date')[:20]
+    type_counts = dict(
+        client_accounts.values_list('deposit_type').annotate(c=Count('id')).values_list('deposit_type', 'c')
+    )
     return render(
         request,
         'agents/detail.html',
@@ -104,9 +107,9 @@ def agent_detail(request, pk):
             'agent': agent,
             'client_accounts': client_accounts,
             'recent_collections': recent_collections,
-            'daily_count': client_accounts.filter(deposit_type='daily').count(),
-            'weekly_count': client_accounts.filter(deposit_type='weekly').count(),
-            'monthly_count': client_accounts.filter(deposit_type='monthly').count(),
+            'daily_count': type_counts.get('daily', 0),
+            'weekly_count': type_counts.get('weekly', 0),
+            'monthly_count': type_counts.get('monthly', 0),
         },
     )
 
@@ -644,7 +647,7 @@ def collection_reject(request, pk):
                     is_reversed=False,
                 ).select_related('account')
                 for txn in txns:
-                    acct = txn.account
+                    acct = PigmmyAccount.objects.select_for_update().get(pk=txn.account_id)
                     acct.current_balance -= txn.amount
                     acct.total_deposited -= txn.amount
                     acct.paid_installments -= 1

@@ -137,7 +137,7 @@ class EMIScheduleTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -145,21 +145,21 @@ class EMIScheduleTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='1003',
+            code='S003',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3001',
+            code='I001',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3002',
+            code='I002',
             name='Processing Fees',
             account_group='income',
             account_type='other',
@@ -244,7 +244,7 @@ class LoanLifecycleTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -252,28 +252,28 @@ class LoanLifecycleTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='1003',
+            code='S003',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3001',
+            code='I001',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3002',
+            code='I002',
             name='Processing Fees',
             account_group='income',
             account_type='other',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3003',
+            code='I003',
             name='Penal Interest',
             account_group='income',
             account_type='other',
@@ -475,7 +475,7 @@ class LoanOverdueNPATests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -483,28 +483,28 @@ class LoanOverdueNPATests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='1003',
+            code='S003',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3001',
+            code='I001',
             name='Interest on Loans',
             account_group='income',
             account_type='interest_income',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3002',
+            code='I002',
             name='Processing Fees',
             account_group='income',
             account_type='other',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3003',
+            code='I003',
             name='Penal Interest',
             account_group='income',
             account_type='other',
@@ -821,7 +821,7 @@ class StandingInstructionTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash',
             account_group='asset',
             account_type='cash',
@@ -829,21 +829,21 @@ class StandingInstructionTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='1101',
+            code='S101',
             name='Loans & Advances',
             account_group='asset',
             account_type='loans_given',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='3002',
+            code='I002',
             name='Processing Fees',
             account_group='income',
             account_type='other',
             is_system=True,
         )
         ChartOfAccounts.objects.create(
-            code='4004',
+            code='E004',
             name='Legal & Court Fees',
             account_group='income',
             account_type='other',

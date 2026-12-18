@@ -30,4 +30,5 @@ urlpatterns = [
     path('account-history/', views.account_history, name='account_history'),
     path('heads/next-code/', views.next_head_code_ajax, name='next_head_code'),
     path('heads/parent-info/', views.parent_head_info_ajax, name='parent_head_info'),
+    path('heads/balance/', views.head_balance_ajax, name='head_balance'),
 ]

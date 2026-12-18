@@ -18,7 +18,7 @@ def get_cash_code(branch):
     if cash:
         return cash.code
     cash = ChartOfAccounts.objects.filter(account_type='cash', is_active=True).first()
-    return cash.code if cash else '1001'
+    return cash.code if cash else 'S001'
 
 
 def get_interest_head_code(gl_head, fallback_code):

@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.db import models, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -462,7 +462,9 @@ def _reverse_personal_accounts(entry, reversal, user):
     for lr in loan_repayments:
         loan = LoanAccount.objects.select_for_update().get(pk=lr.loan_id)
         loan.outstanding_principal += lr.principal_adjusted
-        loan.save(update_fields=['outstanding_principal', 'updated_at'])
+        if lr.interest_adjusted:
+            loan.outstanding_interest += lr.interest_adjusted
+        loan.save(update_fields=['outstanding_principal', 'outstanding_interest', 'updated_at'])
 
 
 def _post_side_effects(entry, user):
@@ -732,23 +734,17 @@ def cashbook_entry(request):
 
     from .models import CashbookMaster
 
-    receipts = today_entries.filter(voucher_type='receipt')
-    payments = today_entries.filter(voucher_type='payment')
-
-    receipt_cash = receipts.filter(payment_mode='cash').aggregate(
-        total=Sum('lines__credit_amount'),
-    )['total'] or Decimal('0')
-    receipt_transfer = receipts.filter(payment_mode='transfer').aggregate(
-        total=Sum('lines__credit_amount'),
-    )['total'] or Decimal('0')
+    agg = today_entries.aggregate(
+        receipt_cash=Sum('lines__credit_amount', filter=Q(voucher_type='receipt', payment_mode='cash')),
+        receipt_transfer=Sum('lines__credit_amount', filter=Q(voucher_type='receipt', payment_mode='transfer')),
+        payment_cash=Sum('lines__debit_amount', filter=Q(voucher_type='payment', payment_mode='cash')),
+        payment_transfer=Sum('lines__debit_amount', filter=Q(voucher_type='payment', payment_mode='transfer')),
+    )
+    receipt_cash = agg['receipt_cash'] or Decimal('0')
+    receipt_transfer = agg['receipt_transfer'] or Decimal('0')
     receipt_total = receipt_cash + receipt_transfer
-
-    payment_cash = payments.filter(payment_mode='cash').aggregate(
-        total=Sum('lines__debit_amount'),
-    )['total'] or Decimal('0')
-    payment_transfer = payments.filter(payment_mode='transfer').aggregate(
-        total=Sum('lines__debit_amount'),
-    )['total'] or Decimal('0')
+    payment_cash = agg['payment_cash'] or Decimal('0')
+    payment_transfer = agg['payment_transfer'] or Decimal('0')
     payment_total = payment_cash + payment_transfer
 
     branch_filter = {}
@@ -990,17 +986,18 @@ def chart_of_accounts_list(request):
 
 def _next_head_code(group):
     """Return the next available head code for the given account_group."""
-    prefix_map = {'asset': '1', 'liability': '2', 'income': '3', 'expense': '4'}
-    prefix = prefix_map.get(group, '9')
+    prefix_map = {'asset': 'S', 'liability': 'L', 'income': 'I', 'expense': 'E'}
+    prefix = prefix_map.get(group, 'S')
     last = (
-        ChartOfAccounts.objects.filter(code__startswith=prefix, code__regex=r'^\d+$')
+        ChartOfAccounts.objects.filter(code__startswith=prefix, code__regex=r'^[SLIE]\d{3}$')
         .order_by('-code')
         .values_list('code', flat=True)
         .first()
     )
     if last:
-        return str(int(last) + 1)
-    return prefix + '0' * (4 - len(prefix))
+        num = int(last[1:]) + 1
+        return f'{prefix}{num:03d}'
+    return f'{prefix}001'
 
 
 @admin_required
@@ -1020,6 +1017,17 @@ def parent_head_info_ajax(request):
     if not head:
         return JsonResponse({'group': ''})
     return JsonResponse({'group': head.account_group})
+
+
+@cashier_required
+def head_balance_ajax(request):
+    pk = request.GET.get('pk', '')
+    if not pk:
+        return JsonResponse({'balance': '0.00'})
+    head = ChartOfAccounts.objects.filter(pk=pk, is_active=True).first()
+    if not head:
+        return JsonResponse({'balance': '0.00'})
+    return JsonResponse({'balance': str(head.current_balance), 'name': head.name, 'code': head.code})
 
 
 def _next_account_code():

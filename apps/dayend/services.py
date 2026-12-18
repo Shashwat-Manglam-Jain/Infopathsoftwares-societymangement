@@ -200,7 +200,7 @@ def _reverse_interest_accrual(branch, processing_date, user):
     days_in_year = Decimal('366' if calendar.isleap(processing_date.year) else '365')
     prev_date = processing_date - timedelta(days=1)
 
-    for account in SavingsAccount.objects.filter(
+    for account in SavingsAccount.objects.select_for_update().filter(
         branch=branch, status='active', last_interest_calculated_date=processing_date
     ):
         daily_rate = account.interest_rate / (Decimal('100') * days_in_year)
@@ -209,7 +209,7 @@ def _reverse_interest_accrual(branch, processing_date, user):
         account.last_interest_calculated_date = prev_date
         account.save(update_fields=['accrued_interest', 'last_interest_calculated_date'])
 
-    for loan in LoanAccount.objects.filter(
+    for loan in LoanAccount.objects.select_for_update().filter(
         branch=branch, status__in=['disbursed', 'npa'], last_interest_calculated_date=processing_date
     ):
         daily_rate = loan.interest_rate / days_in_year / Decimal('100')
@@ -357,6 +357,8 @@ def run_year_end(branch, financial_year, user):
                     net = (bal['cr'] or Decimal('0')) - (bal['dr'] or Decimal('0'))
                     if net > 0:
                         closing_lines.append({'account_code': account.code, 'debit': net, 'credit': Decimal('0')})
+                    elif net < 0:
+                        closing_lines.append({'account_code': account.code, 'debit': Decimal('0'), 'credit': abs(net)})
                 for account in expense_accounts:
                     bal = JournalLine.objects.filter(gl_account=account, **fy_filter).aggregate(
                         dr=Sum('debit_amount'),
@@ -365,6 +367,8 @@ def run_year_end(branch, financial_year, user):
                     net = (bal['dr'] or Decimal('0')) - (bal['cr'] or Decimal('0'))
                     if net > 0:
                         closing_lines.append({'account_code': account.code, 'debit': Decimal('0'), 'credit': net})
+                    elif net < 0:
+                        closing_lines.append({'account_code': account.code, 'debit': abs(net), 'credit': Decimal('0')})
 
                 if profit_or_loss > 0:
                     closing_lines.append(
@@ -393,7 +397,7 @@ def run_year_end(branch, financial_year, user):
                     account.save(update_fields=['current_balance'])
                     pl_count += 1
 
-            bs_accounts = ChartOfAccounts.objects.filter(
+            bs_accounts = ChartOfAccounts.objects.select_for_update().filter(
                 account_group__in=['asset', 'liability', 'equity'],
             )
             for account in bs_accounts:
@@ -433,12 +437,16 @@ def _accrue_savings_interest(branch, processing_date, user):
     count = 0
     total_interest = Decimal('0')
     days_in_year = Decimal('366' if calendar.isleap(processing_date.year) else '365')
-    accounts = SavingsAccount.objects.filter(
-        branch=branch,
-        status='active',
-        interest_rate__gt=0,
-        current_balance__gt=0,
-    ).exclude(last_interest_calculated_date=processing_date)
+    accounts = (
+        SavingsAccount.objects.select_for_update()
+        .filter(
+            branch=branch,
+            status='active',
+            interest_rate__gt=0,
+            current_balance__gt=0,
+        )
+        .exclude(last_interest_calculated_date=processing_date)
+    )
     for account in accounts:
         daily_rate = account.interest_rate / (Decimal('100') * days_in_year)
         daily_interest = (account.current_balance * daily_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
@@ -452,8 +460,8 @@ def _accrue_savings_interest(branch, processing_date, user):
         from apps.accounting.models import ChartOfAccounts
 
         if (
-            ChartOfAccounts.objects.filter(code='4001', is_active=True).exists()
-            and ChartOfAccounts.objects.filter(code='2008', is_active=True).exists()
+            ChartOfAccounts.objects.filter(code='E001', is_active=True).exists()
+            and ChartOfAccounts.objects.filter(code='L008', is_active=True).exists()
         ):
             create_journal_entry(
                 entry_date=processing_date,
@@ -461,8 +469,8 @@ def _accrue_savings_interest(branch, processing_date, user):
                 branch=branch,
                 narration=f'Daily savings interest accrual — {count} accounts, {processing_date}',
                 lines=[
-                    {'account_code': '4001', 'debit': total_interest, 'credit': Decimal('0')},
-                    {'account_code': '2008', 'debit': Decimal('0'), 'credit': total_interest},
+                    {'account_code': 'E001', 'debit': total_interest, 'credit': Decimal('0')},
+                    {'account_code': 'L008', 'debit': Decimal('0'), 'credit': total_interest},
                 ],
                 user=user,
                 reference_type='interest_accrual',
@@ -480,11 +488,15 @@ def _accrue_loan_interest(branch, processing_date, user):
     count = 0
     total_interest = Decimal('0')
     days_in_year = Decimal('366' if calendar.isleap(processing_date.year) else '365')
-    loans = LoanAccount.objects.filter(
-        branch=branch,
-        status__in=['disbursed', 'npa'],
-        outstanding_principal__gt=0,
-    ).exclude(last_interest_calculated_date=processing_date)
+    loans = (
+        LoanAccount.objects.select_for_update()
+        .filter(
+            branch=branch,
+            status__in=['disbursed', 'npa'],
+            outstanding_principal__gt=0,
+        )
+        .exclude(last_interest_calculated_date=processing_date)
+    )
     for loan in loans:
         daily_rate = loan.interest_rate / days_in_year / Decimal('100')
         daily_interest = (loan.outstanding_principal * daily_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
@@ -498,8 +510,8 @@ def _accrue_loan_interest(branch, processing_date, user):
         from apps.accounting.models import ChartOfAccounts
 
         if (
-            ChartOfAccounts.objects.filter(code='1005', is_active=True).exists()
-            and ChartOfAccounts.objects.filter(code='3001', is_active=True).exists()
+            ChartOfAccounts.objects.filter(code='S005', is_active=True).exists()
+            and ChartOfAccounts.objects.filter(code='I001', is_active=True).exists()
         ):
             create_journal_entry(
                 entry_date=processing_date,
@@ -507,8 +519,8 @@ def _accrue_loan_interest(branch, processing_date, user):
                 branch=branch,
                 narration=f'Daily loan interest accrual — {count} loans, {processing_date}',
                 lines=[
-                    {'account_code': '1005', 'debit': total_interest, 'credit': Decimal('0')},
-                    {'account_code': '3001', 'debit': Decimal('0'), 'credit': total_interest},
+                    {'account_code': 'S005', 'debit': total_interest, 'credit': Decimal('0')},
+                    {'account_code': 'I001', 'debit': Decimal('0'), 'credit': total_interest},
                 ],
                 user=user,
                 reference_type='interest_accrual',
@@ -767,12 +779,12 @@ def _post_savings_interest(branch, posting_date, frequency, user):
     from apps.accounting.services import create_journal_entry
     from apps.savings.models import AccountTransaction, SavingsAccount
 
-    if not ChartOfAccounts.objects.filter(code='2008', is_active=True).exists():
+    if not ChartOfAccounts.objects.filter(code='L008', is_active=True).exists():
         raise ValueError('GL head 2008 (Interest Payable on Deposits) not found.')
-    if not ChartOfAccounts.objects.filter(code='2001', is_active=True).exists():
+    if not ChartOfAccounts.objects.filter(code='L001', is_active=True).exists():
         raise ValueError('GL head 2001 (Savings Deposits) not found.')
 
-    accounts = SavingsAccount.objects.filter(
+    accounts = SavingsAccount.objects.select_for_update().filter(
         branch=branch,
         status='active',
         accrued_interest__gt=0,
@@ -800,8 +812,8 @@ def _post_savings_interest(branch, posting_date, frequency, user):
             branch=branch,
             narration=f'{label} interest posting — {count} savings accounts, total ₹{total_posted}',
             lines=[
-                {'account_code': '2008', 'debit': total_posted, 'credit': Decimal('0')},
-                {'account_code': '2001', 'debit': Decimal('0'), 'credit': total_posted},
+                {'account_code': 'L008', 'debit': total_posted, 'credit': Decimal('0')},
+                {'account_code': 'L001', 'debit': Decimal('0'), 'credit': total_posted},
             ],
             user=user,
             reference_type='interest_posting',
@@ -857,8 +869,8 @@ def _process_fd_maturity(branch, processing_date, user):
             {'account_code': fd.gl_head.code, 'debit': fd.deposit_amount, 'credit': Decimal('0')},
         ]
         if interest_earned > 0:
-            lines.append({'account_code': '4001', 'debit': interest_earned, 'credit': Decimal('0')})
-        lines.append({'account_code': '2001', 'debit': Decimal('0'), 'credit': fd.maturity_amount})
+            lines.append({'account_code': 'E001', 'debit': interest_earned, 'credit': Decimal('0')})
+        lines.append({'account_code': 'L001', 'debit': Decimal('0'), 'credit': fd.maturity_amount})
 
         je = create_journal_entry(
             entry_date=processing_date,
@@ -926,8 +938,8 @@ def _process_rd_maturity(branch, processing_date, user):
             {'account_code': rd.gl_head.code, 'debit': total_paid, 'credit': Decimal('0')},
         ]
         if interest_earned > 0:
-            lines.append({'account_code': '4001', 'debit': interest_earned, 'credit': Decimal('0')})
-        lines.append({'account_code': '2001', 'debit': Decimal('0'), 'credit': rd.maturity_amount})
+            lines.append({'account_code': 'E001', 'debit': interest_earned, 'credit': Decimal('0')})
+        lines.append({'account_code': 'L001', 'debit': Decimal('0'), 'credit': rd.maturity_amount})
 
         je = create_journal_entry(
             entry_date=processing_date,

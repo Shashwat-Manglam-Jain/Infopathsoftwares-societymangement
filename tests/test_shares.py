@@ -47,7 +47,7 @@ class SharePurchaseTests(BaseTestCase):
     def _setup_coa(self):
         """Create minimal chart of accounts for journal entries."""
         self.cash_account = ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -55,7 +55,7 @@ class SharePurchaseTests(BaseTestCase):
             branch=self.head_office,
         )
         self.share_capital_account = ChartOfAccounts.objects.create(
-            code='2501',
+            code='L501',
             name='Share Capital',
             account_group='equity',
             account_type='share_capital',
@@ -150,7 +150,7 @@ class ShareTransferTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -158,7 +158,7 @@ class ShareTransferTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2501',
+            code='L501',
             name='Share Capital',
             account_group='equity',
             account_type='share_capital',
@@ -225,7 +225,7 @@ class ShareSurrenderTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -233,7 +233,7 @@ class ShareSurrenderTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2501',
+            code='L501',
             name='Share Capital',
             account_group='equity',
             account_type='share_capital',
@@ -292,7 +292,7 @@ class DividendTests(BaseTestCase):
 
     def _setup_coa(self):
         ChartOfAccounts.objects.create(
-            code='1001',
+            code='S001',
             name='Cash in Hand',
             account_group='asset',
             account_type='cash',
@@ -300,7 +300,7 @@ class DividendTests(BaseTestCase):
             branch=self.head_office,
         )
         ChartOfAccounts.objects.create(
-            code='2501',
+            code='L501',
             name='Share Capital',
             account_group='equity',
             account_type='share_capital',
