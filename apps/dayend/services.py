@@ -143,6 +143,21 @@ def rollback_day_end(branch, processing_date, user):
     if not log:
         raise ValueError(f'No completed Day End found for {processing_date}.')
 
+    from apps.accounting.models import JournalEntry
+
+    has_period_end = JournalEntry.objects.filter(
+        branch=branch,
+        entry_date=processing_date,
+        reference_type__in=['interest_posting', 'fd_maturity', 'rd_maturity'],
+        is_posted=True,
+        is_reversed=False,
+    ).exists()
+    if has_period_end:
+        raise ValueError(
+            f'Cannot rollback {processing_date} — interest posting or FD/RD maturity '
+            f'was processed on this date. Period-end operations are permanent.'
+        )
+
     _reverse_interest_accrual(branch, processing_date, user)
 
     log.status = 'rolled_back'

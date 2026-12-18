@@ -861,8 +861,8 @@ class RollbackDailyOnlyTests(BaseTestCase):
                 is_system=True,
             )
 
-    def test_rollback_does_not_reverse_interest_posting(self):
-        """Rollback reverses daily accrual JEs but keeps period-end interest_posting JEs."""
+    def test_rollback_blocked_when_interest_posted(self):
+        """Rollback is blocked on dates where period-end interest posting happened."""
         SavingsAccount.objects.create(
             member=self.member1,
             branch=self.head_office,
@@ -878,27 +878,9 @@ class RollbackDailyOnlyTests(BaseTestCase):
         begin_working_day(self.head_office, date(2024, 6, 30), self.admin_user)
         run_day_end(self.head_office, self.admin_user)
 
-        posting_entries = JournalEntry.objects.filter(
-            branch=self.head_office,
-            reference_type='interest_posting',
-            is_reversed=False,
-        )
-        posting_count_before = posting_entries.count()
-
-        rollback_day_end(self.head_office, date(2024, 6, 30), self.admin_user)
-
-        accrual_reversed = JournalEntry.objects.filter(
-            branch=self.head_office,
-            entry_date=date(2024, 6, 30),
-            reference_type='interest_accrual',
-            is_reversed=True,
-        ).count()
-        posting_still_active = JournalEntry.objects.filter(
-            branch=self.head_office,
-            reference_type='interest_posting',
-            is_reversed=False,
-        ).count()
-        self.assertEqual(posting_still_active, posting_count_before)
+        with self.assertRaises(ValueError) as ctx:
+            rollback_day_end(self.head_office, date(2024, 6, 30), self.admin_user)
+        self.assertIn('interest posting', str(ctx.exception).lower())
 
     def test_rollback_reverses_daily_accrual(self):
         """Rollback subtracts daily accrued interest from savings accounts."""

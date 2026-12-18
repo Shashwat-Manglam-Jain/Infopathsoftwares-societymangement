@@ -1893,7 +1893,7 @@ def account_history(request):
 
         rd = RecurringDeposit.objects.filter(rd_no=account_no).first()
         if rd:
-            installments = RDInstallment.objects.filter(rd=rd, is_paid=True).order_by('-due_date')[:50]
+            installments = RDInstallment.objects.filter(rd=rd, status='paid').order_by('-due_date')[:50]
             for inst in installments:
                 raw_rows.append(
                     {
