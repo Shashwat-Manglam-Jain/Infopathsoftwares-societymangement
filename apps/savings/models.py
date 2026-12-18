@@ -61,6 +61,7 @@ class SavingsAccount(models.Model):
     )
     INTEREST_POSTING_FREQUENCY_CHOICES = [
         ('monthly', 'Monthly'),
+        ('quarterly', 'Quarterly'),
         ('yearly', 'Yearly'),
     ]
     interest_posting_frequency = models.CharField(

@@ -395,15 +395,24 @@ def _update_personal_account(head, account_number, amount, txn_type, entry_date,
             return
 
         if txn_type == 'receipt':
+            interest_adjusted = Decimal('0')
+            interest_lines = journal_entry.lines.filter(
+                gl_account__related_table_name='interest_received',
+            )
+            for il in interest_lines:
+                interest_adjusted += max(il.debit_amount or Decimal('0'), il.credit_amount or Decimal('0'))
+
             loan.outstanding_principal = max(loan.outstanding_principal - amount, Decimal('0'))
-            loan.save(update_fields=['outstanding_principal', 'updated_at'])
+            if interest_adjusted > 0:
+                loan.outstanding_interest = max(loan.outstanding_interest - interest_adjusted, Decimal('0'))
+            loan.save(update_fields=['outstanding_principal', 'outstanding_interest', 'updated_at'])
             LoanRepayment.objects.create(
                 loan=loan,
                 branch=branch,
                 payment_date=entry_date,
-                amount=amount,
+                amount=amount + interest_adjusted,
                 principal_adjusted=amount,
-                interest_adjusted=Decimal('0'),
+                interest_adjusted=interest_adjusted,
                 receipt_no=journal_entry.voucher_no,
                 created_by=user,
             )
@@ -1703,7 +1712,12 @@ def account_search(request):
             )
         total = qs.count()
         results = [
-            {'number': a.account_no, 'name': a.member.name, 'balance': str(a.current_balance)}
+            {
+                'number': a.account_no,
+                'name': a.member.name,
+                'balance': str(a.current_balance),
+                'accrued_interest': str(a.accrued_interest or 0),
+            }
             for a in qs.order_by('account_no')[:limit]
         ]
 
@@ -1719,7 +1733,12 @@ def account_search(request):
             )
         total = qs.count()
         results = [
-            {'number': a.loan_no, 'name': a.member.name, 'balance': str(a.outstanding_principal)}
+            {
+                'number': a.loan_no,
+                'name': a.member.name,
+                'balance': str(a.outstanding_principal),
+                'outstanding_interest': str(a.outstanding_interest or 0),
+            }
             for a in qs.order_by('loan_no')[:limit]
         ]
 
@@ -1831,20 +1850,24 @@ def account_history(request):
 
         loan = LoanAccount.objects.filter(loan_no=account_no).first()
         if loan:
+            total_interest = loan.outstanding_interest or Decimal('0')
             reps = LoanRepayment.objects.filter(loan=loan).order_by('-payment_date')[:50]
             for r in reps:
-                interest = r.interest_amount if hasattr(r, 'interest_amount') else Decimal('0')
-                if interest:
-                    total_interest += interest
+                interest_amt = r.interest_adjusted or Decimal('0')
+                narr = (
+                    f'EMI #{r.installment_no}'
+                    if hasattr(r, 'installment_no') and r.installment_no
+                    else 'Repayment'
+                )
+                if interest_amt:
+                    narr += f' (Int: ₹{interest_amt})'
                 raw_rows.append(
                     {
                         'date_obj': r.payment_date,
                         'dr': Decimal('0'),
                         'cr': r.amount,
-                        'narration': f'EMI #{r.installment_no}'
-                        if hasattr(r, 'installment_no') and r.installment_no
-                        else 'Repayment',
-                        'is_interest': False,
+                        'narration': narr,
+                        'is_interest': bool(interest_amt),
                     }
                 )
 
@@ -1895,6 +1918,8 @@ def account_history(request):
             gl_account=head,
             journal_entry__is_reversed=False,
             journal_entry__is_rejected=False,
+        ).exclude(
+            journal_entry__reference_type='interest_accrual',
         ).select_related('journal_entry')
 
         recent = base_qs.filter(account_number=account_no).order_by(

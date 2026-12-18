@@ -218,14 +218,46 @@ class RunDayEndView(AccountantRequiredMixin, View):
                 },
                 ip_address=request.META.get('REMOTE_ADDR'),
             )
-            messages.success(
-                request,
-                f'Day End completed for {log.processing_date}. '
-                f'Savings: {log.savings_interest_accrued_count}, '
-                f'Loans: {log.loan_interest_accrued_count}, '
-                f'Overdue: {log.loans_marked_overdue_count}, '
-                f'Cashbook: {log.cashbook_entries_posted}',
+            msg = (
+                f'Day End completed for {log.processing_date}.\n'
+                f'• Savings interest accrued: {log.savings_interest_accrued_count} accounts\n'
+                f'• Loan interest accrued: {log.loan_interest_accrued_count} loans\n'
+                f'• Overdue EMIs marked: {log.loans_marked_overdue_count}\n'
+                f'• NPA loans marked: {log.loans_marked_npa_count}\n'
+                f'• Cashbook entries: {log.cashbook_entries_posted}'
             )
+            period = getattr(log, '_period_result', None)
+            if period:
+                if period.get('month_end'):
+                    msg += '\n• Month End: auto-completed'
+                if period.get('monthly_interest_count'):
+                    msg += (
+                        f'\n• Monthly interest posted: {period["monthly_interest_count"]} accounts, '
+                        f'₹{period["monthly_interest"]:,.2f}'
+                    )
+                if period.get('quarter_end') or period.get('quarterly_interest_count'):
+                    msg += (
+                        f'\n• Quarterly interest posted: {period["quarterly_interest_count"]} accounts, '
+                        f'₹{period["quarterly_interest"]:,.2f}'
+                    )
+                if period.get('yearly_interest_count'):
+                    msg += (
+                        f'\n• Yearly interest posted: {period["yearly_interest_count"]} accounts, '
+                        f'₹{period["yearly_interest"]:,.2f}'
+                    )
+                if period.get('fd_matured'):
+                    msg += (
+                        f'\n• FD matured: {period["fd_matured"]} deposits, '
+                        f'₹{period["fd_matured_total"]:,.2f} credited to savings'
+                    )
+                if period.get('rd_matured'):
+                    msg += (
+                        f'\n• RD matured: {period["rd_matured"]} deposits, '
+                        f'₹{period["rd_matured_total"]:,.2f} credited to savings'
+                    )
+                if period.get('year_end'):
+                    msg += '\n• Year End: P&L transferred, opening balances updated'
+            messages.success(request, msg)
         except (ValueError, IntegrityError) as e:
             messages.error(request, str(e))
 
@@ -256,7 +288,14 @@ class RollbackDayEndView(ManagerRequiredMixin, View):
 
         try:
             rollback_day_end(branch, processing_date, request.user)
-            messages.success(request, f'Day End rolled back for {processing_date}. Day is now open.')
+            messages.success(
+                request,
+                f'Day End rolled back for {processing_date}.\n'
+                f'• Daily interest accrual reversed (savings + loans)\n'
+                f'• Daily accrual journal entries reversed\n'
+                f'• Day is now open — you can make changes and re-run Day End.\n'
+                f'Note: Monthly/Quarterly/Yearly interest posting is NOT reversed.',
+            )
         except ValueError as e:
             messages.error(request, str(e))
 
@@ -311,6 +350,32 @@ class RunYearEndView(AdminRequiredMixin, View):
                 f'Year End completed for {fy.fy_code}. '
                 f'{profit_loss}: ₹{abs(log.profit_or_loss):,.2f}. '
                 f'P&L zeroed: {log.pl_accounts_zeroed}',
+            )
+        except ValueError as e:
+            messages.error(request, str(e))
+
+        return redirect('dayend:index')
+
+
+class RunQuarterEndView(ManagerRequiredMixin, View):
+    def post(self, request):
+        branch = getattr(request, 'current_branch', None)
+        if not branch:
+            messages.error(request, 'Please select a branch.')
+            return redirect('dayend:index')
+
+        wd = WorkingDay.objects.filter(branch=branch).first()
+        quarter_date = wd.current_date if wd else date.today()
+
+        from .services import run_quarter_end
+
+        try:
+            result = run_quarter_end(branch, quarter_date, request.user)
+            messages.success(
+                request,
+                f'Quarter End completed. '
+                f'Interest posted to {result["accounts_count"]} savings accounts. '
+                f'Total: ₹{result["total_interest"]:,.2f}',
             )
         except ValueError as e:
             messages.error(request, str(e))

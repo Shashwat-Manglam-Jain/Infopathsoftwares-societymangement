@@ -6,15 +6,19 @@ from django.utils import timezone
 from apps.accounting.models import ChartOfAccounts, JournalEntry
 from apps.dayend.models import DayEndLog, FinancialYear, MonthEndLog, WorkingDay, YearEndLog
 from apps.dayend.services import (
+    _post_savings_interest,
+    _process_fd_maturity,
+    _process_rd_maturity,
     begin_working_day,
     rollback_day_end,
     run_day_end,
     run_month_end,
     run_year_end,
 )
+from apps.deposits.models import FixedDeposit, RDInstallment, RecurringDeposit
 from apps.loans.models import EMISchedule, LoanAccount, LoanProduct
 from apps.loans.services import approve_loan, disburse_loan
-from apps.savings.models import SavingsAccount
+from apps.savings.models import AccountTransaction, SavingsAccount
 
 from .base import BaseTestCase
 
@@ -717,3 +721,443 @@ class YearEndLogModelTests(BaseTestCase):
         )
         self.assertEqual(log.profit_or_loss, Decimal('30000.00'))
         self.assertEqual(log.status, 'completed')
+
+
+class InterestPostingFrequencyTests(BaseTestCase):
+    """Tests for frequency-aware interest posting."""
+
+    def setUp(self):
+        super().setUp()
+        WorkingDay.objects.all().delete()
+        self._setup_coa()
+        FinancialYear.objects.create(
+            fy_code='2024-25',
+            start_date=date(2024, 4, 1),
+            end_date=date(2025, 3, 31),
+            is_current=True,
+        )
+
+    def _setup_coa(self):
+        for code, name, group, related in [
+            ('1001', 'Cash', 'asset', 'general'),
+            ('2001', 'Savings Deposits', 'liability', 'saving'),
+            ('2008', 'Interest Payable', 'liability', 'interest_payable'),
+            ('4001', 'Interest on Savings', 'expense', 'interest_paid'),
+            ('1005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
+            ('3001', 'Interest on Loans', 'income', 'interest_received'),
+        ]:
+            ChartOfAccounts.objects.create(
+                code=code, name=name, account_group=group,
+                related_table_name=related, is_system=True,
+            )
+
+    def test_post_interest_filters_by_frequency(self):
+        """_post_savings_interest only posts accounts matching the given frequency."""
+        monthly_acct = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-M001', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('100000'), interest_rate=Decimal('6'),
+            accrued_interest=Decimal('500'), interest_posting_frequency='monthly',
+        )
+        quarterly_acct = SavingsAccount.objects.create(
+            member=self.member3, branch=self.head_office,
+            account_no='SA-Q001', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('100000'), interest_rate=Decimal('6'),
+            accrued_interest=Decimal('1500'), interest_posting_frequency='quarterly',
+        )
+        result = _post_savings_interest(self.head_office, date(2024, 6, 30), 'monthly', self.admin_user)
+        self.assertEqual(result['accounts_count'], 1)
+        self.assertEqual(result['total_interest'], Decimal('500'))
+
+        monthly_acct.refresh_from_db()
+        quarterly_acct.refresh_from_db()
+        self.assertEqual(monthly_acct.accrued_interest, Decimal('0'))
+        self.assertGreater(monthly_acct.current_balance, Decimal('100000'))
+        self.assertEqual(quarterly_acct.accrued_interest, Decimal('1500'))
+
+    def test_post_interest_creates_account_transaction(self):
+        """Interest posting creates AccountTransaction visible in history."""
+        SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-T001', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('50000'), interest_rate=Decimal('6'),
+            accrued_interest=Decimal('250'), interest_posting_frequency='quarterly',
+        )
+        _post_savings_interest(self.head_office, date(2024, 6, 30), 'quarterly', self.admin_user)
+        txn = AccountTransaction.objects.filter(txn_type='interest_credit').first()
+        self.assertIsNotNone(txn)
+        self.assertEqual(txn.amount, Decimal('250'))
+
+    def test_no_double_interest_posting(self):
+        """Account with yearly frequency is NOT posted at month-end or quarter-end."""
+        SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-Y001', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('100000'), interest_rate=Decimal('6'),
+            accrued_interest=Decimal('3000'), interest_posting_frequency='yearly',
+        )
+        mr = _post_savings_interest(self.head_office, date(2024, 6, 30), 'monthly', self.admin_user)
+        qr = _post_savings_interest(self.head_office, date(2024, 6, 30), 'quarterly', self.admin_user)
+        self.assertEqual(mr['accounts_count'], 0)
+        self.assertEqual(qr['accounts_count'], 0)
+
+
+class RollbackDailyOnlyTests(BaseTestCase):
+    """Tests that rollback only reverses daily accrual, not period-end posting."""
+
+    def setUp(self):
+        super().setUp()
+        WorkingDay.objects.all().delete()
+        self._setup_coa()
+        FinancialYear.objects.create(
+            fy_code='2024-25',
+            start_date=date(2024, 4, 1),
+            end_date=date(2025, 3, 31),
+            is_current=True,
+        )
+
+    def _setup_coa(self):
+        for code, name, group, related in [
+            ('1001', 'Cash', 'asset', 'general'),
+            ('2001', 'Savings Deposits', 'liability', 'saving'),
+            ('2008', 'Interest Payable', 'liability', 'interest_payable'),
+            ('4001', 'Interest on Savings', 'expense', 'interest_paid'),
+            ('1005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
+            ('3001', 'Interest on Loans', 'income', 'interest_received'),
+            ('3003', 'Penal Interest', 'income', 'general'),
+        ]:
+            ChartOfAccounts.objects.create(
+                code=code, name=name, account_group=group,
+                related_table_name=related, is_system=True,
+            )
+
+    def test_rollback_does_not_reverse_interest_posting(self):
+        """Rollback reverses daily accrual JEs but keeps period-end interest_posting JEs."""
+        SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-RB01', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('100000'), interest_rate=Decimal('6'),
+            accrued_interest=Decimal('500'), interest_posting_frequency='monthly',
+        )
+        begin_working_day(self.head_office, date(2024, 6, 30), self.admin_user)
+        run_day_end(self.head_office, self.admin_user)
+
+        posting_entries = JournalEntry.objects.filter(
+            branch=self.head_office,
+            reference_type='interest_posting',
+            is_reversed=False,
+        )
+        posting_count_before = posting_entries.count()
+
+        rollback_day_end(self.head_office, date(2024, 6, 30), self.admin_user)
+
+        accrual_reversed = JournalEntry.objects.filter(
+            branch=self.head_office,
+            entry_date=date(2024, 6, 30),
+            reference_type='interest_accrual',
+            is_reversed=True,
+        ).count()
+        posting_still_active = JournalEntry.objects.filter(
+            branch=self.head_office,
+            reference_type='interest_posting',
+            is_reversed=False,
+        ).count()
+        self.assertEqual(posting_still_active, posting_count_before)
+
+    def test_rollback_reverses_daily_accrual(self):
+        """Rollback subtracts daily accrued interest from savings accounts."""
+        acct = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-RB02', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('100000'), interest_rate=Decimal('6'),
+        )
+        begin_working_day(self.head_office, date(2024, 6, 15), self.admin_user)
+        run_day_end(self.head_office, self.admin_user)
+
+        acct.refresh_from_db()
+        accrued_after_dayend = acct.accrued_interest
+
+        rollback_day_end(self.head_office, date(2024, 6, 15), self.admin_user)
+
+        acct.refresh_from_db()
+        self.assertLess(acct.accrued_interest, accrued_after_dayend)
+
+
+class FDMaturityTests(BaseTestCase):
+    """Tests for automatic FD maturity processing."""
+
+    def setUp(self):
+        super().setUp()
+        WorkingDay.objects.all().delete()
+        self._setup_coa()
+        FinancialYear.objects.create(
+            fy_code='2024-25',
+            start_date=date(2024, 4, 1),
+            end_date=date(2025, 3, 31),
+            is_current=True,
+        )
+
+    def _setup_coa(self):
+        self.fd_gl = ChartOfAccounts.objects.create(
+            code='2003', name='Fixed Deposits', account_group='liability',
+            related_table_name='fixed', is_system=True,
+        )
+        for code, name, group, related in [
+            ('1001', 'Cash', 'asset', 'general'),
+            ('2001', 'Savings Deposits', 'liability', 'saving'),
+            ('4001', 'Interest on Savings', 'expense', 'interest_paid'),
+            ('2008', 'Interest Payable', 'liability', 'interest_payable'),
+            ('1005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
+            ('3001', 'Interest on Loans', 'income', 'interest_received'),
+            ('3003', 'Penal Interest', 'income', 'general'),
+        ]:
+            ChartOfAccounts.objects.create(
+                code=code, name=name, account_group=group,
+                related_table_name=related, is_system=True,
+            )
+
+    def test_fd_maturity_credits_savings(self):
+        """FD maturity credits maturity_amount to linked savings account."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-FD01', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('10000'), interest_rate=Decimal('4'),
+        )
+        fd = FixedDeposit.objects.create(
+            member=self.member1, branch=self.head_office,
+            fd_no='FD-001', deposit_amount=Decimal('50000'),
+            interest_rate=Decimal('7'), start_date=date(2023, 6, 15),
+            maturity_date=date(2024, 6, 15), tenure_days=366,
+            maturity_amount=Decimal('53500'), gl_head=self.fd_gl,
+            linked_savings_account=savings, status='active',
+            created_by=self.admin_user,
+        )
+        result = _process_fd_maturity(self.head_office, date(2024, 6, 15), self.admin_user)
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(result['total'], Decimal('53500'))
+
+        savings.refresh_from_db()
+        self.assertEqual(savings.current_balance, Decimal('63500'))
+
+        fd.refresh_from_db()
+        self.assertEqual(fd.status, 'matured')
+        self.assertEqual(fd.accrued_interest, Decimal('3500'))
+
+    def test_fd_maturity_creates_journal_entry(self):
+        """FD maturity creates a balanced journal entry with reference_type='fd_maturity'."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-FD02', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('5000'), interest_rate=Decimal('4'),
+        )
+        FixedDeposit.objects.create(
+            member=self.member1, branch=self.head_office,
+            fd_no='FD-002', deposit_amount=Decimal('100000'),
+            interest_rate=Decimal('8'), start_date=date(2023, 6, 1),
+            maturity_date=date(2024, 6, 1), tenure_days=366,
+            maturity_amount=Decimal('108000'), gl_head=self.fd_gl,
+            linked_savings_account=savings, status='active',
+            created_by=self.admin_user,
+        )
+        _process_fd_maturity(self.head_office, date(2024, 6, 1), self.admin_user)
+        je = JournalEntry.objects.filter(reference_type='fd_maturity').first()
+        self.assertIsNotNone(je)
+        self.assertTrue(je.is_posted)
+
+    def test_fd_not_matured_before_date(self):
+        """FD with maturity_date in the future is not processed."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-FD03', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('10000'), interest_rate=Decimal('4'),
+        )
+        FixedDeposit.objects.create(
+            member=self.member1, branch=self.head_office,
+            fd_no='FD-003', deposit_amount=Decimal('50000'),
+            interest_rate=Decimal('7'), start_date=date(2024, 1, 1),
+            maturity_date=date(2025, 1, 1), tenure_days=366,
+            maturity_amount=Decimal('53500'), gl_head=self.fd_gl,
+            linked_savings_account=savings, status='active',
+            created_by=self.admin_user,
+        )
+        result = _process_fd_maturity(self.head_office, date(2024, 6, 15), self.admin_user)
+        self.assertEqual(result['count'], 0)
+
+    def test_fd_maturity_creates_account_transaction(self):
+        """FD maturity creates AccountTransaction for savings history."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-FD04', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('10000'), interest_rate=Decimal('4'),
+        )
+        FixedDeposit.objects.create(
+            member=self.member1, branch=self.head_office,
+            fd_no='FD-004', deposit_amount=Decimal('50000'),
+            interest_rate=Decimal('7'), start_date=date(2023, 6, 15),
+            maturity_date=date(2024, 6, 15), tenure_days=366,
+            maturity_amount=Decimal('53500'), gl_head=self.fd_gl,
+            linked_savings_account=savings, status='active',
+            created_by=self.admin_user,
+        )
+        _process_fd_maturity(self.head_office, date(2024, 6, 15), self.admin_user)
+        txn = AccountTransaction.objects.filter(
+            account=savings, narration__icontains='FD maturity',
+        ).first()
+        self.assertIsNotNone(txn)
+        self.assertEqual(txn.amount, Decimal('53500'))
+        self.assertEqual(txn.txn_type, 'deposit')
+
+    def test_fd_maturity_in_day_end(self):
+        """FD maturity runs as part of day-end procedure."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-FD05', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('10000'), interest_rate=Decimal('4'),
+        )
+        FixedDeposit.objects.create(
+            member=self.member1, branch=self.head_office,
+            fd_no='FD-005', deposit_amount=Decimal('25000'),
+            interest_rate=Decimal('7'), start_date=date(2023, 6, 15),
+            maturity_date=date(2024, 6, 15), tenure_days=366,
+            maturity_amount=Decimal('26750'), gl_head=self.fd_gl,
+            linked_savings_account=savings, status='active',
+            created_by=self.admin_user,
+        )
+        begin_working_day(self.head_office, date(2024, 6, 15), self.admin_user)
+        log = run_day_end(self.head_office, self.admin_user)
+        period = getattr(log, '_period_result', {})
+        self.assertEqual(period.get('fd_matured'), 1)
+
+        fd = FixedDeposit.objects.get(fd_no='FD-005')
+        self.assertEqual(fd.status, 'matured')
+
+
+class RDMaturityTests(BaseTestCase):
+    """Tests for automatic RD maturity processing."""
+
+    def setUp(self):
+        super().setUp()
+        WorkingDay.objects.all().delete()
+        self._setup_coa()
+        FinancialYear.objects.create(
+            fy_code='2024-25',
+            start_date=date(2024, 4, 1),
+            end_date=date(2025, 3, 31),
+            is_current=True,
+        )
+
+    def _setup_coa(self):
+        self.rd_gl = ChartOfAccounts.objects.create(
+            code='2004', name='Recurring Deposits', account_group='liability',
+            related_table_name='recurring', is_system=True,
+        )
+        for code, name, group, related in [
+            ('1001', 'Cash', 'asset', 'general'),
+            ('2001', 'Savings Deposits', 'liability', 'saving'),
+            ('4001', 'Interest on Savings', 'expense', 'interest_paid'),
+            ('2008', 'Interest Payable', 'liability', 'interest_payable'),
+            ('1005', 'Interest Accrued on Loans', 'asset', 'interest_receivable'),
+            ('3001', 'Interest on Loans', 'income', 'interest_received'),
+            ('3003', 'Penal Interest', 'income', 'general'),
+        ]:
+            ChartOfAccounts.objects.create(
+                code=code, name=name, account_group=group,
+                related_table_name=related, is_system=True,
+            )
+
+    def _create_rd_with_installments(self, rd_no, savings, total_paid, num_installments=12):
+        rd = RecurringDeposit.objects.create(
+            member=self.member1, branch=self.head_office,
+            rd_no=rd_no, monthly_installment=Decimal('1000'),
+            interest_rate=Decimal('7'), start_date=date(2023, 6, 1),
+            maturity_date=date(2024, 6, 1), tenure_months=12,
+            maturity_amount=Decimal('12840'), gl_head=self.rd_gl,
+            linked_savings_account=savings, status='active',
+            created_by=self.admin_user,
+        )
+        per_inst = total_paid / num_installments
+        for i in range(1, num_installments + 1):
+            RDInstallment.objects.create(
+                rd=rd, installment_no=i,
+                due_date=date(2023, 6, 1) + timedelta(days=30 * (i - 1)),
+                amount=Decimal('1000'), paid_amount=per_inst,
+                status='paid', branch=self.head_office,
+            )
+        return rd
+
+    def test_rd_maturity_credits_savings(self):
+        """RD maturity credits maturity_amount to linked savings account."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-RD01', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('5000'), interest_rate=Decimal('4'),
+        )
+        rd = self._create_rd_with_installments('RD-001', savings, Decimal('12000'))
+        result = _process_rd_maturity(self.head_office, date(2024, 6, 1), self.admin_user)
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(result['total'], Decimal('12840'))
+
+        savings.refresh_from_db()
+        self.assertEqual(savings.current_balance, Decimal('17840'))
+
+        rd.refresh_from_db()
+        self.assertEqual(rd.status, 'matured')
+
+    def test_rd_maturity_creates_journal_entry(self):
+        """RD maturity creates journal entry with reference_type='rd_maturity'."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-RD02', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('5000'), interest_rate=Decimal('4'),
+        )
+        self._create_rd_with_installments('RD-002', savings, Decimal('12000'))
+        _process_rd_maturity(self.head_office, date(2024, 6, 1), self.admin_user)
+        je = JournalEntry.objects.filter(reference_type='rd_maturity').first()
+        self.assertIsNotNone(je)
+        self.assertTrue(je.is_posted)
+
+    def test_rd_not_matured_before_date(self):
+        """RD with maturity_date in the future is not processed."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-RD03', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('5000'), interest_rate=Decimal('4'),
+        )
+        self._create_rd_with_installments('RD-003', savings, Decimal('12000'))
+        rd = RecurringDeposit.objects.get(rd_no='RD-003')
+        rd.maturity_date = date(2025, 6, 1)
+        rd.save(update_fields=['maturity_date'])
+
+        result = _process_rd_maturity(self.head_office, date(2024, 6, 15), self.admin_user)
+        self.assertEqual(result['count'], 0)
+
+    def test_rd_maturity_in_day_end(self):
+        """RD maturity runs as part of day-end procedure."""
+        savings = SavingsAccount.objects.create(
+            member=self.member1, branch=self.head_office,
+            account_no='SA-RD04', account_type='savings',
+            opening_date=date(2024, 1, 1), status='active',
+            current_balance=Decimal('5000'), interest_rate=Decimal('4'),
+        )
+        self._create_rd_with_installments('RD-004', savings, Decimal('12000'))
+        begin_working_day(self.head_office, date(2024, 6, 15), self.admin_user)
+        log = run_day_end(self.head_office, self.admin_user)
+        period = getattr(log, '_period_result', {})
+        self.assertEqual(period.get('rd_matured'), 1)
+
+        rd = RecurringDeposit.objects.get(rd_no='RD-004')
+        self.assertEqual(rd.status, 'matured')

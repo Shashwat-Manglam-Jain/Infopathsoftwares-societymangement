@@ -165,6 +165,7 @@ class JournalEntry(models.Model):
     SYSTEM_REFERENCE_TYPES = frozenset(
         [
             'savings_txn',
+            'interest_accrual',
             'interest_posting',
             'loan_disbursement',
             'emi_payment',

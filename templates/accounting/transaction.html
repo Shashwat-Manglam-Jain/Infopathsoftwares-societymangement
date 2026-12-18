@@ -142,6 +142,8 @@
                                                         <span class="font-medium" x-text="r.number"></span>
                                                         <span class="text-gray-500" x-text="' — ' + r.name"></span>
                                                         <span class="text-xs text-gray-400 block" x-text="'Bal: ₹' + parseFloat(r.balance).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                                                        <span x-show="r.accrued_interest && parseFloat(r.accrued_interest) > 0" class="text-xs text-amber-600 block" x-text="'Accrued Int: ₹' + parseFloat(r.accrued_interest || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                                                        <span x-show="r.outstanding_interest && parseFloat(r.outstanding_interest) > 0" class="text-xs text-red-500 block" x-text="'O/S Interest: ₹' + parseFloat(r.outstanding_interest || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                                                     </button>
                                                 </template>
                                             </div>
@@ -383,7 +385,14 @@ function transactionForm() {
         async selectAccount(idx, result) {
             const line = this.lines[idx];
             line.account_number = result.number;
-            line.accountName = `${result.name} — Bal: ₹${parseFloat(result.balance).toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+            let nameStr = `${result.name} — Bal: ₹${parseFloat(result.balance).toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+            if (result.accrued_interest && parseFloat(result.accrued_interest) > 0) {
+                nameStr += ` | Accrued Int: ₹${parseFloat(result.accrued_interest).toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+            }
+            if (result.outstanding_interest && parseFloat(result.outstanding_interest) > 0) {
+                nameStr += ` | O/S Int: ₹${parseFloat(result.outstanding_interest).toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+            }
+            line.accountName = nameStr;
             line.showResults = false;
             line.searchResults = [];
             const headObj = GL_HEADS.find(h => h.id === line.gl_id);

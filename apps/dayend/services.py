@@ -102,14 +102,24 @@ def run_day_end(branch, user):
     try:
         with transaction.atomic():
             wd = WorkingDay.objects.select_for_update().get(branch=branch)
-            log.savings_interest_accrued_count = _accrue_savings_interest(branch, processing_date)
-            log.loan_interest_accrued_count = _accrue_loan_interest(branch, processing_date)
+            log.savings_interest_accrued_count = _accrue_savings_interest(branch, processing_date, user)
+            log.loan_interest_accrued_count = _accrue_loan_interest(branch, processing_date, user)
             log.loans_marked_overdue_count = _mark_overdue_loans(branch, processing_date)
             log.loans_marked_npa_count = _mark_npa_loans(branch, processing_date)
             log.cashbook_entries_posted = _auto_cashbook_posting(branch, processing_date, user)
 
+            period_result = _auto_period_end(branch, processing_date, user)
+
+            fd_result = _process_fd_maturity(branch, processing_date, user)
+            rd_result = _process_rd_maturity(branch, processing_date, user)
+            period_result['fd_matured'] = fd_result['count']
+            period_result['fd_matured_total'] = fd_result['total']
+            period_result['rd_matured'] = rd_result['count']
+            period_result['rd_matured_total'] = rd_result['total']
+
             log.status = 'completed'
             log.completed_at = timezone.now()
+            log._period_result = period_result
             log.save()
 
             wd.day_end_completed = True
@@ -128,10 +138,12 @@ def run_day_end(branch, user):
 
 @transaction.atomic
 def rollback_day_end(branch, processing_date, user):
-    """Roll back day-end flag to allow more transactions (Day End Flag Correction)."""
+    """Roll back day-end: reverse interest accrual, journal entries, and reopen the day."""
     log = DayEndLog.objects.filter(branch=branch, processing_date=processing_date, status='completed').first()
     if not log:
         raise ValueError(f'No completed Day End found for {processing_date}.')
+
+    _reverse_interest_accrual(branch, processing_date, user)
 
     log.status = 'rolled_back'
     log.save()
@@ -144,6 +156,52 @@ def rollback_day_end(branch, processing_date, user):
     wd.save()
 
     return log
+
+
+def _reverse_interest_accrual(branch, processing_date, user):
+    """Undo daily interest accrual for a rolled-back day-end.
+
+    Only reverses daily accrual (reference_type='interest_accrual').
+    Period-end interest posting (monthly/quarterly/yearly) is NOT reversed.
+    """
+    import calendar
+    from datetime import timedelta
+
+    from apps.accounting.models import JournalEntry
+    from apps.accounting.services import reverse_journal_entry
+    from apps.loans.models import LoanAccount
+    from apps.savings.models import SavingsAccount
+
+    accrual_entries = JournalEntry.objects.filter(
+        branch=branch,
+        entry_date=processing_date,
+        reference_type='interest_accrual',
+        is_posted=True,
+        is_reversed=False,
+    )
+    for entry in accrual_entries:
+        reverse_journal_entry(entry, user)
+
+    days_in_year = Decimal('366' if calendar.isleap(processing_date.year) else '365')
+    prev_date = processing_date - timedelta(days=1)
+
+    for account in SavingsAccount.objects.filter(
+        branch=branch, status='active', last_interest_calculated_date=processing_date
+    ):
+        daily_rate = account.interest_rate / (Decimal('100') * days_in_year)
+        daily_interest = (account.current_balance * daily_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        account.accrued_interest = max((account.accrued_interest or Decimal('0')) - daily_interest, Decimal('0'))
+        account.last_interest_calculated_date = prev_date
+        account.save(update_fields=['accrued_interest', 'last_interest_calculated_date'])
+
+    for loan in LoanAccount.objects.filter(
+        branch=branch, status__in=['disbursed', 'npa'], last_interest_calculated_date=processing_date
+    ):
+        daily_rate = loan.interest_rate / days_in_year / Decimal('100')
+        daily_interest = (loan.outstanding_principal * daily_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        loan.outstanding_interest = max(loan.outstanding_interest - daily_interest, Decimal('0'))
+        loan.last_interest_calculated_date = prev_date
+        loan.save(update_fields=['outstanding_interest', 'last_interest_calculated_date'])
 
 
 def run_month_end(branch, month_date, user):
@@ -351,40 +409,176 @@ def run_year_end(branch, financial_year, user):
         raise
 
 
-def _accrue_savings_interest(branch, processing_date):
+def _accrue_savings_interest(branch, processing_date, user):
     import calendar
 
+    from apps.accounting.services import create_journal_entry
     from apps.savings.models import SavingsAccount
 
     count = 0
+    total_interest = Decimal('0')
     days_in_year = Decimal('366' if calendar.isleap(processing_date.year) else '365')
-    accounts = SavingsAccount.objects.filter(branch=branch, status='active', interest_rate__gt=0, current_balance__gt=0)
+    accounts = SavingsAccount.objects.filter(
+        branch=branch, status='active', interest_rate__gt=0, current_balance__gt=0,
+    ).exclude(last_interest_calculated_date=processing_date)
     for account in accounts:
         daily_rate = account.interest_rate / (Decimal('100') * days_in_year)
         daily_interest = (account.current_balance * daily_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
         account.accrued_interest = (account.accrued_interest or Decimal('0')) + daily_interest
         account.last_interest_calculated_date = processing_date
         account.save(update_fields=['accrued_interest', 'last_interest_calculated_date'])
+        total_interest += daily_interest
         count += 1
+
+    if total_interest > 0:
+        from apps.accounting.models import ChartOfAccounts
+
+        if ChartOfAccounts.objects.filter(code='4001', is_active=True).exists() and ChartOfAccounts.objects.filter(
+            code='2008', is_active=True
+        ).exists():
+            create_journal_entry(
+                entry_date=processing_date,
+                voucher_type='journal',
+                branch=branch,
+                narration=f'Daily savings interest accrual — {count} accounts, {processing_date}',
+                lines=[
+                    {'account_code': '4001', 'debit': total_interest, 'credit': Decimal('0')},
+                    {'account_code': '2008', 'debit': Decimal('0'), 'credit': total_interest},
+                ],
+                user=user,
+                reference_type='interest_accrual',
+                is_posted=True,
+            )
     return count
 
 
-def _accrue_loan_interest(branch, processing_date):
+def _accrue_loan_interest(branch, processing_date, user):
     import calendar
 
+    from apps.accounting.services import create_journal_entry
     from apps.loans.models import LoanAccount
 
     count = 0
+    total_interest = Decimal('0')
     days_in_year = Decimal('366' if calendar.isleap(processing_date.year) else '365')
-    loans = LoanAccount.objects.filter(branch=branch, status__in=['disbursed', 'npa'], outstanding_principal__gt=0)
+    loans = LoanAccount.objects.filter(
+        branch=branch, status__in=['disbursed', 'npa'], outstanding_principal__gt=0,
+    ).exclude(last_interest_calculated_date=processing_date)
     for loan in loans:
         daily_rate = loan.interest_rate / days_in_year / Decimal('100')
         daily_interest = (loan.outstanding_principal * daily_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
         loan.outstanding_interest += daily_interest
         loan.last_interest_calculated_date = processing_date
         loan.save(update_fields=['outstanding_interest', 'last_interest_calculated_date'])
+        total_interest += daily_interest
         count += 1
+
+    if total_interest > 0:
+        from apps.accounting.models import ChartOfAccounts
+
+        if ChartOfAccounts.objects.filter(code='1005', is_active=True).exists() and ChartOfAccounts.objects.filter(
+            code='3001', is_active=True
+        ).exists():
+            create_journal_entry(
+                entry_date=processing_date,
+                voucher_type='journal',
+                branch=branch,
+                narration=f'Daily loan interest accrual — {count} loans, {processing_date}',
+                lines=[
+                    {'account_code': '1005', 'debit': total_interest, 'credit': Decimal('0')},
+                    {'account_code': '3001', 'debit': Decimal('0'), 'credit': total_interest},
+                ],
+                user=user,
+                reference_type='interest_accrual',
+                is_posted=True,
+            )
     return count
+
+
+def _auto_period_end(branch, processing_date, user):
+    """Auto-trigger month-end, quarter-end, and year-end on appropriate dates.
+
+    Interest posting is frequency-aware:
+    - Month-end: posts interest for accounts with interest_posting_frequency='monthly'
+    - Quarter-end: posts interest for accounts with interest_posting_frequency='quarterly'
+    - Year-end: posts interest for accounts with interest_posting_frequency='yearly'
+
+    Returns a dict of what was auto-triggered for the UI summary dialog.
+    """
+    import calendar
+    import logging
+
+    logger = logging.getLogger(__name__)
+    result = {
+        'month_end': False,
+        'quarter_end': False,
+        'year_end': False,
+        'monthly_interest': Decimal('0'),
+        'monthly_interest_count': 0,
+        'quarterly_interest': Decimal('0'),
+        'quarterly_interest_count': 0,
+        'yearly_interest': Decimal('0'),
+        'yearly_interest_count': 0,
+    }
+
+    last_day = calendar.monthrange(processing_date.year, processing_date.month)[1]
+    is_month_end = processing_date.day == last_day
+
+    quarter_end_months = {6, 9, 12, 3}
+    is_quarter_end = is_month_end and processing_date.month in quarter_end_months
+
+    if is_month_end:
+        month_date = processing_date.replace(day=1)
+        if not MonthEndLog.objects.filter(branch=branch, month=month_date, status='completed').exists():
+            try:
+                run_month_end(branch, month_date, user)
+                result['month_end'] = True
+                logger.info('Auto month-end completed for %s on %s', branch.branch_name, month_date)
+            except ValueError:
+                pass
+
+        try:
+            mr = _post_savings_interest(branch, processing_date, 'monthly', user)
+            if mr['accounts_count']:
+                result['monthly_interest'] = mr['total_interest']
+                result['monthly_interest_count'] = mr['accounts_count']
+                logger.info('Monthly interest posted for %s on %s', branch.branch_name, processing_date)
+        except ValueError:
+            pass
+
+    if is_quarter_end:
+        try:
+            qr = _post_savings_interest(branch, processing_date, 'quarterly', user)
+            if qr['accounts_count']:
+                result['quarter_end'] = True
+                result['quarterly_interest'] = qr['total_interest']
+                result['quarterly_interest_count'] = qr['accounts_count']
+                logger.info('Quarterly interest posted for %s on %s', branch.branch_name, processing_date)
+        except ValueError:
+            pass
+
+    from .models import FinancialYear
+
+    fy = FinancialYear.objects.filter(is_current=True, is_closed=False).first()
+    if fy and processing_date == fy.end_date:
+        try:
+            yr = _post_savings_interest(branch, processing_date, 'yearly', user)
+            if yr['accounts_count']:
+                result['yearly_interest'] = yr['total_interest']
+                result['yearly_interest_count'] = yr['accounts_count']
+                logger.info('Yearly interest posted for %s on %s', branch.branch_name, processing_date)
+        except ValueError:
+            pass
+
+        if not YearEndLog.objects.filter(financial_year=fy, branch=branch, status='completed').exists():
+            try:
+                run_year_end(branch, fy, user)
+                result['year_end'] = True
+                logger.info('Auto year-end completed for %s FY %s', branch.branch_name, fy.fy_code)
+            except ValueError:
+                pass
+
+    return result
 
 
 def _mark_overdue_loans(branch, processing_date):
@@ -538,3 +732,213 @@ def _auto_cashbook_posting(branch, processing_date, user):
     )
 
     return entries_count
+
+
+def _post_savings_interest(branch, posting_date, frequency, user):
+    """Credit accrued interest to savings accounts matching the given posting frequency.
+
+    frequency: 'monthly', 'quarterly', or 'yearly'
+    Debits Interest Payable (2008), Credits Savings Deposits (2001).
+    Creates AccountTransaction per account so interest appears in history.
+    """
+    from apps.accounting.models import ChartOfAccounts
+    from apps.accounting.services import create_journal_entry
+    from apps.savings.models import AccountTransaction, SavingsAccount
+
+    if not ChartOfAccounts.objects.filter(code='2008', is_active=True).exists():
+        raise ValueError('GL head 2008 (Interest Payable on Deposits) not found.')
+    if not ChartOfAccounts.objects.filter(code='2001', is_active=True).exists():
+        raise ValueError('GL head 2001 (Savings Deposits) not found.')
+
+    accounts = SavingsAccount.objects.filter(
+        branch=branch,
+        status='active',
+        accrued_interest__gt=0,
+        interest_posting_frequency=frequency,
+    )
+    total_posted = Decimal('0')
+    count = 0
+    posted_accounts = []
+    for account in accounts:
+        interest = account.accrued_interest
+        account.current_balance += interest
+        account.accrued_interest = Decimal('0')
+        account.last_interest_posted_date = posting_date
+        account.save(update_fields=['current_balance', 'accrued_interest', 'last_interest_posted_date'])
+        posted_accounts.append((account, interest))
+        total_posted += interest
+        count += 1
+
+    voucher_no = ''
+    if total_posted > 0:
+        label = frequency.title()
+        je = create_journal_entry(
+            entry_date=posting_date,
+            voucher_type='journal',
+            branch=branch,
+            narration=f'{label} interest posting — {count} savings accounts, total ₹{total_posted}',
+            lines=[
+                {'account_code': '2008', 'debit': total_posted, 'credit': Decimal('0')},
+                {'account_code': '2001', 'debit': Decimal('0'), 'credit': total_posted},
+            ],
+            user=user,
+            reference_type='interest_posting',
+            is_posted=True,
+        )
+        voucher_no = je.voucher_no
+
+    for account, interest in posted_accounts:
+        AccountTransaction.objects.create(
+            account=account,
+            txn_type='interest_credit',
+            amount=interest,
+            running_balance=account.current_balance,
+            branch=branch,
+            narration=f'{frequency.title()} interest posting — {posting_date}',
+            voucher_no=voucher_no,
+            txn_date=posting_date,
+            value_date=posting_date,
+            created_by=user,
+        )
+
+    return {'accounts_count': count, 'total_interest': total_posted}
+
+
+def run_quarter_end(branch, quarter_end_date, user):
+    """Manual quarter-end: post interest for quarterly-frequency accounts."""
+    return _post_savings_interest(branch, quarter_end_date, 'quarterly', user)
+
+
+def _process_fd_maturity(branch, processing_date, user):
+    """Auto-process matured FDs: credit maturity amount to linked savings account."""
+    from apps.accounting.services import create_journal_entry
+    from apps.deposits.models import FixedDeposit
+    from apps.savings.models import AccountTransaction, SavingsAccount
+
+    matured_fds = FixedDeposit.objects.filter(
+        branch=branch,
+        status='active',
+        maturity_date__lte=processing_date,
+    ).select_related('linked_savings_account', 'transfer_to_account', 'gl_head', 'member')
+
+    count = 0
+    total_maturity = Decimal('0')
+
+    for fd in matured_fds:
+        target_account = fd.transfer_to_account or fd.linked_savings_account
+        if not target_account or not fd.gl_head:
+            continue
+
+        interest_earned = fd.maturity_amount - fd.deposit_amount
+
+        lines = [
+            {'account_code': fd.gl_head.code, 'debit': fd.deposit_amount, 'credit': Decimal('0')},
+        ]
+        if interest_earned > 0:
+            lines.append({'account_code': '4001', 'debit': interest_earned, 'credit': Decimal('0')})
+        lines.append({'account_code': '2001', 'debit': Decimal('0'), 'credit': fd.maturity_amount})
+
+        je = create_journal_entry(
+            entry_date=processing_date,
+            voucher_type='journal',
+            branch=branch,
+            narration=f'FD maturity {fd.fd_no} — {fd.member.name}, ₹{fd.maturity_amount}',
+            lines=lines,
+            user=user,
+            reference_type='fd_maturity',
+            is_posted=True,
+        )
+
+        savings = SavingsAccount.objects.select_for_update().get(pk=target_account.pk)
+        savings.current_balance += fd.maturity_amount
+        savings.save(update_fields=['current_balance'])
+
+        AccountTransaction.objects.create(
+            account=savings,
+            txn_type='deposit',
+            amount=fd.maturity_amount,
+            running_balance=savings.current_balance,
+            branch=branch,
+            narration=f'FD maturity credit {fd.fd_no}',
+            voucher_no=je.voucher_no,
+            txn_date=processing_date,
+            value_date=processing_date,
+            created_by=user,
+        )
+
+        fd.status = 'matured'
+        fd.accrued_interest = interest_earned
+        fd.save(update_fields=['status', 'accrued_interest'])
+
+        total_maturity += fd.maturity_amount
+        count += 1
+
+    return {'count': count, 'total': total_maturity}
+
+
+def _process_rd_maturity(branch, processing_date, user):
+    """Auto-process matured RDs: credit maturity amount to linked savings account."""
+    from apps.accounting.services import create_journal_entry
+    from apps.deposits.models import RecurringDeposit
+    from apps.savings.models import AccountTransaction, SavingsAccount
+
+    matured_rds = RecurringDeposit.objects.filter(
+        branch=branch,
+        status='active',
+        maturity_date__lte=processing_date,
+    ).select_related('linked_savings_account', 'gl_head', 'member')
+
+    count = 0
+    total_maturity = Decimal('0')
+
+    for rd in matured_rds:
+        if not rd.linked_savings_account or not rd.gl_head:
+            continue
+
+        total_paid = rd.installments.filter(status='paid').aggregate(
+            total=Sum('paid_amount', default=Decimal('0')),
+        )['total']
+        interest_earned = max(rd.maturity_amount - total_paid, Decimal('0'))
+
+        lines = [
+            {'account_code': rd.gl_head.code, 'debit': total_paid, 'credit': Decimal('0')},
+        ]
+        if interest_earned > 0:
+            lines.append({'account_code': '4001', 'debit': interest_earned, 'credit': Decimal('0')})
+        lines.append({'account_code': '2001', 'debit': Decimal('0'), 'credit': rd.maturity_amount})
+
+        je = create_journal_entry(
+            entry_date=processing_date,
+            voucher_type='journal',
+            branch=branch,
+            narration=f'RD maturity {rd.rd_no} — {rd.member.name}, ₹{rd.maturity_amount}',
+            lines=lines,
+            user=user,
+            reference_type='rd_maturity',
+            is_posted=True,
+        )
+
+        savings = SavingsAccount.objects.select_for_update().get(pk=rd.linked_savings_account.pk)
+        savings.current_balance += rd.maturity_amount
+        savings.save(update_fields=['current_balance'])
+
+        AccountTransaction.objects.create(
+            account=savings,
+            txn_type='deposit',
+            amount=rd.maturity_amount,
+            running_balance=savings.current_balance,
+            branch=branch,
+            narration=f'RD maturity credit {rd.rd_no}',
+            voucher_no=je.voucher_no,
+            txn_date=processing_date,
+            value_date=processing_date,
+            created_by=user,
+        )
+
+        rd.status = 'matured'
+        rd.save(update_fields=['status'])
+
+        total_maturity += rd.maturity_amount
+        count += 1
+
+    return {'count': count, 'total': total_maturity}

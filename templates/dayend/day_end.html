@@ -71,10 +71,10 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
             <p class="text-xs font-semibold text-gray-900 mb-1">Run Day End</p>
             <p class="text-xs text-gray-500 mb-2">Post cashbook, accrue interest, mark overdue.</p>
-            <form method="post" action="{% url 'dayend:run_dayend' %}">
+            <form method="post" action="{% url 'dayend:run_dayend' %}"
+                  onsubmit="return confirm('Run Day End?\n\nThis will:\n• Calculate daily interest on savings & loans\n• Create journal entries for interest\n• Mark overdue EMIs & NPA loans\n• Post cashbook summary\n• Auto-run Month/Quarter/Year End if applicable\n• Auto-process matured FD/RD deposits\n\nDay will be closed after this.')">
                 {% csrf_token %}
-                <button type="submit" class="w-full px-3 py-1.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700"
-                        onclick="return confirm('Run Day End? This will close today\'s transactions.')">Run Day End</button>
+                <button type="submit" class="w-full px-3 py-1.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700">Run Day End</button>
             </form>
         </div>
 
@@ -82,13 +82,13 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
             <p class="text-xs font-semibold text-gray-900 mb-1">Day End Rollback</p>
             <p class="text-xs text-gray-500 mb-2">Undo a day end and re-open the day.</p>
-            <form method="post" action="{% url 'dayend:rollback' %}">
+            <form method="post" action="{% url 'dayend:rollback' %}"
+                  onsubmit="return confirm('Rollback Day End?\n\nThis will:\n• Reverse daily interest accrual (savings & loans)\n• Reverse daily accrual journal entries\n• Re-open the day for corrections\n\nNote: Monthly/Quarterly/Yearly interest posting will NOT be reversed.\n\nYou can re-run Day End after making changes.')">
                 {% csrf_token %}
                 <div class="w-full rounded border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm mb-2 text-gray-700 font-medium">
                     {% if last_completed_date %}{{ last_completed_date|date:"d M Y" }}{% else %}—{% endif %}
                 </div>
-                <button type="submit" class="w-full px-3 py-1.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700"
-                        onclick="return confirm('Rollback Day End? This will re-open the day.')" {% if not last_completed_date %}disabled{% endif %}>Rollback</button>
+                <button type="submit" class="w-full px-3 py-1.5 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700" {% if not last_completed_date %}disabled{% endif %}>Rollback</button>
             </form>
         </div>
 
@@ -113,6 +113,17 @@
             </form>
         </div>
 
+        <!-- Quarter End -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
+            <p class="text-xs font-semibold text-gray-900 mb-1">Quarter End</p>
+            <p class="text-xs text-gray-500 mb-2">Post interest for quarterly-frequency savings accounts.</p>
+            <form method="post" action="{% url 'dayend:quarter_end' %}"
+                  onsubmit="return confirm('Post quarterly interest?\n\nThis will credit accrued interest to savings accounts with quarterly posting frequency.\n\nNote: Monthly and yearly accounts are posted at their own period-end.')">
+                {% csrf_token %}
+                <button type="submit" class="w-full px-3 py-1.5 bg-teal-600 text-white text-sm font-medium rounded-lg hover:bg-teal-700">Run Quarter End</button>
+            </form>
+        </div>
+
         <!-- Year End -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
             <p class="text-xs font-semibold text-gray-900 mb-1">Year End</p>
@@ -124,13 +135,30 @@
             </form>
         </div>
 
-        <!-- Interest Info -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3">
-            <p class="text-xs font-semibold text-gray-900 mb-1">Interest</p>
-            <p class="text-xs text-gray-500 mb-2">Interest is calculated &amp; posted automatically during Day End.</p>
-            <div class="flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-200 rounded-lg">
-                <svg class="h-4 w-4 text-green-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                <span class="text-xs font-medium text-green-800">Automatic — no manual action needed</span>
+        <!-- Interest & Maturity Info -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-4 py-3 lg:col-span-2">
+            <p class="text-xs font-semibold text-gray-900 mb-1">Automatic Interest & Maturity</p>
+            <p class="text-xs text-gray-500 mb-2">All calculations run automatically during Day End:</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-green-50 border border-green-200 rounded-lg">
+                    <svg class="h-3.5 w-3.5 text-green-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span class="text-xs text-green-800"><strong>Monthly</strong> → credited on last day of month</span>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-teal-50 border border-teal-200 rounded-lg">
+                    <svg class="h-3.5 w-3.5 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span class="text-xs text-teal-800"><strong>Quarterly</strong> → Jun 30, Sep 30, Dec 31, Mar 31</span>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg">
+                    <svg class="h-3.5 w-3.5 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span class="text-xs text-blue-800"><strong>Yearly</strong> → on FY end date</span>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-purple-50 border border-purple-200 rounded-lg">
+                    <svg class="h-3.5 w-3.5 text-purple-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span class="text-xs text-purple-800"><strong>FD/RD Maturity</strong> → auto-credited to savings on maturity date</span>
+                </div>
+            </div>
+            <div class="mt-2 px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-lg">
+                <span class="text-xs text-amber-800"><strong>Rollback:</strong> Only reverses daily interest accrual. Monthly/Quarterly/Yearly posting and FD/RD maturity are permanent.</span>
             </div>
         </div>
     </div>
