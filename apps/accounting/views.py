@@ -1854,11 +1854,7 @@ def account_history(request):
             reps = LoanRepayment.objects.filter(loan=loan).order_by('-payment_date')[:50]
             for r in reps:
                 interest_amt = r.interest_adjusted or Decimal('0')
-                narr = (
-                    f'EMI #{r.installment_no}'
-                    if hasattr(r, 'installment_no') and r.installment_no
-                    else 'Repayment'
-                )
+                narr = f'EMI #{r.installment_no}' if hasattr(r, 'installment_no') and r.installment_no else 'Repayment'
                 if interest_amt:
                     narr += f' (Int: ₹{interest_amt})'
                 raw_rows.append(
@@ -1914,13 +1910,17 @@ def account_history(request):
     if not raw_rows:
         from apps.accounting.models import JournalLine
 
-        base_qs = JournalLine.objects.filter(
-            gl_account=head,
-            journal_entry__is_reversed=False,
-            journal_entry__is_rejected=False,
-        ).exclude(
-            journal_entry__reference_type='interest_accrual',
-        ).select_related('journal_entry')
+        base_qs = (
+            JournalLine.objects.filter(
+                gl_account=head,
+                journal_entry__is_reversed=False,
+                journal_entry__is_rejected=False,
+            )
+            .exclude(
+                journal_entry__reference_type='interest_accrual',
+            )
+            .select_related('journal_entry')
+        )
 
         recent = base_qs.filter(account_number=account_no).order_by(
             '-journal_entry__entry_date', '-journal_entry__created_at'

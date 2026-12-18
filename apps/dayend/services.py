@@ -419,7 +419,10 @@ def _accrue_savings_interest(branch, processing_date, user):
     total_interest = Decimal('0')
     days_in_year = Decimal('366' if calendar.isleap(processing_date.year) else '365')
     accounts = SavingsAccount.objects.filter(
-        branch=branch, status='active', interest_rate__gt=0, current_balance__gt=0,
+        branch=branch,
+        status='active',
+        interest_rate__gt=0,
+        current_balance__gt=0,
     ).exclude(last_interest_calculated_date=processing_date)
     for account in accounts:
         daily_rate = account.interest_rate / (Decimal('100') * days_in_year)
@@ -433,9 +436,10 @@ def _accrue_savings_interest(branch, processing_date, user):
     if total_interest > 0:
         from apps.accounting.models import ChartOfAccounts
 
-        if ChartOfAccounts.objects.filter(code='4001', is_active=True).exists() and ChartOfAccounts.objects.filter(
-            code='2008', is_active=True
-        ).exists():
+        if (
+            ChartOfAccounts.objects.filter(code='4001', is_active=True).exists()
+            and ChartOfAccounts.objects.filter(code='2008', is_active=True).exists()
+        ):
             create_journal_entry(
                 entry_date=processing_date,
                 voucher_type='journal',
@@ -462,7 +466,9 @@ def _accrue_loan_interest(branch, processing_date, user):
     total_interest = Decimal('0')
     days_in_year = Decimal('366' if calendar.isleap(processing_date.year) else '365')
     loans = LoanAccount.objects.filter(
-        branch=branch, status__in=['disbursed', 'npa'], outstanding_principal__gt=0,
+        branch=branch,
+        status__in=['disbursed', 'npa'],
+        outstanding_principal__gt=0,
     ).exclude(last_interest_calculated_date=processing_date)
     for loan in loans:
         daily_rate = loan.interest_rate / days_in_year / Decimal('100')
@@ -476,9 +482,10 @@ def _accrue_loan_interest(branch, processing_date, user):
     if total_interest > 0:
         from apps.accounting.models import ChartOfAccounts
 
-        if ChartOfAccounts.objects.filter(code='1005', is_active=True).exists() and ChartOfAccounts.objects.filter(
-            code='3001', is_active=True
-        ).exists():
+        if (
+            ChartOfAccounts.objects.filter(code='1005', is_active=True).exists()
+            and ChartOfAccounts.objects.filter(code='3001', is_active=True).exists()
+        ):
             create_journal_entry(
                 entry_date=processing_date,
                 voucher_type='journal',
