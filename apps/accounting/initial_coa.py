@@ -124,6 +124,11 @@ DEFAULT_CHART_OF_ACCOUNTS = [
         'allow_txn': False, 'order': 130,
     },
     {
+        'code': 'S009A', 'name': 'FD/RD Investment Accounts', 'group': 'asset', 'type': 'other',
+        'parent': 'S009', 'related': 'group', 'report': 'balance_sheet',
+        'allow_txn': False, 'order': 131,
+    },
+    {
         'code': 'S060', 'name': 'Interest Receivable on Bank FD', 'group': 'asset', 'type': 'other',
         'parent': 'S006', 'related': 'interest_receivable', 'report': 'balance_sheet', 'order': 135,
     },
