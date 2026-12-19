@@ -18,8 +18,7 @@ def fix_head_data(apps, schema_editor):
 
     # ── Assets: Move bank SB/CA/OD accounts → S003 (Bank Accounts) ──
     move(
-        ['S019', 'S020', 'S021', 'S022', 'S023', 'S047', 'S051',
-         'S053', 'S055', 'S057', 'S059', 'S065', 'S069'],
+        ['S019', 'S020', 'S021', 'S022', 'S023', 'S047', 'S051', 'S053', 'S055', 'S057', 'S059', 'S065', 'S069'],
         'S003',
     )
 
@@ -40,8 +39,7 @@ def fix_head_data(apps, schema_editor):
             },
         )
         COA.objects.filter(
-            code__in=['S024', 'S026', 'S029', 'S048', 'S049', 'S054',
-                      'S058', 'S063', 'S064', 'S066', 'S067'],
+            code__in=['S024', 'S026', 'S029', 'S048', 'S049', 'S054', 'S058', 'S063', 'S064', 'S066', 'S067'],
         ).update(parent=fd_group)
 
     # ── Assets: Move FIXED ASSET group → S004 (Fixed Assets) ──
@@ -55,7 +53,8 @@ def fix_head_data(apps, schema_editor):
 
     # ── Assets: Deactivate VISUAL tree remnants (may have journal lines) ──
     COA.objects.filter(code__in=['A001', 'B000', 'B001']).update(
-        is_active=False, parent=None,
+        is_active=False,
+        parent=None,
     )
 
     # ── Liabilities: Move P&L and Dividend groups → L500 (Capital & Reserves) ──
