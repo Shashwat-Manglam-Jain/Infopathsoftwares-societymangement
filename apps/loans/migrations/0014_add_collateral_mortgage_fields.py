@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('loans', '0013_make_loan_product_optional'),
     ]
@@ -53,7 +52,17 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='loancollateral',
             name='collateral_type',
-            field=models.CharField(choices=[('gold', 'Gold'), ('property', 'Property'), ('fd', 'Fixed Deposit'), ('vehicle', 'Vehicle'), ('lic', 'LIC Policy'), ('other', 'Other')], max_length=15),
+            field=models.CharField(
+                choices=[
+                    ('gold', 'Gold'),
+                    ('property', 'Property'),
+                    ('fd', 'Fixed Deposit'),
+                    ('vehicle', 'Vehicle'),
+                    ('lic', 'LIC Policy'),
+                    ('other', 'Other'),
+                ],
+                max_length=15,
+            ),
         ),
         migrations.AlterField(
             model_name='loancollateral',

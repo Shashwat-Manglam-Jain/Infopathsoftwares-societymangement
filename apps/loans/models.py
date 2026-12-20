@@ -213,11 +213,7 @@ class LoanAccount(models.Model):
         allow_multiple = False
         if self.loan_product:
             allow_multiple = self.loan_product.allow_multiple
-        if (
-            self.member_id
-            and not allow_multiple
-            and self.status in ('applied', 'approved', 'disbursed')
-        ):
+        if self.member_id and not allow_multiple and self.status in ('applied', 'approved', 'disbursed'):
             qs = LoanAccount.objects.filter(
                 member=self.member,
                 status__in=['applied', 'approved', 'disbursed', 'npa'],
@@ -230,8 +226,7 @@ class LoanAccount(models.Model):
                 qs = qs.exclude(pk=self.pk)
             if qs.exists():
                 raise ValidationError(
-                    'Customer already has an active loan under this head. '
-                    'Close existing loan before opening a new one.'
+                    'Customer already has an active loan under this head. Close existing loan before opening a new one.'
                 )
 
 

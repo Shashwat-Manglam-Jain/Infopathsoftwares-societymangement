@@ -35,7 +35,9 @@ class LoanApplicationForm(forms.ModelForm):
         from apps.shares.models import ShareHolding
 
         self.fields['gl_head'].queryset = ChartOfAccounts.objects.filter(
-            related_table_name='loan', is_active=True, allow_transactions=True,
+            related_table_name='loan',
+            is_active=True,
+            allow_transactions=True,
         ).order_by('display_order', 'name')
         self.fields['gl_head'].label = 'Loan Head'
 

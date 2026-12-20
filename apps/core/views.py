@@ -160,9 +160,7 @@ def data_import(request):
             return redirect('core:data_import')
 
         task_id = uuid.uuid4().hex
-        cache.set(
-            f'import_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting import...'}, IMPORT_CACHE_TTL
-        )
+        cache.set(f'import_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting import...'}, IMPORT_CACHE_TTL)
         thread = threading.Thread(
             target=_run_import_in_thread,
             args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),

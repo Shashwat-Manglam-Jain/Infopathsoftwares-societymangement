@@ -247,23 +247,31 @@ def loan_apply(request):
     from apps.accounting.models import ChartOfAccounts, InterestMaster
 
     loan_heads = ChartOfAccounts.objects.filter(
-        related_table_name='loan', is_active=True, allow_transactions=True,
+        related_table_name='loan',
+        is_active=True,
+        allow_transactions=True,
     ).order_by('display_order', 'name')
 
-    heads_json = _json.dumps([
-        {
-            'id': h.pk,
-            'code': h.code,
-            'name': h.name,
-            'ac_code': h.account_code or '',
-            'interest_rate': str(
-                InterestMaster.objects.filter(
-                    account_head=h, is_active=True,
-                ).values_list('interest_rate', flat=True).first() or 0
-            ),
-        }
-        for h in loan_heads
-    ])
+    heads_json = _json.dumps(
+        [
+            {
+                'id': h.pk,
+                'code': h.code,
+                'name': h.name,
+                'ac_code': h.account_code or '',
+                'interest_rate': str(
+                    InterestMaster.objects.filter(
+                        account_head=h,
+                        is_active=True,
+                    )
+                    .values_list('interest_rate', flat=True)
+                    .first()
+                    or 0
+                ),
+            }
+            for h in loan_heads
+        ]
+    )
 
     if request.method == 'POST':
         form = LoanApplicationForm(request.POST)
@@ -283,7 +291,8 @@ def loan_apply(request):
                     loan.status = 'applied'
 
                     slab = InterestMaster.objects.filter(
-                        account_head=head, is_active=True,
+                        account_head=head,
+                        is_active=True,
                     ).first()
                     loan.interest_rate = slab.interest_rate if slab else 0
                     loan.penal_interest_rate = 0
@@ -304,7 +313,9 @@ def loan_apply(request):
                     mortgage_deposit_id = request.POST.get('mortgage_deposit_id', '')
                     if mortgage_deposit_type and mortgage_deposit_id:
                         loan.mortgage_account_no = _block_deposit(
-                            mortgage_deposit_type, int(mortgage_deposit_id), loan,
+                            mortgage_deposit_type,
+                            int(mortgage_deposit_id),
+                            loan,
                         )
 
                     loan.save()
@@ -421,7 +432,6 @@ def loan_disburse(request, pk):
         messages.error(request, str(e))
 
     return redirect('loans:detail', pk=pk)
-
 
 
 @auditor_or_above
@@ -863,35 +873,47 @@ def member_deposits_api(request):
     deposits = []
     if deposit_type in ('fd', ''):
         for fd in FixedDeposit.objects.filter(
-            member_id=member_id, status='active', loan_against=False,
+            member_id=member_id,
+            status='active',
+            loan_against=False,
         ).order_by('fd_no'):
-            deposits.append({
-                'id': fd.pk,
-                'type': 'fd',
-                'account_no': fd.fd_no,
-                'amount': str(fd.deposit_amount),
-                'label': f'FD {fd.fd_no} — ₹{fd.deposit_amount:,.2f}',
-            })
+            deposits.append(
+                {
+                    'id': fd.pk,
+                    'type': 'fd',
+                    'account_no': fd.fd_no,
+                    'amount': str(fd.deposit_amount),
+                    'label': f'FD {fd.fd_no} — ₹{fd.deposit_amount:,.2f}',
+                }
+            )
     if deposit_type in ('rd', ''):
         for rd in RecurringDeposit.objects.filter(
-            member_id=member_id, status='active', loan_against=False,
+            member_id=member_id,
+            status='active',
+            loan_against=False,
         ).order_by('rd_no'):
-            deposits.append({
-                'id': rd.pk,
-                'type': 'rd',
-                'account_no': rd.rd_no,
-                'amount': str(rd.monthly_installment * rd.tenure_months),
-                'label': f'RD {rd.rd_no} — ₹{rd.monthly_installment:,.2f}/mo',
-            })
+            deposits.append(
+                {
+                    'id': rd.pk,
+                    'type': 'rd',
+                    'account_no': rd.rd_no,
+                    'amount': str(rd.monthly_installment * rd.tenure_months),
+                    'label': f'RD {rd.rd_no} — ₹{rd.monthly_installment:,.2f}/mo',
+                }
+            )
     if deposit_type in ('pigmmy', ''):
         for p in PigmmyAccount.objects.filter(
-            member_id=member_id, status='active', loan_against=False,
+            member_id=member_id,
+            status='active',
+            loan_against=False,
         ).order_by('account_no'):
-            deposits.append({
-                'id': p.pk,
-                'type': 'pigmmy',
-                'account_no': p.account_no,
-                'amount': str(p.current_balance),
-                'label': f'Pigmy {p.account_no} — ₹{p.current_balance:,.2f}',
-            })
+            deposits.append(
+                {
+                    'id': p.pk,
+                    'type': 'pigmmy',
+                    'account_no': p.account_no,
+                    'amount': str(p.current_balance),
+                    'label': f'Pigmy {p.account_no} — ₹{p.current_balance:,.2f}',
+                }
+            )
     return JsonResponse({'deposits': deposits})

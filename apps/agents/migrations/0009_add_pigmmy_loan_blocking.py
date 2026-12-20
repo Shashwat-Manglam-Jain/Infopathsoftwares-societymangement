@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('agents', '0008_pigmmytransaction_pigmmy_txn_date_agent_idx'),
         ('loans', '0014_add_collateral_mortgage_fields'),
@@ -15,11 +14,19 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='pigmmyaccount',
             name='blocked_by_loan',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='blocked_pigmmys', to='loans.loanaccount'),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='blocked_pigmmys',
+                to='loans.loanaccount',
+            ),
         ),
         migrations.AddField(
             model_name='pigmmyaccount',
             name='loan_against',
-            field=models.BooleanField(default=False, help_text='Whether this deposit is pledged as collateral for a loan'),
+            field=models.BooleanField(
+                default=False, help_text='Whether this deposit is pledged as collateral for a loan'
+            ),
         ),
     ]

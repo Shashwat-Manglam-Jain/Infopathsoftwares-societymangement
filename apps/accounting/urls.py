@@ -24,7 +24,9 @@ urlpatterns = [
     path('interest-master/', views.interest_master_list, name='interest_master'),
     path('interest-master/create/', views.interest_master_create, name='interest_master_create'),
     path('interest-master/<int:pk>/edit/', views.interest_master_edit, name='interest_master_edit'),
-    path('interest-master/edit-group/<int:head_id>/', views.interest_master_edit_group, name='interest_master_edit_group'),
+    path(
+        'interest-master/edit-group/<int:head_id>/', views.interest_master_edit_group, name='interest_master_edit_group'
+    ),
     path('cashbook-report/', views.cashbook_report, name='cashbook_report'),
     path('opening-balance/', views.opening_balance_update, name='opening_balance'),
     path('account-search/', views.account_search, name='account_search'),

@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('deposits', '0012_rdinstallment_rd_inst_due_status_idx'),
         ('loans', '0014_add_collateral_mortgage_fields'),
@@ -15,11 +14,23 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='fixeddeposit',
             name='blocked_by_loan',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='blocked_fds', to='loans.loanaccount'),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='blocked_fds',
+                to='loans.loanaccount',
+            ),
         ),
         migrations.AddField(
             model_name='recurringdeposit',
             name='blocked_by_loan',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='blocked_rds', to='loans.loanaccount'),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='blocked_rds',
+                to='loans.loanaccount',
+            ),
         ),
     ]
