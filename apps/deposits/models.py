@@ -121,6 +121,13 @@ class FixedDeposit(models.Model):
         default=False,
         help_text='Whether this deposit is pledged as collateral for a loan',
     )
+    blocked_by_loan = models.ForeignKey(
+        'loans.LoanAccount',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='blocked_fds',
+    )
     sign = models.IntegerField(default=0, help_text='1=debit nature, -1=credit nature, 0=default')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -186,6 +193,13 @@ class RecurringDeposit(models.Model):
     loan_against = models.BooleanField(
         default=False,
         help_text='Whether this deposit is pledged as collateral for a loan',
+    )
+    blocked_by_loan = models.ForeignKey(
+        'loans.LoanAccount',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='blocked_rds',
     )
     sign = models.IntegerField(default=0, help_text='1=debit nature, -1=credit nature, 0=default')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)

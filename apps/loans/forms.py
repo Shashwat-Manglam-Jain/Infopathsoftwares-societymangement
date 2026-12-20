@@ -3,48 +3,9 @@ from decimal import Decimal
 from django import forms
 from django.forms import inlineformset_factory
 
-from apps.loans.models import LoanAccount, LoanCollateral, LoanGuarantor, LoanProduct
+from apps.loans.models import LoanAccount, LoanCollateral, LoanGuarantor
 
 tw = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500'
-
-
-class LoanProductForm(forms.ModelForm):
-    class Meta:
-        model = LoanProduct
-        fields = [
-            'name',
-            'interest_rate',
-            'max_amount',
-            'max_tenure_months',
-            'interest_type',
-            'loan_category',
-            'mortgage_type',
-            'allow_multiple',
-            'requires_guarantor',
-            'min_guarantors',
-            'max_guarantors',
-            'guarantor_must_be_shareholder',
-            'requires_director_recommendation',
-            'requires_collateral',
-            'max_loan_to_deposit_ratio',
-            'processing_fee_percent',
-            'penal_interest_rate',
-            'npa_days_threshold',
-            'gl_head',
-            'is_active',
-        ]
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for _name, field in self.fields.items():
-            if isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs.setdefault(
-                    'class', 'rounded border-gray-300 text-primary-600 focus:ring-primary-500'
-                )
-            elif isinstance(field.widget, forms.Select):
-                field.widget.attrs['class'] = tw
-            else:
-                field.widget.attrs['class'] = tw
 
 
 class LoanApplicationForm(forms.ModelForm):
@@ -52,7 +13,7 @@ class LoanApplicationForm(forms.ModelForm):
         model = LoanAccount
         fields = [
             'member',
-            'loan_product',
+            'gl_head',
             'applied_amount',
             'tenure_months',
             'director_recommendation',
@@ -60,7 +21,7 @@ class LoanApplicationForm(forms.ModelForm):
         ]
         widgets = {
             'member': forms.Select(attrs={'class': 'searchable ' + tw}),
-            'loan_product': forms.Select(attrs={'class': tw}),
+            'gl_head': forms.Select(attrs={'class': tw}),
             'applied_amount': forms.NumberInput(attrs={'class': tw, 'step': '0.01', 'min': '1'}),
             'tenure_months': forms.NumberInput(attrs={'class': tw, 'min': '1'}),
             'director_recommendation': forms.Select(attrs={'class': 'searchable ' + tw}),
@@ -69,10 +30,15 @@ class LoanApplicationForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from apps.accounting.models import ChartOfAccounts
         from apps.members.models import Member
         from apps.shares.models import ShareHolding
 
-        # Only shareholders can apply for loans
+        self.fields['gl_head'].queryset = ChartOfAccounts.objects.filter(
+            related_table_name='loan', is_active=True, allow_transactions=True,
+        ).order_by('display_order', 'name')
+        self.fields['gl_head'].label = 'Loan Head'
+
         shareholder_member_ids = (
             ShareHolding.objects.filter(status='active', share_count__gt=0)
             .values_list('member_id', flat=True)
@@ -116,30 +82,8 @@ class LoanApplicationForm(forms.ModelForm):
             raise forms.ValidationError('Amount must be at least 1.')
         return amount
 
-    def clean(self):
-        cleaned = super().clean()
-        loan_product = cleaned.get('loan_product')
-        amount = cleaned.get('applied_amount')
-        if loan_product and amount:
-            if loan_product.max_amount and amount > loan_product.max_amount:
-                self.add_error(
-                    'applied_amount',
-                    f'Amount exceeds maximum ₹{loan_product.max_amount:,.2f} for {loan_product.name}.',
-                )
-            if loan_product.max_tenure_months:
-                tenure = cleaned.get('tenure_months')
-                if tenure and tenure > loan_product.max_tenure_months:
-                    self.add_error(
-                        'tenure_months',
-                        f'Tenure exceeds maximum {loan_product.max_tenure_months} months for {loan_product.name}.',
-                    )
-        return cleaned
-
     def clean_director_recommendation(self):
         director = self.cleaned_data.get('director_recommendation')
-        loan_product = self.cleaned_data.get('loan_product')
-        if loan_product and loan_product.requires_director_recommendation and not director:
-            raise forms.ValidationError('Director recommendation is required for this loan type.')
         if director and not director.is_director:
             raise forms.ValidationError('Selected member is not a director.')
         return director

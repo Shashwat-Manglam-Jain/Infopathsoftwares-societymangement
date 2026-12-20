@@ -47,7 +47,7 @@ def agent_create(request):
     branch = request.current_branch
     if branch is None:
         messages.warning(request, 'Please select a specific branch before creating an agent.')
-        return redirect('agents:list')
+        return redirect('agents:pigmmy_list')
     if request.method == 'POST':
         form = AgentForm(request.POST, request.FILES, branch=branch)
         if form.is_valid():
@@ -94,7 +94,7 @@ def agent_detail(request, pk):
     agent = get_object_or_404(Agent.objects.select_related('member', 'branch', 'savings_account'), pk=pk)
     if not has_branch_access(request, agent.branch):
         messages.error(request, 'You do not have access to this agent.')
-        return redirect('agents:list')
+        return redirect('agents:pigmmy_list')
     client_accounts = PigmmyAccount.objects.filter(agent=agent).select_related('member')
     recent_collections = AgentCollection.objects.filter(agent=agent).order_by('-collection_date')[:20]
     type_counts = dict(
@@ -116,27 +116,36 @@ def agent_detail(request, pk):
 
 @auditor_or_above
 def pigmmy_account_list(request):
-    accounts = PigmmyAccount.objects.filter(status='active').select_related(
-        'member',
-        'agent__member',
-        'branch',
-    )
+    tab = request.GET.get('tab', 'accounts')
+    branch_filter = {}
     if not request.user.can_access_all_branches:
-        accounts = accounts.filter(branch=request.current_branch)
-    agent_id = request.GET.get('agent')
-    if agent_id:
-        accounts = accounts.filter(agent_id=agent_id)
-    agents = Agent.objects.filter(status='active')
-    if not request.user.can_access_all_branches:
-        agents = agents.filter(branch=request.current_branch)
-    paginator = Paginator(accounts, 25)
-    page_obj = paginator.get_page(request.GET.get('page'))
+        branch_filter = {'branch': request.current_branch}
+
+    agents_qs = Agent.objects.filter(status='active', **branch_filter).select_related('member', 'branch')
+
+    if tab == 'agents':
+        paginator = Paginator(agents_qs, 25)
+        page_obj = paginator.get_page(request.GET.get('page'))
+    else:
+        accounts = PigmmyAccount.objects.filter(status='active', **branch_filter).select_related(
+            'member',
+            'agent__member',
+            'branch',
+        )
+        agent_id = request.GET.get('agent')
+        if agent_id:
+            accounts = accounts.filter(agent_id=agent_id)
+        paginator = Paginator(accounts, 25)
+        page_obj = paginator.get_page(request.GET.get('page'))
+
     return render(
         request,
         'agents/pigmmy_list.html',
         {
-            'accounts': page_obj,
-            'agents': agents,
+            'tab': tab,
+            'accounts': page_obj if tab != 'agents' else [],
+            'agents': agents_qs if tab != 'agents' else [],
+            'agent_list': page_obj if tab == 'agents' else [],
             'page_obj': page_obj,
             'is_paginated': page_obj.has_other_pages(),
             'paginator': paginator,
@@ -766,7 +775,7 @@ def agent_client_sheet(request, pk):
     agent = get_object_or_404(Agent.objects.select_related('member', 'branch'), pk=pk)
     if not has_branch_access(request, agent.branch):
         messages.error(request, 'You do not have access to this agent.')
-        return redirect('agents:list')
+        return redirect('agents:pigmmy_list')
     accounts = (
         PigmmyAccount.objects.filter(
             agent=agent,

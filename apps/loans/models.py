@@ -96,7 +96,7 @@ class LoanAccount(models.Model):
 
     member = models.ForeignKey('members.Member', on_delete=models.PROTECT, related_name='loan_accounts')
     branch = models.ForeignKey('branches.Branch', on_delete=models.PROTECT)
-    loan_product = models.ForeignKey(LoanProduct, on_delete=models.PROTECT)
+    loan_product = models.ForeignKey(LoanProduct, on_delete=models.PROTECT, null=True, blank=True)
     loan_no = models.CharField(max_length=20, unique=True)
     ledger_number = models.PositiveBigIntegerField(null=True, blank=True)
     folio_number = models.CharField(max_length=10, blank=True)
@@ -210,22 +210,27 @@ class LoanAccount(models.Model):
                     'director_recommendation': 'Selected member must be a board director.',
                 }
             )
+        allow_multiple = False
+        if self.loan_product:
+            allow_multiple = self.loan_product.allow_multiple
         if (
             self.member_id
-            and self.loan_product
-            and not self.loan_product.allow_multiple
+            and not allow_multiple
             and self.status in ('applied', 'approved', 'disbursed')
         ):
             qs = LoanAccount.objects.filter(
                 member=self.member,
-                loan_product=self.loan_product,
                 status__in=['applied', 'approved', 'disbursed', 'npa'],
             )
+            if self.gl_head_id:
+                qs = qs.filter(gl_head=self.gl_head)
+            elif self.loan_product:
+                qs = qs.filter(loan_product=self.loan_product)
             if self.pk:
                 qs = qs.exclude(pk=self.pk)
             if qs.exists():
                 raise ValidationError(
-                    'Customer already has an active non-mortgage loan of this type. '
+                    'Customer already has an active loan under this head. '
                     'Close existing loan before opening a new one.'
                 )
 
@@ -272,11 +277,12 @@ class LoanCollateral(models.Model):
         ('property', 'Property'),
         ('fd', 'Fixed Deposit'),
         ('vehicle', 'Vehicle'),
+        ('lic', 'LIC Policy'),
         ('other', 'Other'),
     ]
     loan = models.ForeignKey(LoanAccount, on_delete=models.CASCADE, related_name='collaterals')
     collateral_type = models.CharField(max_length=15, choices=COLLATERAL_TYPE_CHOICES)
-    description = models.TextField()
+    description = models.TextField(blank=True)
     estimated_value = models.DecimalField(max_digits=15, decimal_places=2)
     document = models.FileField(upload_to='loans/collaterals/', blank=True)
     status = models.CharField(
@@ -284,6 +290,14 @@ class LoanCollateral(models.Model):
         choices=[('pledged', 'Pledged'), ('released', 'Released')],
         default='pledged',
     )
+    gold_weight_grams = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    gold_purity = models.CharField(max_length=10, blank=True)
+    lic_policy_no = models.CharField(max_length=30, blank=True)
+    lic_sum_assured = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)
+    lic_surrender_value = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True)
+    vehicle_registration = models.CharField(max_length=20, blank=True)
+    vehicle_make_model = models.CharField(max_length=100, blank=True)
+    vehicle_year = models.IntegerField(null=True, blank=True)
 
     def __str__(self):
         return f'{self.get_collateral_type_display()} - {self.estimated_value}'

@@ -7,7 +7,6 @@ from django.views import View
 
 from apps.accounts.permissions import (
     AuditorOrAboveMixin,
-    admin_required,
     auditor_or_above,
     cashier_required,
     day_open_required,
@@ -23,14 +22,12 @@ from .forms import (
     LoanApplicationForm,
     LoanApprovalForm,
     LoanCollateralForm,
-    LoanProductForm,
 )
 from .models import (
     EMISchedule,
     LoanAccount,
     LoanCollateral,
     LoanGuarantor,
-    LoanProduct,
     LoanRepayment,
     StandingInstruction,
 )
@@ -38,7 +35,6 @@ from .services import (
     approve_loan,
     disburse_loan,
     reject_loan,
-    validate_loan_application,
 )
 
 
@@ -171,6 +167,74 @@ def loan_detail(request, pk):
     )
 
 
+def _save_collateral_from_post(request, loan, mortgage_type):
+    from decimal import Decimal
+
+    if mortgage_type == 'gold':
+        weight = request.POST.get('gold_weight_grams', '')
+        purity = request.POST.get('gold_purity', '')
+        value = request.POST.get('gold_estimated_value', '')
+        if weight or purity or value:
+            LoanCollateral.objects.create(
+                loan=loan,
+                collateral_type='gold',
+                estimated_value=Decimal(value) if value else 0,
+                gold_weight_grams=Decimal(weight) if weight else None,
+                gold_purity=purity,
+            )
+    elif mortgage_type == 'lic':
+        policy = request.POST.get('lic_policy_no', '')
+        assured = request.POST.get('lic_sum_assured', '')
+        surrender = request.POST.get('lic_surrender_value', '')
+        if policy or assured or surrender:
+            LoanCollateral.objects.create(
+                loan=loan,
+                collateral_type='lic',
+                estimated_value=Decimal(surrender) if surrender else 0,
+                lic_policy_no=policy,
+                lic_sum_assured=Decimal(assured) if assured else None,
+                lic_surrender_value=Decimal(surrender) if surrender else None,
+            )
+    elif mortgage_type == 'vehicle':
+        reg = request.POST.get('vehicle_registration', '')
+        make = request.POST.get('vehicle_make_model', '')
+        year = request.POST.get('vehicle_year', '')
+        if reg or make or year:
+            LoanCollateral.objects.create(
+                loan=loan,
+                collateral_type='vehicle',
+                estimated_value=0,
+                vehicle_registration=reg,
+                vehicle_make_model=make,
+                vehicle_year=int(year) if year else None,
+            )
+
+
+def _block_deposit(deposit_type, deposit_id, loan):
+    from apps.agents.models import PigmmyAccount
+    from apps.deposits.models import FixedDeposit, RecurringDeposit
+
+    if deposit_type == 'fd':
+        dep = FixedDeposit.objects.get(pk=deposit_id)
+        dep.loan_against = True
+        dep.blocked_by_loan = loan
+        dep.save(update_fields=['loan_against', 'blocked_by_loan'])
+        return dep.fd_no
+    if deposit_type == 'rd':
+        dep = RecurringDeposit.objects.get(pk=deposit_id)
+        dep.loan_against = True
+        dep.blocked_by_loan = loan
+        dep.save(update_fields=['loan_against', 'blocked_by_loan'])
+        return dep.rd_no
+    if deposit_type == 'pigmmy':
+        dep = PigmmyAccount.objects.get(pk=deposit_id)
+        dep.loan_against = True
+        dep.blocked_by_loan = loan
+        dep.save(update_fields=['loan_against', 'blocked_by_loan'])
+        return dep.account_no
+    return ''
+
+
 @cashier_required
 @day_open_required
 def loan_apply(request):
@@ -180,123 +244,108 @@ def loan_apply(request):
         messages.warning(request, 'Please select a specific branch before applying for a loan.')
         return redirect('loans:list')
 
-    products_qs = LoanProduct.objects.filter(is_active=True)
-    products_json = _json.dumps(
-        [
-            {
-                'id': p.pk,
-                'name': p.name,
-                'interest_rate': str(p.interest_rate),
-                'penal_interest_rate': str(p.penal_interest_rate),
-                'max_amount': str(p.max_amount),
-                'max_tenure_months': p.max_tenure_months,
-                'interest_type': p.interest_type,
-                'loan_category': p.get_loan_category_display(),
-                'processing_fee_percent': str(p.processing_fee_percent),
-                'requires_guarantor': p.requires_guarantor,
-                'requires_collateral': p.requires_collateral,
-                'min_guarantors': p.min_guarantors,
-                'max_guarantors': p.max_guarantors,
-            }
-            for p in products_qs
-        ]
-    )
+    from apps.accounting.models import ChartOfAccounts, InterestMaster
+
+    loan_heads = ChartOfAccounts.objects.filter(
+        related_table_name='loan', is_active=True, allow_transactions=True,
+    ).order_by('display_order', 'name')
+
+    heads_json = _json.dumps([
+        {
+            'id': h.pk,
+            'code': h.code,
+            'name': h.name,
+            'ac_code': h.account_code or '',
+            'interest_rate': str(
+                InterestMaster.objects.filter(
+                    account_head=h, is_active=True,
+                ).values_list('interest_rate', flat=True).first() or 0
+            ),
+        }
+        for h in loan_heads
+    ])
 
     if request.method == 'POST':
         form = LoanApplicationForm(request.POST)
         guarantor_formset = GuarantorFormSet(request.POST, prefix='guarantors')
 
         if form.is_valid():
-            member = form.cleaned_data['member']
-            product = form.cleaned_data['loan_product']
+            head = form.cleaned_data['gl_head']
             amount = form.cleaned_data['applied_amount']
 
-            errors = validate_loan_application(member, product, amount)
-            if errors:
-                for e in errors:
-                    messages.error(request, e)
-            else:
-                try:
-                    with transaction.atomic():
-                        loan = form.save(commit=False)
-                        loan.branch = request.current_branch
-                        from apps.core.date_utils import get_transaction_date
+            try:
+                with transaction.atomic():
+                    loan = form.save(commit=False)
+                    loan.branch = request.current_branch
+                    from apps.core.date_utils import get_transaction_date
 
-                        loan.applied_date = get_transaction_date(request.current_branch)
-                        loan.status = 'applied'
-                        loan.interest_rate = product.interest_rate
-                        loan.penal_interest_rate = product.penal_interest_rate
-                        loan.mortgage_value = amount
-                        ac_code = '026'
-                        if product.gl_head and product.gl_head.account_code:
-                            ac_code = product.gl_head.account_code
-                        loan.loan_no = generate_account_number(request.current_branch, ac_code)
-                        if not loan.loan_form_no:
-                            today_str = loan.applied_date.strftime('%Y%m%d')
-                            day_count = LoanAccount.objects.filter(
-                                loan_form_no__startswith=f'LF-{today_str}-',
-                            ).count()
-                            loan.loan_form_no = f'LF-{today_str}-{day_count + 1}'
-                        if not loan.mortgage_account_no:
-                            loan.mortgage_account_no = f'MG-{loan.loan_no}'
-                        if product.gl_head:
-                            loan.gl_head = product.gl_head
-                        loan.created_by = request.user
-                        loan.save()
+                    loan.applied_date = get_transaction_date(request.current_branch)
+                    loan.status = 'applied'
 
-                        guarantor_formset = GuarantorFormSet(
-                            request.POST,
-                            prefix='guarantors',
-                            instance=loan,
+                    slab = InterestMaster.objects.filter(
+                        account_head=head, is_active=True,
+                    ).first()
+                    loan.interest_rate = slab.interest_rate if slab else 0
+                    loan.penal_interest_rate = 0
+                    loan.mortgage_value = amount
+                    ac_code = head.account_code or '026'
+                    loan.loan_no = generate_account_number(request.current_branch, ac_code)
+                    if not loan.loan_form_no:
+                        today_str = loan.applied_date.strftime('%Y%m%d')
+                        day_count = LoanAccount.objects.filter(
+                            loan_form_no__startswith=f'LF-{today_str}-',
+                        ).count()
+                        loan.loan_form_no = f'LF-{today_str}-{day_count + 1}'
+                    if not loan.mortgage_account_no:
+                        loan.mortgage_account_no = f'MG-{loan.loan_no}'
+                    loan.created_by = request.user
+
+                    mortgage_deposit_type = request.POST.get('mortgage_deposit_type', '')
+                    mortgage_deposit_id = request.POST.get('mortgage_deposit_id', '')
+                    if mortgage_deposit_type and mortgage_deposit_id:
+                        loan.mortgage_account_no = _block_deposit(
+                            mortgage_deposit_type, int(mortgage_deposit_id), loan,
                         )
-                        non_empty_forms = []
-                        has_errors = False
+
+                    loan.save()
+
+                    guarantor_formset = GuarantorFormSet(
+                        request.POST,
+                        prefix='guarantors',
+                        instance=loan,
+                    )
+                    non_empty_forms = []
+                    has_errors = False
+                    for gf in guarantor_formset:
+                        gf.empty_permitted = True
+                        if gf.is_valid():
+                            if (
+                                gf.cleaned_data
+                                and gf.cleaned_data.get('guarantor_member')
+                                and not gf.cleaned_data.get('DELETE')
+                            ):
+                                non_empty_forms.append(gf)
+                        else:
+                            if not getattr(gf, '_empty', False) and gf.cleaned_data.get('guarantor_member'):
+                                has_errors = True
+
+                    if has_errors:
+                        errors = []
                         for gf in guarantor_formset:
-                            gf.empty_permitted = True
-                            if gf.is_valid():
-                                if (
-                                    gf.cleaned_data
-                                    and gf.cleaned_data.get('guarantor_member')
-                                    and not gf.cleaned_data.get('DELETE')
-                                ):
-                                    non_empty_forms.append(gf)
-                            else:
-                                if not getattr(gf, '_empty', False) and gf.cleaned_data.get('guarantor_member'):
-                                    has_errors = True
+                            for _, errs in gf.errors.items():
+                                errors.extend(errs)
+                        if errors:
+                            raise ValueError(' '.join(errors))
 
-                        if has_errors:
-                            errors = []
-                            for gf in guarantor_formset:
-                                for _, errs in gf.errors.items():
-                                    errors.extend(errs)
-                            if product.requires_guarantor:
-                                raise ValueError(
-                                    'Guarantor details are invalid. '
-                                    + (' '.join(errors) if errors else 'Please fix the errors below.')
-                                )
-                            if errors:
-                                raise ValueError(' '.join(errors))
+                    for gf in non_empty_forms:
+                        gf.save()
 
-                        guarantor_count = len(non_empty_forms)
-                        if product.requires_guarantor and guarantor_count < product.min_guarantors:
-                            raise ValueError(
-                                f'This loan requires at least {product.min_guarantors} guarantor(s). '
-                                f'Only {guarantor_count} provided.'
-                            )
-                        if product.max_guarantors and guarantor_count > product.max_guarantors:
-                            raise ValueError(
-                                f'Maximum {product.max_guarantors} guarantor(s) allowed. {guarantor_count} provided.'
-                            )
-                        for gf in non_empty_forms:
-                            gf.save()
+                    _save_collateral_from_post(request, loan, mortgage_deposit_type)
 
-                    messages.success(request, f'Loan application {loan.loan_no} submitted.')
-                    if product.requires_collateral:
-                        messages.info(request, 'This loan product requires collateral. Please add collateral now.')
-                        return redirect('loans:collateral_add', loan_pk=loan.pk)
-                    return redirect('loans:detail', pk=loan.pk)
-                except (ValueError, ValidationError) as e:
-                    messages.error(request, str(e))
+                messages.success(request, f'Loan application {loan.loan_no} submitted.')
+                return redirect('loans:detail', pk=loan.pk)
+            except (ValueError, ValidationError) as e:
+                messages.error(request, str(e))
         else:
             for field, errs in form.errors.items():
                 for e in errs:
@@ -310,23 +359,13 @@ def loan_apply(request):
             branch=request.current_branch,
         )
 
-    from apps.accounting.models import ChartOfAccounts, InterestMaster
-
-    loan_heads = ChartOfAccounts.objects.filter(related_table_name='loan', is_active=True)
-    loan_head = loan_heads.first()
-    has_interest_slabs = False
-    if loan_head:
-        has_interest_slabs = InterestMaster.objects.filter(account_head=loan_head, is_active=True).exists()
-
     return render(
         request,
         'loans/apply.html',
         {
             'form': form,
             'guarantor_formset': guarantor_formset,
-            'products_json': products_json,
-            'has_interest_slabs': has_interest_slabs,
-            'loan_head_id': loan_head.pk if loan_head else '',
+            'heads_json': heads_json,
         },
     )
 
@@ -383,72 +422,6 @@ def loan_disburse(request, pk):
 
     return redirect('loans:detail', pk=pk)
 
-
-@auditor_or_above
-def loan_product_list(request):
-    products = LoanProduct.objects.all().order_by('name')
-    return render(request, 'loans/product_list.html', {'products': products})
-
-
-def _get_loan_interest_slabs():
-    from apps.accounting.models import ChartOfAccounts, InterestMaster
-
-    loan_head = ChartOfAccounts.objects.filter(related_table_name='loan', is_active=True).first()
-    slabs = []
-    if loan_head:
-        slabs = (
-            InterestMaster.objects.filter(account_head=loan_head, is_active=True)
-            .select_related('account_head')
-            .order_by('min_period')
-        )
-    return loan_head, slabs
-
-
-@admin_required
-def loan_product_create(request):
-    if request.method == 'POST':
-        form = LoanProductForm(request.POST)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Loan product created.')
-            return redirect('loans:product_list')
-    else:
-        form = LoanProductForm()
-    loan_head, slabs = _get_loan_interest_slabs()
-    return render(
-        request,
-        'loans/product_form.html',
-        {
-            'form': form,
-            'title': 'Create Loan Product',
-            'interest_slabs': slabs,
-            'head_id': loan_head.pk if loan_head else '',
-        },
-    )
-
-
-@admin_required
-def loan_product_edit(request, pk):
-    product = get_object_or_404(LoanProduct, pk=pk)
-    if request.method == 'POST':
-        form = LoanProductForm(request.POST, instance=product)
-        if form.is_valid():
-            form.save()
-            messages.success(request, 'Loan product updated.')
-            return redirect('loans:product_list')
-    else:
-        form = LoanProductForm(instance=product)
-    loan_head, slabs = _get_loan_interest_slabs()
-    return render(
-        request,
-        'loans/product_form.html',
-        {
-            'form': form,
-            'title': f'Edit: {product.name}',
-            'interest_slabs': slabs,
-            'head_id': loan_head.pk if loan_head else '',
-        },
-    )
 
 
 @auditor_or_above
@@ -873,3 +846,52 @@ def loan_reverse_repayment(request, pk, repayment_id):
         return redirect('loans:detail', pk=pk)
 
     return render(request, 'loans/reverse_repayment.html', {'loan': loan, 'repayment': repayment})
+
+
+@cashier_required
+def member_deposits_api(request):
+    from django.http import JsonResponse
+
+    from apps.agents.models import PigmmyAccount
+    from apps.deposits.models import FixedDeposit, RecurringDeposit
+
+    member_id = request.GET.get('member_id', '')
+    deposit_type = request.GET.get('type', '')
+    if not member_id:
+        return JsonResponse({'deposits': []})
+
+    deposits = []
+    if deposit_type in ('fd', ''):
+        for fd in FixedDeposit.objects.filter(
+            member_id=member_id, status='active', loan_against=False,
+        ).order_by('fd_no'):
+            deposits.append({
+                'id': fd.pk,
+                'type': 'fd',
+                'account_no': fd.fd_no,
+                'amount': str(fd.deposit_amount),
+                'label': f'FD {fd.fd_no} — ₹{fd.deposit_amount:,.2f}',
+            })
+    if deposit_type in ('rd', ''):
+        for rd in RecurringDeposit.objects.filter(
+            member_id=member_id, status='active', loan_against=False,
+        ).order_by('rd_no'):
+            deposits.append({
+                'id': rd.pk,
+                'type': 'rd',
+                'account_no': rd.rd_no,
+                'amount': str(rd.monthly_installment * rd.tenure_months),
+                'label': f'RD {rd.rd_no} — ₹{rd.monthly_installment:,.2f}/mo',
+            })
+    if deposit_type in ('pigmmy', ''):
+        for p in PigmmyAccount.objects.filter(
+            member_id=member_id, status='active', loan_against=False,
+        ).order_by('account_no'):
+            deposits.append({
+                'id': p.pk,
+                'type': 'pigmmy',
+                'account_no': p.account_no,
+                'amount': str(p.current_balance),
+                'label': f'Pigmy {p.account_no} — ₹{p.current_balance:,.2f}',
+            })
+    return JsonResponse({'deposits': deposits})

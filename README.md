@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![Django](https://img.shields.io/badge/Django-5.1-green)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
-![Tests](https://img.shields.io/badge/Tests-386_passing-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-401_passing-brightgreen)
 ![i18n](https://img.shields.io/badge/i18n-EN_|_HI_|_MR-orange)
 ![License](https://img.shields.io/badge/License-Proprietary-red)
 
@@ -35,7 +35,7 @@ Societies pay a monthly subscription. All hosting, updates, backups, and securit
 - **Daily Collections** — Record agent collections with matching. Auto-post to member savings. Commission calculation with TDS.
 
 ### Accounting & Day Operations
-- **Double-Entry Bookkeeping** — Every transaction auto-generates balanced journal entries. Manual voucher entry (receipt/payment/journal/contra) with Cash/Transfer/Cheque/UPI payment modes, cheque detail tracking, predefined descriptions, GL head Find dialog with group tabs (Expenditure/Income/Liabilities/Assets), GL code badges, and inline New Member/Loan/Deposit creation links. Chart of accounts with 184 default heads aligned with legacy Sawitribai head master.
+- **Double-Entry Bookkeeping** — Every transaction auto-generates balanced journal entries. Manual voucher entry (receipt/payment/journal/contra) with Cash/Transfer/Cheque/UPI payment modes, cheque detail tracking, predefined descriptions, GL head Find dialog with group tabs (Expenditure/Income/Liabilities/Assets), GL code badges, and inline New Member/Loan/Deposit creation links. Chart of accounts with 279 account heads aligned with legacy Sawitribai head master (GL codes: S=Asset, L=Liability, I=Income, E=Expenditure).
 - **Day Book** — Credit/Debit side separation tabs with filtered totals, voucher count summary, GL code badges, and head-level drill-down filter chips.
 - **Day Operations Workflow** — Begin Day → Transactions → Day End (automatic interest accrual, overdue marking, NPA classification, cashbook posting) → Month End → Year End. Interest is calculated and posted automatically during Day End — no manual steps required.
 - **Day Controls** — All financial views blocked when working day is closed (`day_open_required` decorator).
@@ -136,7 +136,7 @@ society_software/
 ├── static/img/
 │   ├── logo.png                #   InfopathSolutions logo
 │   └── favicon.png             #   Browser tab icon
-├── tests/                      # 386 tests across 15 modules
+├── tests/                      # 401 tests across 15 modules
 └── infrastructure/             # Nginx, Gunicorn, Celery, backup, deploy
 ```
 
@@ -199,7 +199,7 @@ PostgreSQL Database
 ## Running Tests
 
 ```bash
-# Full suite (386 tests)
+# Full suite (401 tests)
 DJANGO_SETTINGS_MODULE=config.settings.testing python manage.py test tests
 
 # Single module

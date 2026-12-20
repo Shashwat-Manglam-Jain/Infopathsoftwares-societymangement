@@ -11,6 +11,7 @@ class JointAccountHolder(models.Model):
     city = models.CharField(max_length=100, blank=True)
     phone = models.CharField(max_length=15, blank=True)
     pincode = models.CharField(max_length=10, blank=True)
+    signature = models.ImageField(upload_to='joint_holders/signatures/', blank=True)
     sr_no = models.IntegerField(default=1)
 
     class Meta:

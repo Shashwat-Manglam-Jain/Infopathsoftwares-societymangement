@@ -155,6 +155,17 @@ class PigmmyAccount(models.Model):
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='active', db_index=True)
     meeting_no = models.CharField(max_length=20, blank=True, help_text='Board Meeting Number')
     meeting_date = models.DateField(null=True, blank=True, help_text='Board Meeting Date')
+    loan_against = models.BooleanField(
+        default=False,
+        help_text='Whether this deposit is pledged as collateral for a loan',
+    )
+    blocked_by_loan = models.ForeignKey(
+        'loans.LoanAccount',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='blocked_pigmmys',
+    )
     sign = models.IntegerField(default=0, help_text='1=debit nature, -1=credit nature, 0=default')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)

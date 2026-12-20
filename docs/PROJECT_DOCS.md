@@ -80,7 +80,7 @@ Society (Tenant)
 |-- Head Office (Branch, is_head_office=True)
 |   |-- Members assigned to HO
 |   |-- Savings / Loans / Deposits
-|   +-- Own Chart of Accounts (cash account: 1001-BRANCH_CODE)
+|   +-- Own Chart of Accounts (cash account: S001)
 |-- Branch A
 |   |-- Members assigned to Branch A
 |   |-- Own financial transactions
@@ -110,11 +110,13 @@ All accounts follow a structured 15-digit format:
 Example: 001-01-201-0000001
 ```
 
-**Account Code Mapping:**
+**Account Code Mapping (3-digit `account_code` field):**
 
 | Code | Account Type |
 |------|-------------|
 | 101 | Savings Account |
+| 102 | Current Account |
+| 103 | Security Deposit |
 | 201 | Fixed Deposit |
 | 202 | Recurring Deposit |
 | 301 | Mortgage Loan |
@@ -176,6 +178,7 @@ Example: 001-01-201-0000001
 - Dividend calculation
 
 ### 7. Savings (`apps/savings/`)
+- **General Account Opening** — Unified form for opening all deposit-type accounts (Savings, Current, Security, FD, RD, Pigmmy). Head dropdown fetches from ChartOfAccounts filtered by `related_table_name`. Auto-fills interest rate from Interest Master with yellow warning + create link when no rate is defined.
 - Savings account opening with auto-generated account numbers
 - Deposits and withdrawals with automatic journal entries
 - Daily product method interest calculation
@@ -206,7 +209,7 @@ Example: 001-01-201-0000001
 - Daily collection recording and reconciliation
 
 ### 11. Accounting (`apps/accounting/`)
-- **Account Heads** (ChartOfAccounts) with `related_table_name` field linking GL heads to functional modules
+- **Account Heads** (ChartOfAccounts) — 279 heads with hierarchical tree view (expandable groups). GL codes use S/L/I/E prefix. `related_table_name` field links heads to functional modules. Right-click context menu for creating child heads and editing. Interest rate inline editing from head master.
 - `account_code` (3-digit) used in account number generation
 - Double-entry journal entries with voucher types (Receipt, Payment, Journal, Contra)
 - Automatic voucher number generation per branch
@@ -357,9 +360,9 @@ Open Account                    Daily Operations
 | Member   |                |   (Cash/Cheque) |
 | + Branch |                |        |        |
 +----------+                |        v        |
-     |                      | Dr. Cash (1001) |
+     |                      | Dr. Cash (S001) |
      v                      | Cr. Savings     |
-+--------------+            |    (2001)       |
++--------------+            |    (L014)       |
 | Auto-generate|            +----------------+
 | Account No.  |
 | (15-digit)   |            +----------------+
@@ -368,8 +371,8 @@ Open Account                    Daily Operations
      v                      |        |        |
 +--------------+            |        v        |
 | Initialize   |            | Dr. Savings     |
-| Balance = 0  |            |    (2001)       |
-| Create GL    |            | Cr. Cash (1001) |
+| Balance = 0  |            |    (L014)       |
+| Create GL    |            | Cr. Cash (S001) |
 | Entry        |            +----------------+
 +--------------+
                             +----------------+
@@ -433,8 +436,8 @@ Loan Application
 | 4. Net disbursement = Amount - Deductions|
 |                                          |
 | Journal Entry:                           |
-|   Dr. Loans & Advances (1003)            |
-|   Cr. Cash (1001)                        |
+|   Dr. Loan & Advances (S002)            |
+|   Cr. Cash (S001)                        |
 |   Cr. Various deduction GL heads         |
 +------------------------------------------+
         |
@@ -463,10 +466,10 @@ EMI Due (from Schedule)
 |                    Penal Rate x Days     |
 |                                          |
 | Journal Entry:                           |
-|   Dr. Cash (1001)                        |
-|   Cr. Loans & Advances (1003) [Principal]|
-|   Cr. Interest on Loans (3001) [Interest]|
-|   Cr. Penalty Interest (3003) [if any]   |
+|   Dr. Cash (S001)                        |
+|   Cr. Loan & Advances (S002) [Principal]|
+|   Cr. Interest Received (I001) [Interest]|
+|   Cr. Penal Interest (I001) [if any]   |
 +------------------------------------------+
         |
         v
@@ -515,13 +518,13 @@ Open FD                         Maturity
 | (JSONB rates)    |       | to member savings|
 | Calculate maturity|      | or transfer acct |
 | date & amount    |       |                  |
-+------------------+       | Dr. FD (2002)    |
++------------------+       | Dr. FD (L016)    |
    |                       | Cr. Cash/Savings |
    v                       | Cr. Int Expense  |
 +------------------+       +------------------+
 | Journal Entry:   |
-| Dr. Cash (1001)  |       OR
-| Cr. FD (2002)    |       +------------------+
+| Dr. Cash (S001)  |       OR
+| Cr. FD (L016)    |       +------------------+
 +------------------+       | Premature Close  |
                            | Apply penalty %  |
                            | Reduced interest |
@@ -545,8 +548,8 @@ Open RD
 | Collect Monthly  |
 | Installment      |
 |                  |
-| Dr. Cash (1001)  |
-| Cr. RD (2003)    |
+| Dr. Cash (S001)  |
+| Cr. RD (L019)    |
 |                  |
 | Mark installment |
 | as paid          |
@@ -574,8 +577,8 @@ Buy Shares
 | Enter Board Meeting No. & Date       |
 |                                      |
 | Journal Entry:                       |
-|   Dr. Cash (1001)                    |
-|   Cr. Share Capital (2501)           |
+|   Dr. Cash (S001)                    |
+|   Cr. Share Capital (L500)           |
 |                                      |
 | Create ShareHolding record           |
 | Generate Share Certificate           |
@@ -678,52 +681,66 @@ Maps GL account codes to auto-narration text for transactions:
 
 ## Accounting Engine
 
-### Chart of Accounts Structure
+### Chart of Accounts Structure (279 Heads)
+
+GL code prefix denotes the account group: **S** = Asset, **L** = Liability, **I** = Income, **E** = Expenditure.
 
 ```
-1xxx -- Assets
-|-- 1001  Cash in Hand
-|-- 1002  Bank Account
-|-- 1003  Loans & Advances
-+-- 1xxx  Other Assets
+S --- Assets (24 group + transactional heads)
+|-- S001  Cash in Hand
+|-- S003  Bank Accounts
+|   |-- S019  SB AC NAVODAY URBAN CO OP BANK
+|   |-- S022  CA AC THE MAHARASHTRA STATE CO OP BANK
+|   +-- ...   (12 bank accounts)
+|-- S009  Investments
+|   +-- S009A FD/RD Investment Accounts
+|       |-- S024  FD AC THE YAWATAMAL URBAN CO OP BANK
+|       +-- ...   (10 FD/RD investments)
+|-- S002  Loan & Advances
+|-- S004  Fixed Assets
++-- S006  Other Receivables
 
-2xxx -- Liabilities
-|-- 2001  Savings Deposits
-|-- 2002  Fixed Deposits
-|-- 2003  Recurring Deposits
-+-- 2xxx  Other Liabilities
+L --- Liabilities
+|-- L001  Capital & Reserves
+|   |-- L500  Share Capital
+|   |-- L502  Statutory Reserve Fund (25%)
+|   +-- ...   (10 reserve/fund heads)
+|-- L003  Deposits
+|   |-- L014  Savings Deposits
+|   |-- L016  Fixed Deposits
+|   |-- L019  Recurring Deposits
+|   |-- L020  Current Accounts
+|   |-- L015  Daily / Pigmmy Deposits
+|   +-- ...
+|-- L006  Other Payable & Provisions
++-- L007  Funds & Appropriations
 
-25xx -- Equity
-+-- 2501  Share Capital
+I --- Income
+|-- I001  Interest Received
+|-- I002  Commission & Fees
++-- I003  Other Income
 
-3xxx -- Income
-|-- 3001  Interest on Loans
-|-- 3002  Processing Fees
-|-- 3003  Penalty Interest
-+-- 3xxx  Other Income
-
-4xxx -- Expenses
-|-- 4001  Interest on Savings
-|-- 4002  Interest on FD
-|-- 4003  Interest on RD
-+-- 4xxx  Other Expenses
+E --- Expenditure
+|-- E001  Interest Expenses
+|-- E002  Administrative Expenses
++-- E003  Provisions & Write-offs
 ```
 
-The `related_table_name` field on `ChartOfAccounts` links a GL head to its functional module (savings, loans, deposits, shares), enabling the system to auto-route transactions.
+The `related_table_name` field on `ChartOfAccounts` links a GL head to its functional module (saving, current, fixed, recurring, security, loan, shares, agent, etc.), enabling the system to auto-route transactions and filter heads in account opening forms.
 
 ### Standard Journal Entries
 
 | Transaction | Debit | Credit |
 |-------------|-------|--------|
-| Savings Deposit | Cash (1001) | Savings Deposits (2001) |
-| Savings Withdrawal | Savings Deposits (2001) | Cash (1001) |
-| Loan Disbursement | Loans & Advances (1003) | Cash (1001) + Deduction heads |
-| EMI Collection | Cash (1001) | Loans (1003) + Interest Income (3001) |
-| FD Creation | Cash (1001) | Fixed Deposits (2002) |
-| FD Maturity | Fixed Deposits (2002) | Cash (1001) + Interest Expense (4002) |
-| RD Installment | Cash (1001) | Recurring Deposits (2003) |
-| Share Purchase | Cash (1001) | Share Capital (2501) |
-| Interest on Savings | Interest Expense (4001) | Savings Deposits (2001) |
+| Savings Deposit | Cash (S001) | Savings Deposits (L014) |
+| Savings Withdrawal | Savings Deposits (L014) | Cash (S001) |
+| Loan Disbursement | Loan & Advances (S002) | Cash (S001) + Deduction heads |
+| EMI Collection | Cash (S001) | Loan & Advances (S002) + Interest Income (I001) |
+| FD Creation | Cash (S001) | Fixed Deposits (L016) |
+| FD Maturity | Fixed Deposits (L016) | Cash (S001) + Interest Expense (E001) |
+| RD Installment | Cash (S001) | Recurring Deposits (L019) |
+| Share Purchase | Cash (S001) | Share Capital (L500) |
+| Interest on Savings | Interest Expense (E001) | Savings Deposits (L014) |
 
 ---
 
@@ -994,7 +1011,7 @@ society_software/
 |---------|-------|
 | **Dashboard** | Home dashboard with summary cards |
 | **Setup & Masters** | Organization (Society, Branches, Staff) + Masters (Members, Account Heads, Loan Products, FD/RD Schemes, Interest Slabs, Loan Charges, Share Config) |
-| **Accounts** | Shares, Savings, Current, Security Deposit, Fixed Deposit, Recurring Deposit, Loans |
+| **Accounts** | General Account (unified opening for all deposit types), Loan Account, Share Holding |
 | **Pigmy / Agents** | Agents, Pigmy Accounts, Daily Collection, Collection Posting |
 | **Transactions** | Receipt, Payment, Cashbook, New Voucher, All Vouchers |
 | **Reports** | Ledgers (Personal, General, Day Book, Cashbook Summary) · Financial (Trial Balance, P&L, Balance Sheet) · Account Reports (Deposits, Loans, Balances, Pigmy) · Tools (Enquiry, Calculator, Customer 360) |
@@ -1009,6 +1026,8 @@ society_software/
 | `/members/new/` | members | Create member |
 | `/members/<id>/` | members | Member detail |
 | `/members/<id>/edit/` | members | Edit member |
+| `/savings/general/` | savings | General account list (all deposit types unified) |
+| `/savings/general/create/` | savings | General account opening form |
 | `/savings/` | savings | Savings account list (filter by ?type=current or ?type=security) |
 | `/loans/` | loans | Loan list |
 | `/loans/products/` | loans | Loan products |

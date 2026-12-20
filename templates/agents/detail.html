@@ -18,7 +18,7 @@
             <a href="{% url 'agents:collection_create' %}?agent={{ agent.pk }}" class="px-4 py-1.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700">{% trans "Record Collection" %}</a>
             {% endif %}
             <a href="{% url 'agents:agent_client_sheet' agent.pk %}" target="_blank" class="px-4 py-1.5 border border-gray-300 text-sm font-medium rounded text-gray-700 bg-white hover:bg-gray-50">{% trans "Print Client Sheet" %}</a>
-            <a href="{% url 'agents:list' %}" class="px-4 py-1.5 border border-gray-300 text-sm font-medium rounded text-gray-700 bg-white hover:bg-gray-50">{% trans "Back" %}</a>
+            <a href="{% url 'agents:pigmmy_list' %}?tab=agents" class="px-4 py-1.5 border border-gray-300 text-sm font-medium rounded text-gray-700 bg-white hover:bg-gray-50">{% trans "Back" %}</a>
         </div>
     </div>
 

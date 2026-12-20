@@ -5,40 +5,89 @@
 {% block page_title %}{{ title }}{% endblock %}
 
 {% block content %}
-<div class="max-w-full">
+<div class="max-w-full" x-data="slabForm()">
+
+    <template x-if="errors.length">
+        <div class="rounded-lg bg-red-50 border border-red-200 p-4 mb-5">
+            <h3 class="text-sm font-medium text-red-800 flex items-center gap-2">
+                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                {% trans "Please correct the errors below" %}
+            </h3>
+            <ul class="mt-1 text-sm text-red-700 list-disc list-inside">
+                <template x-for="e in errors"><li x-text="e"></li></template>
+            </ul>
+        </div>
+    </template>
 
     {% if form.errors %}
     <div class="rounded-lg bg-red-50 border border-red-200 p-4 mb-5">
         <h3 class="text-sm font-medium text-red-800 flex items-center gap-2">
             <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
-            {% trans "Please correct the errors below" %}
+            {% trans "Server errors" %}
         </h3>
         <ul class="mt-1 text-sm text-red-700 list-disc list-inside">
-            {% for field, errors in form.errors.items %}
-                {% for error in errors %}<li>{{ field|title }}: {{ error }}</li>{% endfor %}
+            {% for field, errs in form.errors.items %}
+                {% for error in errs %}<li>{{ field|title }}: {{ error }}</li>{% endfor %}
             {% endfor %}
         </ul>
     </div>
     {% endif %}
 
-    <form method="post">
+    <form method="post" @submit.prevent="submitForm($event)">
         {% csrf_token %}
         {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+        <input type="hidden" name="multi_slab" value="1">
 
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200">
-
-            <!-- Rate Configuration -->
-            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
-                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+        <!-- Top: Account Head & Period Unit -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-5">
+            <div class="px-5 py-3 border-b border-gray-200 bg-gradient-to-r from-primary-50 to-white rounded-t-xl">
+                <h3 class="text-sm font-semibold text-primary-700 flex items-center gap-2">
                     <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
-                    {% trans "Rate Configuration" %}
+                    {% trans "Account Configuration" %}
                 </h3>
             </div>
             <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                {% if edit_group %}
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Head" %}</label>
+                    <div class="flex items-center gap-2 py-1.5">
+                        <span class="font-mono text-xs px-1.5 py-0.5 bg-gray-700 text-white rounded">{{ head.code }}</span>
+                        <span class="text-sm font-semibold text-gray-900">{{ head.name }}</span>
+                    </div>
+                    <input type="hidden" name="account_head" value="{{ head.pk }}">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Period Unit" %} <span class="text-red-500">*</span></label>
+                    {{ form.period_unit }}
+                </div>
+                {% elif edit_mode %}
                 <div class="md:col-span-2">
                     <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Head" %} <span class="text-red-500">*</span></label>
                     {{ form.account_head }}
                 </div>
+                {% else %}
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Head" %} <span class="text-red-500">*</span></label>
+                    {{ form.account_head }}
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Period Unit" %} <span class="text-red-500">*</span></label>
+                    {{ form.period_unit }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if edit_mode %}
+        <!-- Single slab edit mode -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-5">
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    {% trans "Rate Configuration" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Min Period" %} <span class="text-red-500">*</span></label>
                     {{ form.min_period }}
@@ -60,12 +109,10 @@
                     {{ form.penal_rate }}
                 </div>
             </div>
-
-            <!-- Special Rates -->
             <div class="px-5 py-3 border-b border-t border-gray-200 bg-gray-50/50">
                 <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
                     <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                    {% trans "Special Category Rates" %}
+                    {% trans "Special Category Extra Rates" %}
                 </h3>
             </div>
             <div class="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-4">
@@ -82,7 +129,7 @@
                     {{ form.ex_military_extra }}
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Disabled Extra %" %}</label>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Disabled" %} Extra %</label>
                     {{ form.disabled_extra }}
                 </div>
                 <div>
@@ -94,8 +141,6 @@
                     {{ form.director_extra }}
                 </div>
             </div>
-
-            <!-- Status -->
             <div class="px-5 py-3 border-b border-t border-gray-200 bg-gray-50/50">
                 <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
                     <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -108,12 +153,199 @@
                     <span class="text-sm text-gray-700">{% trans "Active" %}</span>
                 </label>
             </div>
+        </div>
+        {% else %}
+        <!-- Multi-slab mode (create & edit-group) — dynamic cards -->
+        <input type="hidden" name="slab_count" :value="slabs.length">
 
-            <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl flex flex-wrap items-center justify-end gap-3">
+        <template x-for="(slab, idx) in slabs" :key="idx">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden transition-all"
+                 :class="{'ring-2 ring-primary-200': slab.expanded}">
+
+                <!-- Hidden PK for existing slabs -->
+                <input type="hidden" :name="'slab-' + idx + '-pk'" :value="slab.pk || ''">
+
+                <!-- Slab header bar -->
+                <div class="px-4 py-3 bg-gradient-to-r from-gray-50 to-white flex items-center gap-3 border-b border-gray-100">
+                    <span class="flex-shrink-0 h-7 w-7 rounded-full bg-primary-600 text-white text-xs font-bold flex items-center justify-center" x-text="idx + 1"></span>
+
+                    <div class="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-600 uppercase tracking-wider">{% trans "Min Period" %}</label>
+                            <input type="number" :name="'slab-' + idx + '-min_period'" x-model.number="slab.min_period"
+                                   class="w-full rounded-md border-gray-300 shadow-sm text-sm focus:ring-primary-500 focus:border-primary-500 py-1 px-2 mt-0.5"
+                                   min="0" max="9999" required placeholder="0">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-600 uppercase tracking-wider">{% trans "Max Period" %}</label>
+                            <input type="number" :name="'slab-' + idx + '-max_period'" x-model.number="slab.max_period"
+                                   class="w-full rounded-md border-gray-300 shadow-sm text-sm focus:ring-primary-500 focus:border-primary-500 py-1 px-2 mt-0.5"
+                                   min="0" max="9999" required placeholder="0">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-600 uppercase tracking-wider">{% trans "Interest %" %}</label>
+                            <input type="number" :name="'slab-' + idx + '-interest_rate'" x-model="slab.interest_rate"
+                                   class="w-full rounded-md border-gray-300 shadow-sm text-sm focus:ring-primary-500 focus:border-primary-500 py-1 px-2 mt-0.5"
+                                   step="0.01" min="0" max="100" required placeholder="0.00">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-gray-600 uppercase tracking-wider">{% trans "Penal %" %}</label>
+                            <input type="number" :name="'slab-' + idx + '-penal_rate'" x-model="slab.penal_rate"
+                                   class="w-full rounded-md border-gray-300 shadow-sm text-sm focus:ring-primary-500 focus:border-primary-500 py-1 px-2 mt-0.5"
+                                   step="0.01" min="0" max="100" placeholder="0.00">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1 flex-shrink-0">
+                        <!-- Active toggle -->
+                        <label class="relative inline-flex items-center cursor-pointer" title="Active">
+                            <input type="checkbox" :name="'slab-' + idx + '-is_active'" x-model="slab.is_active" class="sr-only peer">
+                            <div class="w-8 h-4 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-green-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all"></div>
+                        </label>
+                        <!-- Expand/collapse special rates -->
+                        <button type="button" @click="slab.expanded = !slab.expanded"
+                                class="p-1.5 rounded-md text-gray-600 hover:text-primary-600 hover:bg-primary-50 transition-colors" title="Special rates">
+                            <svg class="h-4 w-4 transition-transform" :class="{'rotate-180': slab.expanded}" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <!-- Remove -->
+                        <button type="button" @click="removeSlab(idx)" x-show="slabs.length > 1"
+                                class="p-1.5 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 transition-colors" title="Remove slab">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Expandable: Special Category Rates -->
+                <div x-show="slab.expanded" x-collapse class="border-t border-gray-100">
+                    <div class="px-4 py-3 bg-blue-50/40">
+                        <p class="text-[10px] font-semibold text-gray-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <svg class="h-3.5 w-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                            {% trans "Special Category Extra Rates" %}
+                        </p>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                            <div>
+                                <label class="block text-[10px] font-medium text-gray-600 mb-0.5">{% trans "Senior Citizen" %}</label>
+                                <input type="number" :name="'slab-' + idx + '-senior_citizen_extra'" x-model="slab.senior_citizen_extra"
+                                       class="w-full rounded-md border-gray-200 shadow-sm text-xs focus:ring-primary-500 focus:border-primary-500 py-1 px-1.5 bg-white"
+                                       step="0.01" min="0" max="50" placeholder="0.00">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-medium text-gray-600 mb-0.5">{% trans "Widow" %}</label>
+                                <input type="number" :name="'slab-' + idx + '-widow_extra'" x-model="slab.widow_extra"
+                                       class="w-full rounded-md border-gray-200 shadow-sm text-xs focus:ring-primary-500 focus:border-primary-500 py-1 px-1.5 bg-white"
+                                       step="0.01" min="0" max="50" placeholder="0.00">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-medium text-gray-600 mb-0.5">{% trans "Ex-Military" %}</label>
+                                <input type="number" :name="'slab-' + idx + '-ex_military_extra'" x-model="slab.ex_military_extra"
+                                       class="w-full rounded-md border-gray-200 shadow-sm text-xs focus:ring-primary-500 focus:border-primary-500 py-1 px-1.5 bg-white"
+                                       step="0.01" min="0" max="50" placeholder="0.00">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-medium text-gray-600 mb-0.5">{% trans "Disabled" %}</label>
+                                <input type="number" :name="'slab-' + idx + '-disabled_extra'" x-model="slab.disabled_extra"
+                                       class="w-full rounded-md border-gray-200 shadow-sm text-xs focus:ring-primary-500 focus:border-primary-500 py-1 px-1.5 bg-white"
+                                       step="0.01" min="0" max="50" placeholder="0.00">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-medium text-gray-600 mb-0.5">{% trans "Employee" %}</label>
+                                <input type="number" :name="'slab-' + idx + '-employee_extra'" x-model="slab.employee_extra"
+                                       class="w-full rounded-md border-gray-200 shadow-sm text-xs focus:ring-primary-500 focus:border-primary-500 py-1 px-1.5 bg-white"
+                                       step="0.01" min="0" max="50" placeholder="0.00">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-medium text-gray-600 mb-0.5">{% trans "Director" %}</label>
+                                <input type="number" :name="'slab-' + idx + '-director_extra'" x-model="slab.director_extra"
+                                       class="w-full rounded-md border-gray-200 shadow-sm text-xs focus:ring-primary-500 focus:border-primary-500 py-1 px-1.5 bg-white"
+                                       step="0.01" min="0" max="50" placeholder="0.00">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <!-- Add Slab button -->
+        <button type="button" @click="addSlab()"
+                class="mb-5 w-full flex items-center justify-center gap-2 py-3 px-4 border-2 border-dashed border-primary-300 rounded-xl text-sm font-semibold text-primary-700 hover:border-primary-500 hover:text-primary-800 hover:bg-primary-50 transition-all bg-white shadow-sm">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            {% trans "Add Another Slab" %}
+        </button>
+        {% endif %}
+
+        <!-- Footer buttons -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+            <div class="px-5 py-3 flex flex-wrap items-center justify-end gap-3">
                 <a href="{% if next_url %}{{ next_url }}{% else %}{% url 'accounting:interest_master' %}{% endif %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Cancel" %}</a>
-                <button type="submit" class="px-6 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 shadow-sm">{% trans "Save" %}</button>
+                <button type="submit" class="px-6 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 shadow-sm flex items-center gap-2" :disabled="submitting">
+                    <template x-if="!submitting">
+                        <span>{% if edit_mode %}{% trans "Save" %}{% elif edit_group %}{% trans "Update Slabs" %}{% else %}{% trans "Save All Slabs" %}{% endif %}</span>
+                    </template>
+                    <template x-if="submitting">
+                        <span class="flex items-center gap-2">
+                            <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                            {% trans "Saving..." %}
+                        </span>
+                    </template>
+                </button>
             </div>
         </div>
     </form>
 </div>
+
+<script>
+function slabForm() {
+    var defaultSlab = {
+        pk: '', min_period: '', max_period: '', interest_rate: '', penal_rate: '',
+        senior_citizen_extra: '', widow_extra: '', ex_military_extra: '',
+        disabled_extra: '', employee_extra: '', director_extra: '',
+        is_active: true, expanded: false
+    };
+    {% if existing_slabs_json %}
+    var initialSlabs = {{ existing_slabs_json|safe }};
+    {% else %}
+    var initialSlabs = [Object.assign({}, defaultSlab)];
+    {% endif %}
+    return {
+        slabs: initialSlabs,
+        errors: [],
+        submitting: false,
+        addSlab() {
+            var last = this.slabs[this.slabs.length - 1];
+            var nextMin = last.max_period !== '' ? Number(last.max_period) + 1 : '';
+            this.slabs.push({
+                pk: '', min_period: nextMin, max_period: '', interest_rate: '', penal_rate: '',
+                senior_citizen_extra: last.senior_citizen_extra || '',
+                widow_extra: last.widow_extra || '',
+                ex_military_extra: last.ex_military_extra || '',
+                disabled_extra: last.disabled_extra || '',
+                employee_extra: last.employee_extra || '',
+                director_extra: last.director_extra || '',
+                is_active: true, expanded: false
+            });
+        },
+        removeSlab(idx) {
+            this.slabs.splice(idx, 1);
+        },
+        submitForm(ev) {
+            this.errors = [];
+            {% if edit_mode %}
+            ev.target.submit();
+            return;
+            {% endif %}
+            for (var i = 0; i < this.slabs.length; i++) {
+                var s = this.slabs[i];
+                if (s.min_period === '' || s.max_period === '' || s.interest_rate === '') {
+                    this.errors.push('Row ' + (i + 1) + ': Min period, max period, and interest rate are required.');
+                } else if (Number(s.min_period) > Number(s.max_period)) {
+                    this.errors.push('Row ' + (i + 1) + ': Min period cannot exceed max period.');
+                }
+            }
+            if (this.errors.length) return;
+            this.submitting = true;
+            ev.target.submit();
+        }
+    };
+}
+</script>
 {% endblock %}

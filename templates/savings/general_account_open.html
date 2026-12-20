@@ -11,7 +11,7 @@
     <div class="flex items-center justify-between mb-4">
         <div>
             <h2 class="text-lg font-bold text-gray-800">{% trans "General Account Opening" %}</h2>
-            <p class="text-xs text-gray-500">{% trans "Savings, Current, Security, Fixed Deposit, Recurring Deposit" %}</p>
+            <p class="text-xs text-gray-500">{% trans "Savings, Current, Security, Fixed Deposit, Recurring Deposit, Shares" %}</p>
         </div>
         <a href="{% url 'members:create' %}?next={% url 'savings:general_account_open' %}"
            class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 shadow-sm">
@@ -33,7 +33,7 @@
     {% endfor %}
     {% endif %}
 
-    <form method="post" @submit="submitting = true">
+    <form method="post" enctype="multipart/form-data" @submit="submitting = true">
         {% csrf_token %}
 
         <!-- Customer Details -->
@@ -65,7 +65,6 @@
                                 <span class="text-gray-400 ml-2" x-text="m.phone" x-show="m.phone"></span>
                             </button>
                         </template>
-                        <!-- No results → Create -->
                         <div x-show="memberResults.length === 0 && searchDone" class="px-3 py-3 text-center">
                             <p class="text-sm text-gray-500 mb-2">No customer found</p>
                             <a :href="'{% url 'members:create' %}?next={% url 'savings:general_account_open' %}&name=' + encodeURIComponent(memberQuery)"
@@ -77,7 +76,6 @@
                     </div>
                 </div>
 
-                <!-- Selected Member Info -->
                 <div>
                     <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Member No" %}</label>
                     <input type="text" :value="selectedMember?.member_no || ''" readonly
@@ -91,7 +89,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Deposit Date" %}</label>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Date" %}</label>
                     <input type="date" value="{{ txn_date|date:'Y-m-d' }}" readonly
                            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed">
                 </div>
@@ -120,9 +118,9 @@
                 </div>
 
                 <!-- Account Type (Ownership) -->
-                <div>
+                <div x-show="headRelated !== 'shares'">
                     <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Type" %} <span class="text-red-500">*</span></label>
-                    <select name="ownership_type"
+                    <select name="ownership_type" x-model="ownershipType" @change="onOwnershipChange()"
                             class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                         <option value="personal">Personal</option>
                         <option value="joint">Joint</option>
@@ -130,17 +128,26 @@
                     </select>
                 </div>
 
-                <!-- Interest Rate -->
-                <div>
+                <!-- Signature Required -->
+                <div x-show="headRelated !== 'shares'">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Sign Required" %} <span class="text-red-500">*</span></label>
+                    <input type="number" name="signature_required" x-model="signatureRequired" min="1" max="10"
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                    <p class="text-xs text-gray-400 mt-0.5" x-show="ownershipType === 'joint'">Set to number of joint holders</p>
+                    <p class="text-xs text-gray-400 mt-0.5" x-show="ownershipType === 'society'">Default 3 for society accounts</p>
+                </div>
+
+                <!-- Interest Rate (non-FD: show immediately; FD: show after period entry) -->
+                <div x-show="headRelated !== 'shares' && headRelated !== 'fixed'">
                     <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Interest Rate" %} (%)</label>
-                    <input type="number" name="interest_rate" :value="selectedHead?.rate || 0" step="0.01" min="0" max="100" readonly
+                    <input type="number" name="interest_rate" :value="currentRate" step="0.01" min="0" max="100" readonly
                            class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed">
-                    <p class="text-xs text-green-600 mt-0.5" x-show="selectedHead?.rate > 0">Auto-filled from Interest Master</p>
+                    <p class="text-xs text-green-600 mt-0.5" x-show="currentRate > 0">Auto-filled from Interest Master</p>
                 </div>
             </div>
 
-            <!-- Yellow warning: no interest rate defined -->
-            <div x-show="selectedHead && selectedHead.rate === 0" x-transition
+            <!-- Yellow warning: no interest rate defined (non-FD, non-shares) -->
+            <div x-show="selectedHead && currentRate === 0 && headRelated !== 'shares' && headRelated !== 'fixed'" x-transition
                  class="mx-5 mb-4 rounded-lg border border-yellow-300 bg-yellow-50 p-4">
                 <div class="flex items-center gap-3">
                     <svg class="h-5 w-5 text-yellow-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
@@ -155,6 +162,130 @@
                         Create Interest Rate
                     </a>
                 </div>
+            </div>
+        </div>
+
+        <!-- Share Details (shares only) -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4"
+             x-show="headRelated === 'shares'" x-transition>
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    {% trans "Share Details" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "No. of Shares" %} <span class="text-red-500">*</span></label>
+                    <input type="number" name="share_count" x-model="shareCount" min="1"
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "B.Meeting No" %} <span class="text-red-500">*</span></label>
+                    <input type="text" name="meeting_no" x-model="meetingNo"
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "B.Meeting Date" %} <span class="text-red-500">*</span></label>
+                    <input type="date" name="meeting_date" x-model="meetingDate"
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                </div>
+            </div>
+        </div>
+
+        <!-- Joint Account Details (joint only) -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4"
+             x-show="ownershipType === 'joint' && headRelated !== 'shares'" x-transition>
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                    {% trans "Joint Account Holders" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4">
+                <p class="text-xs text-gray-500 mb-3">Add joint holder details. Signature required will be set to number of holders.</p>
+                <template x-for="(holder, idx) in jointHolders" :key="idx">
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-x-4 gap-y-3 mb-3 pb-3 border-b border-gray-100">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1" x-text="'Holder ' + (idx+2) + ' Name *'"></label>
+                            <input type="text" :name="'joint_name_' + idx" x-model="holder.name"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Phone" %}</label>
+                            <input type="text" :name="'joint_phone_' + idx" x-model="holder.phone" maxlength="10"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Address" %}</label>
+                            <input type="text" :name="'joint_address_' + idx" x-model="holder.address"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Signature" %}</label>
+                            <input type="file" :name="'joint_signature_' + idx" accept="image/*"
+                                   class="w-full text-sm text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100">
+                        </div>
+                        <div class="flex items-end">
+                            <button type="button" @click="removeJointHolder(idx)"
+                                    class="px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-md border border-red-200"
+                                    x-show="jointHolders.length > 1">Remove</button>
+                        </div>
+                    </div>
+                </template>
+                <button type="button" @click="addJointHolder()"
+                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-primary-600 hover:bg-primary-50 rounded-md border border-primary-200">
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Add Joint Holder
+                </button>
+            </div>
+        </div>
+
+        <!-- Signature Upload (personal only, non-shares) -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4"
+             x-show="ownershipType === 'personal' && headRelated !== 'shares'" x-transition>
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                    {% trans "Signature" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4">
+                <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Upload Signature" %}</label>
+                <input type="file" name="signature" accept="image/*"
+                       class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100">
+                <p class="text-xs text-gray-400 mt-1">{% trans "Upload account holder's signature (JPG, PNG)" %}</p>
+            </div>
+        </div>
+
+        <!-- Society Signatures (3 uploads) -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4"
+             x-show="ownershipType === 'society' && headRelated !== 'shares'" x-transition>
+            <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                    {% trans "Society Signatures (3 Required)" %}
+                </h3>
+            </div>
+            <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Signature 1" %} <span class="text-red-500">*</span></label>
+                    <input type="file" name="society_signature_0" accept="image/*"
+                           class="w-full text-sm text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Signature 2" %} <span class="text-red-500">*</span></label>
+                    <input type="file" name="society_signature_1" accept="image/*"
+                           class="w-full text-sm text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Signature 3" %} <span class="text-red-500">*</span></label>
+                    <input type="file" name="society_signature_2" accept="image/*"
+                           class="w-full text-sm text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100">
+                </div>
+            </div>
+            <div class="px-5 pb-4">
+                <p class="text-xs text-gray-400">{% trans "Upload 3 authorized signatories for this society account (JPG, PNG)" %}</p>
             </div>
         </div>
 
@@ -184,14 +315,23 @@
                     <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Period" %} <span class="text-red-500">*</span></label>
                     <div class="flex gap-2">
                         <input type="number" name="period_value" x-model="periodValue" min="1"
-                               @input="calcMaturity()"
+                               @input="onPeriodChange()"
                                class="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
-                        <select name="period_type" x-model="periodType" @change="calcMaturity()"
+                        <select name="period_type" x-model="periodType" @change="onPeriodChange()"
                                 class="w-28 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                             <option value="day" x-show="headRelated === 'fixed'">Days</option>
                             <option value="month">Months</option>
                         </select>
                     </div>
+                </div>
+
+                <!-- Interest Rate (FD: slab-based after period entry) -->
+                <div x-show="headRelated === 'fixed'">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Interest Rate" %} (%)</label>
+                    <input type="number" name="interest_rate" :value="currentRate" step="0.01" min="0" max="100" readonly
+                           class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm bg-gray-50 cursor-not-allowed">
+                    <p class="text-xs text-green-600 mt-0.5" x-show="currentRate > 0">Rate from slab for entered period</p>
+                    <p class="text-xs text-yellow-600 mt-0.5" x-show="currentRate === 0 && periodValue">No slab matches this period</p>
                 </div>
 
                 <!-- Maturity Date -->
@@ -225,6 +365,24 @@
                             <option :value="a.id" x-text="a.account_no + ' (' + a.type + ')'"></option>
                         </template>
                     </select>
+                </div>
+            </div>
+
+            <!-- FD: Yellow warning when no slab matches -->
+            <div x-show="headRelated === 'fixed' && periodValue && currentRate === 0" x-transition
+                 class="mx-5 mb-4 rounded-lg border border-yellow-300 bg-yellow-50 p-4">
+                <div class="flex items-center gap-3">
+                    <svg class="h-5 w-5 text-yellow-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                    <div class="flex-1">
+                        <p class="text-sm font-semibold text-yellow-800">No interest slab defined for this period</p>
+                        <p class="text-xs text-yellow-700 mt-0.5">Please create the interest rate slab in Interest Master.</p>
+                    </div>
+                    <a :href="'{% url 'accounting:interest_master_create' %}?head=' + selectedHeadId + '&next={% url 'savings:general_account_open' %}'"
+                       @click="saveFormState()"
+                       class="inline-flex items-center gap-1.5 px-4 py-2 bg-yellow-600 text-white text-sm font-semibold rounded-lg hover:bg-yellow-700 whitespace-nowrap">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        Create Interest Slab
+                    </a>
                 </div>
             </div>
         </div>
@@ -264,9 +422,16 @@ function generalAccount() {
         selectedHeadId: '',
         selectedHead: null,
         headRelated: '',
+        ownershipType: 'personal',
+        signatureRequired: 1,
+        shareCount: 1,
+        meetingNo: '',
+        meetingDate: '',
+        jointHolders: [{name: '', phone: '', address: ''}],
         depositAmount: '',
         periodValue: '',
         periodType: 'month',
+        currentRate: 0,
         maturityDate: '',
         maturityAmount: '',
         memberAccounts: [],
@@ -279,14 +444,15 @@ function generalAccount() {
         get canSubmit() {
             if (!this.selectedMember || !this.selectedHeadId) return false;
             if (this.isDeposit && (!this.depositAmount || !this.periodValue)) return false;
+            if (this.headRelated === 'shares' && (!this.meetingNo || !this.meetingDate)) return false;
             return true;
         },
 
         init() {
             var self = this;
             fetch('/savings/api/general-heads/')
-                .then(r => r.json())
-                .then(d => {
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
                     self.headsData = d.heads || [];
                     self.restoreFormState();
                     if (self.selectedHeadId) self.onHeadChange();
@@ -301,12 +467,13 @@ function generalAccount() {
                 this.showMemberDropdown = false;
                 return;
             }
+            var self = this;
             fetch('/savings/api/member-search/?q=' + encodeURIComponent(this.memberQuery))
-                .then(r => r.json())
-                .then(d => {
-                    this.memberResults = d.results || [];
-                    this.searchDone = true;
-                    this.showMemberDropdown = true;
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    self.memberResults = d.results || [];
+                    self.searchDone = true;
+                    self.showMemberDropdown = true;
                 });
         },
 
@@ -318,21 +485,70 @@ function generalAccount() {
         },
 
         loadMemberAccounts(memberId) {
+            var self = this;
             fetch('/savings/api/member-savings-transfer/?member_id=' + memberId)
-                .then(r => r.json())
-                .then(d => { this.memberAccounts = d.accounts || []; });
+                .then(function(r) { return r.json(); })
+                .then(function(d) { self.memberAccounts = d.accounts || []; });
         },
 
         onHeadChange() {
             var hid = parseInt(this.selectedHeadId);
-            this.selectedHead = this.headsData.find(h => h.id === hid) || null;
+            this.selectedHead = this.headsData.find(function(h) { return h.id === hid; }) || null;
             this.headRelated = this.selectedHead ? this.selectedHead.related : '';
             if (this.headRelated === 'fixed') {
                 this.periodType = 'day';
+                this.currentRate = 0;
             } else {
                 this.periodType = 'month';
+                this.currentRate = this.selectedHead ? this.selectedHead.rate : 0;
             }
             this.calcMaturity();
+        },
+
+        onOwnershipChange() {
+            if (this.ownershipType === 'personal') {
+                this.signatureRequired = 1;
+            } else if (this.ownershipType === 'society') {
+                this.signatureRequired = 3;
+            } else if (this.ownershipType === 'joint') {
+                this.signatureRequired = this.jointHolders.length + 1;
+            }
+        },
+
+        addJointHolder() {
+            this.jointHolders.push({name: '', phone: '', address: ''});
+            this.signatureRequired = this.jointHolders.length + 1;
+        },
+
+        removeJointHolder(idx) {
+            this.jointHolders.splice(idx, 1);
+            this.signatureRequired = this.jointHolders.length + 1;
+        },
+
+        onPeriodChange() {
+            if (this.headRelated === 'fixed' && this.selectedHead && this.periodValue) {
+                this.currentRate = this.lookupSlabRate();
+            }
+            this.calcMaturity();
+        },
+
+        lookupSlabRate() {
+            if (!this.selectedHead || !this.selectedHead.slabs) return 0;
+            var pv = parseInt(this.periodValue);
+            var pt = this.periodType;
+            var slabs = this.selectedHead.slabs;
+            for (var i = 0; i < slabs.length; i++) {
+                var s = slabs[i];
+                var period = pv;
+                if (pt !== s.unit) {
+                    if (pt === 'day' && s.unit === 'months') period = Math.floor(pv / 30);
+                    else if (pt === 'day' && s.unit === 'years') period = Math.floor(pv / 365);
+                    else if (pt === 'month' && s.unit === 'days') period = pv * 30;
+                    else if (pt === 'month' && s.unit === 'years') period = Math.floor(pv / 12);
+                }
+                if (period >= s.min && period <= s.max) return s.rate;
+            }
+            return 0;
         },
 
         saveFormState() {
@@ -340,9 +556,14 @@ function generalAccount() {
                 memberQuery: this.memberQuery,
                 selectedMember: this.selectedMember,
                 selectedHeadId: this.selectedHeadId,
+                ownershipType: this.ownershipType,
+                signatureRequired: this.signatureRequired,
                 depositAmount: this.depositAmount,
                 periodValue: this.periodValue,
                 periodType: this.periodType,
+                meetingNo: this.meetingNo,
+                meetingDate: this.meetingDate,
+                shareCount: this.shareCount,
             }));
         },
 
@@ -353,13 +574,17 @@ function generalAccount() {
             var s = JSON.parse(saved);
             this.memberQuery = s.memberQuery || '';
             this.selectedMember = s.selectedMember || null;
+            this.ownershipType = s.ownershipType || 'personal';
+            this.signatureRequired = s.signatureRequired || 1;
             this.depositAmount = s.depositAmount || '';
             this.periodValue = s.periodValue || '';
             this.periodType = s.periodType || 'month';
+            this.meetingNo = s.meetingNo || '';
+            this.meetingDate = s.meetingDate || '';
+            this.shareCount = s.shareCount || 1;
             this.selectedHeadId = s.selectedHeadId || '';
             if (this.selectedMember) this.loadMemberAccounts(this.selectedMember.id);
         },
-
 
         calcMaturity() {
             if (!this.isDeposit || !this.depositAmount || !this.periodValue) {
@@ -367,7 +592,7 @@ function generalAccount() {
                 this.maturityAmount = '';
                 return;
             }
-            var rate = this.selectedHead ? this.selectedHead.rate : 0;
+            var rate = this.currentRate;
             var amt = parseFloat(this.depositAmount);
             var pv = parseInt(this.periodValue);
             var today = new Date('{{ txn_date|date:"Y-m-d" }}');

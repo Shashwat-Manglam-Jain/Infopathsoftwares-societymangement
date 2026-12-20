@@ -53,6 +53,10 @@
                 {% elif group.head.account_group == 'expense' %}bg-red-100 text-red-700
                 {% else %}bg-gray-100 text-gray-600{% endif %}">{{ group.head.get_account_group_display }}</span>
             <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full flex-shrink-0">{{ group.slabs|length }} slab{{ group.slabs|length|pluralize }}</span>
+            <a href="{% url 'accounting:interest_master_edit_group' group.head.pk %}" @click.stop
+               class="ml-2 px-3 py-1 text-xs font-medium text-primary-600 bg-primary-50 border border-primary-200 rounded-lg hover:bg-primary-100 hover:text-primary-700 transition-colors flex-shrink-0">
+                {% trans "Edit" %}
+            </a>
         </button>
 
         <!-- Slabs (children) -->
@@ -70,7 +74,6 @@
                         <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase hidden lg:table-cell">{% trans "Ex-Military" %}</th>
                         <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase hidden lg:table-cell">{% trans "Employee" %}</th>
                         <th class="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase">{% trans "Active" %}</th>
-                        <th class="px-4 py-2 w-16"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -89,9 +92,6 @@
                         <td class="px-4 py-2.5 text-sm text-right text-gray-600 hidden lg:table-cell">{% if slab.employee_extra %}+{{ slab.employee_extra }}%{% else %}<span class="text-gray-300">-</span>{% endif %}</td>
                         <td class="px-4 py-2.5 text-center">
                             {% if slab.is_active %}<span class="text-green-600 text-xs font-semibold">{% trans "Active" %}</span>{% else %}<span class="text-gray-400 text-xs">{% trans "Inactive" %}</span>{% endif %}
-                        </td>
-                        <td class="px-4 py-2.5 text-right">
-                            <a href="{% url 'accounting:interest_master_edit' slab.pk %}" class="text-primary-600 hover:text-primary-800 text-xs font-medium">{% trans "Edit" %}</a>
                         </td>
                     </tr>
                     {% endfor %}

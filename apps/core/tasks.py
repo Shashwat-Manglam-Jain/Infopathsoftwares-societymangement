@@ -11,15 +11,14 @@ IMPORT_CACHE_TTL = 3600
 
 @shared_task(bind=True)
 def run_data_import_task(self, file_path, selected_sheets, branch_id, user_id, schema_name):
-    """Process an Excel data import in the background."""
-    import openpyxl
+    """Process a balance sheet .xls import in the background (Celery)."""
     from django.db import connection
 
     connection.set_schema(schema_name)
 
     from apps.accounts.models import CustomUser
     from apps.branches.models import Branch
-    from apps.core.import_service import run_import
+    from apps.core.import_service import run_legacy_import
 
     cache_key = f'import_progress_{self.request.id}'
 
@@ -37,14 +36,11 @@ def run_data_import_task(self, file_path, selected_sheets, branch_id, user_id, s
 
     try:
         cache.set(cache_key, {'state': 'READING', 'detail': 'Opening workbook...'}, IMPORT_CACHE_TTL)
-        wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
 
         branch = Branch.objects.get(pk=branch_id)
         user = CustomUser.objects.get(pk=user_id)
 
-        results = run_import(wb, selected_sheets, branch, user, progress_cb=on_progress)
-
-        wb.close()
+        results = run_legacy_import(file_path, selected_sheets, branch, user, progress_cb=on_progress)
 
         total_created = sum(r.get('created', 0) for r in results.values())
         total_updated = sum(r.get('updated', 0) for r in results.values())

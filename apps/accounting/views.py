@@ -1273,7 +1273,50 @@ def interest_master_list(request):
 @admin_required
 def interest_master_create(request):
     next_url = request.POST.get('next') or request.GET.get('next', '')
-    if request.method == 'POST':
+    if request.method == 'POST' and request.POST.get('multi_slab'):
+        form = InterestMasterForm(request.POST)
+        slab_count = int(request.POST.get('slab_count', '1'))
+        account_head = request.POST.get('account_head')
+        period_unit = request.POST.get('period_unit')
+        if not account_head or not period_unit:
+            form.add_error(None, 'Account head and period unit are required.')
+        else:
+            slab_forms = []
+            all_valid = True
+            for i in range(slab_count):
+                prefix = f'slab-{i}-'
+                data = {
+                    'account_head': account_head,
+                    'period_unit': period_unit,
+                    'min_period': request.POST.get(f'{prefix}min_period', ''),
+                    'max_period': request.POST.get(f'{prefix}max_period', ''),
+                    'interest_rate': request.POST.get(f'{prefix}interest_rate', ''),
+                    'penal_rate': request.POST.get(f'{prefix}penal_rate', '') or '0',
+                    'senior_citizen_extra': request.POST.get(f'{prefix}senior_citizen_extra', '') or '0',
+                    'widow_extra': request.POST.get(f'{prefix}widow_extra', '') or '0',
+                    'ex_military_extra': request.POST.get(f'{prefix}ex_military_extra', '') or '0',
+                    'disabled_extra': request.POST.get(f'{prefix}disabled_extra', '') or '0',
+                    'employee_extra': request.POST.get(f'{prefix}employee_extra', '') or '0',
+                    'director_extra': request.POST.get(f'{prefix}director_extra', '') or '0',
+                    'is_active': f'{prefix}is_active' in request.POST,
+                }
+                sf = InterestMasterForm(data)
+                slab_forms.append(sf)
+                if not sf.is_valid():
+                    all_valid = False
+                    for field, errs in sf.errors.items():
+                        for e in errs:
+                            form.add_error(None, f'Row {i + 1} — {field}: {e}')
+            if all_valid:
+                created = 0
+                for sf in slab_forms:
+                    sf.save()
+                    created += 1
+                messages.success(request, f'{created} interest slab(s) created.')
+                if next_url and next_url.startswith('/'):
+                    return redirect(next_url)
+                return redirect('accounting:interest_master')
+    elif request.method == 'POST':
         form = InterestMasterForm(request.POST)
         if form.is_valid():
             form.save()
@@ -1292,7 +1335,7 @@ def interest_master_create(request):
         'accounting/interest_master_form.html',
         {
             'form': form,
-            'title': 'Create Interest Slab',
+            'title': 'Create Interest Slabs',
             'next_url': next_url,
         },
     )
@@ -1513,7 +1556,105 @@ def interest_master_edit(request, pk):
             return redirect('accounting:interest_master')
     else:
         form = InterestMasterForm(instance=slab)
-    return render(request, 'accounting/interest_master_form.html', {'form': form, 'title': f'Edit: {slab}'})
+    return render(
+        request,
+        'accounting/interest_master_form.html',
+        {'form': form, 'title': f'Edit: {slab}', 'edit_mode': True},
+    )
+
+
+@admin_required
+def interest_master_edit_group(request, head_id):
+    import json
+
+    head = get_object_or_404(ChartOfAccounts, pk=head_id)
+    slabs_qs = InterestMaster.objects.filter(account_head=head).order_by('min_period')
+    if not slabs_qs.exists():
+        messages.warning(request, 'No slabs found for this head.')
+        return redirect('accounting:interest_master')
+
+    if request.method == 'POST' and request.POST.get('multi_slab'):
+        form = InterestMasterForm(request.POST)
+        slab_count = int(request.POST.get('slab_count', '0'))
+        period_unit = request.POST.get('period_unit')
+        if not period_unit:
+            form.add_error(None, 'Period unit is required.')
+        else:
+            slab_forms = []
+            all_valid = True
+            for i in range(slab_count):
+                prefix = f'slab-{i}-'
+                data = {
+                    'account_head': head_id,
+                    'period_unit': period_unit,
+                    'min_period': request.POST.get(f'{prefix}min_period', ''),
+                    'max_period': request.POST.get(f'{prefix}max_period', ''),
+                    'interest_rate': request.POST.get(f'{prefix}interest_rate', ''),
+                    'penal_rate': request.POST.get(f'{prefix}penal_rate', '') or '0',
+                    'senior_citizen_extra': request.POST.get(f'{prefix}senior_citizen_extra', '') or '0',
+                    'widow_extra': request.POST.get(f'{prefix}widow_extra', '') or '0',
+                    'ex_military_extra': request.POST.get(f'{prefix}ex_military_extra', '') or '0',
+                    'disabled_extra': request.POST.get(f'{prefix}disabled_extra', '') or '0',
+                    'employee_extra': request.POST.get(f'{prefix}employee_extra', '') or '0',
+                    'director_extra': request.POST.get(f'{prefix}director_extra', '') or '0',
+                    'is_active': f'{prefix}is_active' in request.POST,
+                }
+                slab_pk = request.POST.get(f'{prefix}pk', '')
+                existing_pks = set(slabs_qs.values_list('pk', flat=True))
+                instance = None
+                if slab_pk and slab_pk.isdigit() and int(slab_pk) in existing_pks:
+                    instance = InterestMaster.objects.get(pk=int(slab_pk))
+                sf = InterestMasterForm(data, instance=instance)
+                slab_forms.append((sf, slab_pk))
+                if not sf.is_valid():
+                    all_valid = False
+                    for field, errs in sf.errors.items():
+                        for e in errs:
+                            form.add_error(None, f'Row {i + 1} — {field}: {e}')
+            if all_valid:
+                existing_pks = set(slabs_qs.values_list('pk', flat=True))
+                kept_pks = set()
+                for sf, slab_pk in slab_forms:
+                    sf.save()
+                    if slab_pk and slab_pk.isdigit() and int(slab_pk) in existing_pks:
+                        kept_pks.add(int(slab_pk))
+                InterestMaster.objects.filter(pk__in=existing_pks - kept_pks).delete()
+                messages.success(request, f'Interest slabs for {head.name} updated.')
+                return redirect('accounting:interest_master')
+    else:
+        form = InterestMasterForm(initial={'account_head': head_id, 'period_unit': slabs_qs.first().period_unit})
+
+    existing_slabs = json.dumps(
+        [
+            {
+                'pk': s.pk,
+                'min_period': s.min_period,
+                'max_period': s.max_period,
+                'interest_rate': str(s.interest_rate),
+                'penal_rate': str(s.penal_rate),
+                'senior_citizen_extra': str(s.senior_citizen_extra),
+                'widow_extra': str(s.widow_extra),
+                'ex_military_extra': str(s.ex_military_extra),
+                'disabled_extra': str(s.disabled_extra),
+                'employee_extra': str(s.employee_extra),
+                'director_extra': str(s.director_extra),
+                'is_active': s.is_active,
+                'expanded': False,
+            }
+            for s in slabs_qs
+        ]
+    )
+    return render(
+        request,
+        'accounting/interest_master_form.html',
+        {
+            'form': form,
+            'title': f'Edit Slabs: {head.code} — {head.name}',
+            'edit_group': True,
+            'head': head,
+            'existing_slabs_json': existing_slabs,
+        },
+    )
 
 
 @accountant_required

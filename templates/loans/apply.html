@@ -7,18 +7,6 @@
 {% block content %}
 <div class="w-full" x-data="loanForm()">
 
-    {% if not form.loan_product.field.queryset.exists %}
-    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 flex items-start gap-3">
-        <svg class="h-5 w-5 text-amber-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-        <div>
-            <h3 class="text-sm font-semibold text-amber-800">{% trans "No Loan Products Configured" %}</h3>
-            <p class="text-sm text-amber-700 mt-0.5">{% trans "Create at least one loan product before applying for loans." %}
-                <a href="{% url 'loans:product_create' %}" class="underline font-medium hover:text-amber-900">{% trans "Create Loan Product" %} &rarr;</a>
-            </p>
-        </div>
-    </div>
-    {% endif %}
-
     {% if messages %}
     {% for message in messages %}
     <div class="rounded-xl p-3 mb-4 text-sm flex items-start gap-2 {% if message.tags == 'error' %}bg-red-50 text-red-800 border border-red-200{% elif message.tags == 'warning' %}bg-yellow-50 text-yellow-800 border border-yellow-200{% elif message.tags == 'info' %}bg-blue-50 text-blue-800 border border-blue-200{% else %}bg-green-50 text-green-800 border border-green-200{% endif %}">
@@ -36,12 +24,12 @@
             <!-- Main Form (2 cols) -->
             <div class="lg:col-span-2 space-y-5">
 
-                <!-- Member & Product -->
+                <!-- Customer & Loan Head -->
                 <div class="bg-white rounded-xl shadow-sm border border-gray-200">
                     <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
                         <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
                             <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                            {% trans "Customer & Product" %}
+                            {% trans "Customer & Loan Type" %}
                         </h3>
                     </div>
                     <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
@@ -51,14 +39,14 @@
                             {% if form.member.errors %}<p class="text-red-600 text-xs mt-0.5">{{ form.member.errors.0 }}</p>{% endif %}
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Loan Product" %} <span class="text-red-500">*</span></label>
-                            <select name="loan_product" required class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500" x-model="selectedProduct" @change="updateProduct()" data-no-tomselect>
-                                <option value="">— {% trans "Select Product" %} —</option>
-                                {% for product in form.loan_product.field.queryset %}
-                                <option value="{{ product.pk }}" {% if form.loan_product.value|stringformat:"s" == product.pk|stringformat:"s" %}selected{% endif %}>{{ product }}</option>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Loan Head" %} <span class="text-red-500">*</span></label>
+                            <select name="gl_head" required class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500" x-model="selectedHead" @change="updateHead()" data-no-tomselect>
+                                <option value="">— {% trans "Select Loan Head" %} —</option>
+                                {% for head in form.gl_head.field.queryset %}
+                                <option value="{{ head.pk }}" {% if form.gl_head.value|stringformat:"s" == head.pk|stringformat:"s" %}selected{% endif %}>{{ head.code }} — {{ head.name }}</option>
                                 {% endfor %}
                             </select>
-                            {% if form.loan_product.errors %}<p class="text-red-600 text-xs mt-0.5">{{ form.loan_product.errors.0 }}</p>{% endif %}
+                            {% if form.gl_head.errors %}<p class="text-red-600 text-xs mt-0.5">{{ form.gl_head.errors.0 }}</p>{% endif %}
                         </div>
                     </div>
                 </div>
@@ -75,32 +63,127 @@
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Applied Amount" %} <span class="text-red-500">*</span></label>
                             <div x-data @input="$dispatch('recalc')">{{ form.applied_amount }}</div>
-                            <template x-if="maxAmount">
-                                <p class="text-xs text-gray-400 mt-0.5">{% trans "Max" %}: &#8377;<span x-text="Number(maxAmount).toLocaleString('en-IN')"></span></p>
-                            </template>
                             {% if form.applied_amount.errors %}<p class="text-red-600 text-xs mt-0.5">{{ form.applied_amount.errors.0 }}</p>{% endif %}
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Tenure (Months)" %} <span class="text-red-500">*</span></label>
                             <div x-data @input="$dispatch('recalc')">{{ form.tenure_months }}</div>
-                            <template x-if="maxTenure">
-                                <p class="text-xs text-gray-400 mt-0.5">{% trans "Max" %}: <span x-text="maxTenure"></span> {% trans "months" %}</p>
-                            </template>
                             {% if form.tenure_months.errors %}<p class="text-red-600 text-xs mt-0.5">{{ form.tenure_months.errors.0 }}</p>{% endif %}
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Interest Rate (% p.a.)" %}</label>
                             <input type="text" readonly disabled
-                                   :value="interestRate ? interestRate + '%' : '—'"
+                                   :value="interestRate && interestRate != '0' ? interestRate + '%' : '—'"
                                    class="w-full rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700 cursor-not-allowed">
-                            <p class="text-xs text-gray-400 mt-0.5">{% trans "Set in Loan Product configuration." %}</p>
+                            <template x-if="selectedHead && (!interestRate || interestRate == '0')">
+                                <p class="text-xs text-amber-600 mt-0.5 flex items-center gap-1">
+                                    <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01"/></svg>
+                                    {% trans "Interest not defined. " %}
+                                    <a href="{% url 'accounting:interest_master' %}" class="underline font-medium">{% trans "Set in Interest Master" %}</a>
+                                </p>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mortgage Type -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200">
+                    <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+                        <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                            <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                            {% trans "Mortgage / Collateral" %}
+                        </h3>
+                    </div>
+                    <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Mortgage Type" %}</label>
+                            <select name="mortgage_deposit_type" x-model="mortgageType" @change="onMortgageChange()" data-no-tomselect
+                                    class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                                <option value="">{% trans "None (Personal Loan)" %}</option>
+                                <option value="fd">{% trans "Against Fixed Deposit" %}</option>
+                                <option value="rd">{% trans "Against Recurring Deposit" %}</option>
+                                <option value="pigmmy">{% trans "Against Pigmy Deposit" %}</option>
+                                <option value="gold">{% trans "Against Gold" %}</option>
+                                <option value="lic">{% trans "Against LIC Policy" %}</option>
+                                <option value="vehicle">{% trans "Against Vehicle" %}</option>
+                                <option value="property">{% trans "Property Mortgage" %}</option>
+                            </select>
+                        </div>
+
+                        <!-- Deposit selector (FD/RD/Pigmy) -->
+                        <div x-show="isDepositBacked" x-transition>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Select Deposit" %} <span class="text-red-500">*</span></label>
+                            <select name="mortgage_deposit_id" x-model="selectedDepositId" data-no-tomselect
+                                    class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                                <option value="">— {% trans "Select Deposit Account" %} —</option>
+                                <template x-for="d in memberDeposits" :key="d.id">
+                                    <option :value="d.id" x-text="d.label"></option>
+                                </template>
+                            </select>
+                            <p class="text-xs text-gray-400 mt-0.5" x-show="memberDeposits.length === 0">{% trans "No unblocked deposits found for this member" %}</p>
+                            <p class="text-xs text-green-600 mt-0.5" x-show="selectedDepositId && maxLoanAmount > 0" x-text="'Max loan: ₹' + Number(maxLoanAmount).toLocaleString('en-IN')"></p>
+                        </div>
+                    </div>
+
+                    <!-- Gold Details -->
+                    <div x-show="mortgageType === 'gold'" x-transition class="px-5 pb-4 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4 border-t border-gray-100 pt-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Gold Weight (grams)" %}</label>
+                            <input type="number" name="gold_weight_grams" step="0.001" min="0"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Penal Interest Rate (% p.a.)" %}</label>
-                            <input type="text" readonly disabled
-                                   :value="penalRate ? penalRate + '%' : '—'"
-                                   class="w-full rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700 cursor-not-allowed">
-                            <p class="text-xs text-gray-400 mt-0.5">{% trans "Applied on overdue EMIs." %}</p>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Gold Purity" %}</label>
+                            <select name="gold_purity" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500" data-no-tomselect>
+                                <option value="">—</option>
+                                <option value="24K">24K</option>
+                                <option value="22K">22K</option>
+                                <option value="18K">18K</option>
+                                <option value="14K">14K</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Estimated Value" %}</label>
+                            <input type="number" name="gold_estimated_value" step="0.01" min="0"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                    </div>
+
+                    <!-- LIC Details -->
+                    <div x-show="mortgageType === 'lic'" x-transition class="px-5 pb-4 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4 border-t border-gray-100 pt-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Policy Number" %}</label>
+                            <input type="text" name="lic_policy_no" maxlength="30"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Sum Assured" %}</label>
+                            <input type="number" name="lic_sum_assured" step="0.01" min="0"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Surrender Value" %}</label>
+                            <input type="number" name="lic_surrender_value" step="0.01" min="0"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                    </div>
+
+                    <!-- Vehicle Details -->
+                    <div x-show="mortgageType === 'vehicle'" x-transition class="px-5 pb-4 grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-4 border-t border-gray-100 pt-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Registration No" %}</label>
+                            <input type="text" name="vehicle_registration" maxlength="20"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Make / Model" %}</label>
+                            <input type="text" name="vehicle_make_model" maxlength="100"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Year" %}</label>
+                            <input type="number" name="vehicle_year" min="1950" max="2100"
+                                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                         </div>
                     </div>
                 </div>
@@ -124,13 +207,6 @@
                             {{ form.remarks }}
                         </div>
                     </div>
-
-                    <template x-if="requiresCollateral">
-                        <div class="mx-5 mb-3 bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-start gap-2">
-                            <svg class="h-4 w-4 text-blue-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <p class="text-xs text-blue-800 font-medium flex-1">{% trans "This loan product requires collateral. You will add collateral after submission." %}</p>
-                        </div>
-                    </template>
                 </div>
 
                 <!-- Guarantors -->
@@ -141,11 +217,6 @@
                                 <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                                 {% trans "Guarantors" %}
                             </h3>
-                            <template x-if="requiresGuarantor">
-                                <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-red-100 text-red-700">
-                                    {% trans "Min" %} <span x-text="minGuarantors"></span> {% trans "required" %}
-                                </span>
-                            </template>
                         </div>
                     </div>
                     <div class="px-5 py-4">
@@ -207,15 +278,15 @@
                         </h3>
                     </div>
                     <div class="p-4">
-                        <template x-if="!selectedProduct || !emi">
-                            <p class="text-xs text-gray-400 text-center py-6">{% trans "Select product, enter amount & tenure to see EMI" %}</p>
+                        <template x-if="!selectedHead || !emi">
+                            <p class="text-xs text-gray-400 text-center py-6">{% trans "Select loan head, enter amount & tenure to see EMI" %}</p>
                         </template>
-                        <template x-if="selectedProduct && emi">
+                        <template x-if="selectedHead && emi">
                             <div class="space-y-4">
                                 <div class="text-center py-3 bg-primary-50/60 rounded-xl border border-primary-100">
                                     <p class="text-[11px] text-primary-600 uppercase tracking-wider font-medium mb-1">{% trans "Monthly EMI" %}</p>
                                     <p class="text-2xl font-bold text-primary-700">&#8377;<span x-text="emi"></span></p>
-                                    <p class="text-[11px] text-gray-500 mt-1" x-text="interestTypeLabel"></p>
+                                    <p class="text-[11px] text-gray-500 mt-1">{% trans "Reducing Balance (Monthly)" %}</p>
                                 </div>
 
                                 <div class="space-y-2.5">
@@ -231,12 +302,6 @@
                                         <span class="text-xs text-gray-500">{% trans "Total Payable" %}</span>
                                         <span class="text-sm font-bold text-gray-900">&#8377;<span x-text="totalPayableFormatted"></span></span>
                                     </div>
-                                    <template x-if="processingFee > 0">
-                                        <div class="flex justify-between items-center py-1.5 border-b border-gray-100">
-                                            <span class="text-xs text-gray-500">{% trans "Processing Fee" %}</span>
-                                            <span class="text-sm font-medium text-gray-600">&#8377;<span x-text="processingFeeFormatted"></span></span>
-                                        </div>
-                                    </template>
                                 </div>
 
                                 <!-- Mini bar chart -->
@@ -255,55 +320,32 @@
                     </div>
                 </div>
 
-                <!-- Product Summary Card -->
+                <!-- Head Summary Card -->
                 <div class="bg-white rounded-xl shadow-sm border border-gray-200">
                     <div class="px-4 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
                         <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
                             <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-                            {% trans "Product Summary" %}
+                            {% trans "Loan Head Details" %}
                         </h3>
                     </div>
                     <div class="p-4">
-                        <template x-if="!selectedProduct">
-                            <p class="text-xs text-gray-400 text-center py-4">{% trans "Select a loan product to see details" %}</p>
+                        <template x-if="!selectedHead">
+                            <p class="text-xs text-gray-400 text-center py-4">{% trans "Select a loan head to see details" %}</p>
                         </template>
-                        <template x-if="selectedProduct">
+                        <template x-if="selectedHead">
                             <div class="space-y-2.5">
                                 <div class="flex justify-between items-center py-1 border-b border-gray-100">
-                                    <span class="text-xs text-gray-500">{% trans "Category" %}</span>
-                                    <span class="text-xs font-medium text-gray-700" x-text="loanCategory"></span>
+                                    <span class="text-xs text-gray-500">{% trans "GL Code" %}</span>
+                                    <span class="text-xs font-mono font-medium text-gray-700" x-text="headCode"></span>
+                                </div>
+                                <div class="flex justify-between items-center py-1 border-b border-gray-100">
+                                    <span class="text-xs text-gray-500">{% trans "Head Name" %}</span>
+                                    <span class="text-xs font-medium text-gray-700" x-text="headName"></span>
                                 </div>
                                 <div class="flex justify-between items-center py-1 border-b border-gray-100">
                                     <span class="text-xs text-gray-500">{% trans "Interest Rate" %}</span>
-                                    <span class="text-sm font-semibold text-gray-900" x-text="interestRate + '% p.a.'"></span>
+                                    <span class="text-sm font-semibold text-gray-900" x-text="interestRate && interestRate != '0' ? interestRate + '% p.a.' : 'Not set'"></span>
                                 </div>
-                                <div class="flex justify-between items-center py-1 border-b border-gray-100">
-                                    <span class="text-xs text-gray-500">{% trans "Penal Rate" %}</span>
-                                    <span class="text-sm font-medium text-gray-700" x-text="penalRate + '% p.a.'"></span>
-                                </div>
-                                <div class="flex justify-between items-center py-1 border-b border-gray-100">
-                                    <span class="text-xs text-gray-500">{% trans "Max Amount" %}</span>
-                                    <span class="text-sm font-medium text-gray-700">&#8377;<span x-text="maxAmount ? Number(maxAmount).toLocaleString('en-IN') : '—'"></span></span>
-                                </div>
-                                <div class="flex justify-between items-center py-1 border-b border-gray-100">
-                                    <span class="text-xs text-gray-500">{% trans "Max Tenure" %}</span>
-                                    <span class="text-sm font-medium text-gray-700"><span x-text="maxTenure || '—'"></span> {% trans "months" %}</span>
-                                </div>
-                                <div class="flex justify-between items-center py-1 border-b border-gray-100">
-                                    <span class="text-xs text-gray-500">{% trans "Guarantors" %}</span>
-                                    <template x-if="requiresGuarantor">
-                                        <span class="text-xs font-medium px-1.5 py-0.5 rounded bg-red-50 text-red-600" x-text="minGuarantors + '–' + maxGuarantors"></span>
-                                    </template>
-                                    <template x-if="!requiresGuarantor">
-                                        <span class="text-xs text-gray-400">{% trans "Optional" %}</span>
-                                    </template>
-                                </div>
-                                <template x-if="requiresCollateral">
-                                    <div class="flex justify-between items-center py-1">
-                                        <span class="text-xs text-gray-500">{% trans "Collateral" %}</span>
-                                        <span class="text-xs font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">{% trans "Required" %}</span>
-                                    </div>
-                                </template>
                             </div>
                         </template>
                     </div>
@@ -315,13 +357,13 @@
                         <h3 class="text-sm font-semibold text-gray-700">{% trans "Quick Links" %}</h3>
                     </div>
                     <div class="p-3 space-y-1">
-                        <a href="{% url 'loans:product_list' %}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors">
-                            <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                            {% trans "Loan Products" %}
-                        </a>
                         <a href="{% url 'accounting:interest_master' %}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors">
                             <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                             {% trans "Interest Master" %}
+                        </a>
+                        <a href="{% url 'accounting:heads' %}" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors">
+                            <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                            {% trans "Head Master" %}
                         </a>
                     </div>
                 </div>
@@ -336,105 +378,94 @@
 <script>
 function loanForm() {
     return {
-        products: {{ products_json|safe }},
-        selectedProduct: '{{ form.loan_product.value|default:"" }}',
+        heads: {{ heads_json|safe }},
+        selectedHead: '{{ form.gl_head.value|default:"" }}',
         interestRate: null,
-        penalRate: null,
-        maxAmount: null,
-        maxTenure: null,
-        interestType: null,
-        loanCategory: null,
-        processingFeePercent: 0,
-        requiresGuarantor: false,
-        requiresCollateral: false,
-        minGuarantors: 0,
-        maxGuarantors: 0,
+        headCode: '',
+        headName: '',
         emi: null,
         totalInterest: 0,
         totalPayable: 0,
-        processingFee: 0,
         principalPercent: 0,
         interestPercent: 0,
         loanAmountFormatted: '0',
         totalInterestFormatted: '0',
         totalPayableFormatted: '0',
-        processingFeeFormatted: '0',
-        interestTypeLabel: '',
+        mortgageType: '',
+        memberDeposits: [],
+        selectedDepositId: '',
+        maxLoanAmount: 0,
+        get isDepositBacked() {
+            return ['fd', 'rd', 'pigmmy'].includes(this.mortgageType);
+        },
         init() {
-            this.updateProduct();
-            this.$watch('selectedProduct', () => this.updateProduct());
+            this.updateHead();
+            this.$watch('selectedHead', () => this.updateHead());
             this.$el.addEventListener('recalc', () => this.$nextTick(() => this.calcEMI()));
-            this.$el.addEventListener('member-changed', () => this.$nextTick(() => this.filterGuarantors()));
+            this.$el.addEventListener('member-changed', () => {
+                this.$nextTick(() => this.filterGuarantors());
+                if (this.isDepositBacked) this.loadDeposits();
+            });
+            this.$watch('selectedDepositId', () => this.calcMaxLoan());
             setTimeout(() => this.filterGuarantors(), 500);
         },
-        updateProduct() {
+        onMortgageChange() {
+            this.selectedDepositId = '';
+            this.memberDeposits = [];
+            this.maxLoanAmount = 0;
+            if (this.isDepositBacked) this.loadDeposits();
+        },
+        loadDeposits() {
+            var memberSelect = this.$el.querySelector('[name="member"]');
+            var memberId = memberSelect ? memberSelect.value : '';
+            if (!memberId || !this.mortgageType) { this.memberDeposits = []; return; }
+            var self = this;
+            fetch('/loans/api/member-deposits/?member_id=' + memberId + '&type=' + this.mortgageType)
+                .then(function(r) { return r.json(); })
+                .then(function(d) { self.memberDeposits = d.deposits || []; });
+        },
+        calcMaxLoan() {
+            this.maxLoanAmount = 0;
+            if (!this.selectedDepositId) return;
+            var dep = this.memberDeposits.find(function(d) { return d.id == this.selectedDepositId; }.bind(this));
+            if (dep) this.maxLoanAmount = Math.round(parseFloat(dep.amount) * 0.9);
+        },
+        updateHead() {
             this.interestRate = null;
-            this.penalRate = null;
-            this.maxAmount = null;
-            this.maxTenure = null;
-            this.interestType = null;
-            this.loanCategory = null;
-            this.processingFeePercent = 0;
-            this.requiresGuarantor = false;
-            this.requiresCollateral = false;
-            this.minGuarantors = 0;
-            this.maxGuarantors = 0;
-            if (!this.selectedProduct) { this.emi = null; return; }
-            const p = this.products.find(x => x.id == this.selectedProduct);
-            if (!p) { this.emi = null; return; }
-            this.interestRate = p.interest_rate;
-            this.penalRate = p.penal_interest_rate;
-            this.maxAmount = p.max_amount;
-            this.maxTenure = p.max_tenure_months;
-            this.interestType = p.interest_type;
-            this.loanCategory = p.loan_category;
-            this.processingFeePercent = parseFloat(p.processing_fee_percent) || 0;
-            this.requiresGuarantor = p.requires_guarantor;
-            this.requiresCollateral = p.requires_collateral;
-            this.minGuarantors = p.min_guarantors;
-            this.maxGuarantors = p.max_guarantors;
-            var labels = {flat: 'Flat Rate', reducing_monthly: 'Reducing Balance (Monthly)', reducing_daily: 'Reducing Balance (Daily)', compound: 'Compound'};
-            this.interestTypeLabel = labels[p.interest_type] || p.interest_type;
+            this.headCode = '';
+            this.headName = '';
+            if (!this.selectedHead) { this.emi = null; return; }
+            var h = this.heads.find(x => x.id == this.selectedHead);
+            if (!h) { this.emi = null; return; }
+            this.headCode = h.code;
+            this.headName = h.name;
+            this.interestRate = h.interest_rate;
             this.calcEMI();
         },
         calcEMI() {
             this.emi = null;
             this.totalInterest = 0;
             this.totalPayable = 0;
-            this.processingFee = 0;
-            if (!this.selectedProduct || !this.interestRate) return;
+            if (!this.selectedHead || !this.interestRate || this.interestRate == '0') return;
             var amtEl = this.$el.querySelector('[name="applied_amount"]');
             var tenEl = this.$el.querySelector('[name="tenure_months"]');
             if (!amtEl || !tenEl) return;
             var P = parseFloat(amtEl.value);
             var N = parseInt(tenEl.value);
             var R = parseFloat(this.interestRate);
-            if (!P || P <= 0 || !N || N <= 0 || R < 0) return;
+            if (!P || P <= 0 || !N || N <= 0 || R <= 0) return;
 
-            var emi, totalInterest;
-            if (this.interestType === 'flat') {
-                totalInterest = P * R * N / (12 * 100);
-                emi = (P + totalInterest) / N;
-            } else {
-                var r = R / (12 * 100);
-                if (r === 0) {
-                    emi = P / N;
-                    totalInterest = 0;
-                } else {
-                    var factor = Math.pow(1 + r, N);
-                    emi = P * r * factor / (factor - 1);
-                    totalInterest = (emi * N) - P;
-                }
-            }
+            var r = R / (12 * 100);
+            var factor = Math.pow(1 + r, N);
+            var emi = P * r * factor / (factor - 1);
+            var totalInterest = (emi * N) - P;
 
-            this.processingFee = P * this.processingFeePercent / 100;
             this.totalInterest = totalInterest;
             this.totalPayable = P + totalInterest;
             this.emi = this.fmt(emi);
             this.loanAmountFormatted = this.fmt(P);
             this.totalInterestFormatted = this.fmt(totalInterest);
             this.totalPayableFormatted = this.fmt(P + totalInterest);
-            this.processingFeeFormatted = this.fmt(this.processingFee);
             var total = P + totalInterest;
             this.principalPercent = total > 0 ? Math.round(P / total * 100) : 50;
             this.interestPercent = 100 - this.principalPercent;

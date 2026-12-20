@@ -91,7 +91,6 @@
     <!-- Upload Form -->
     <form method="post" enctype="multipart/form-data" @submit="onSubmit($event)">
         {% csrf_token %}
-        <input type="hidden" name="file_type" :value="fileType">
         <div class="bg-white rounded-xl shadow-sm border border-gray-200">
 
             <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
@@ -99,7 +98,7 @@
                     <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
                     {% trans "Upload Data File" %}
                 </h3>
-                <p class="text-xs text-gray-500 mt-0.5">{% trans "Upload an Excel file (.xlsx or .xls) to import society data." %}</p>
+                <p class="text-xs text-gray-500 mt-0.5">{% trans "Upload a Balance Sheet file (.xls) to import society data." %}</p>
             </div>
 
             <!-- Single file upload area -->
@@ -119,7 +118,7 @@
                     <template x-if="!fileName">
                         <div>
                             <p class="text-sm font-semibold text-gray-700 mb-1">{% trans "Drop your Excel file here or click to browse" %}</p>
-                            <p class="text-xs text-gray-400">{% trans "Supports .xlsx (Master Data) and .xls (Balance Sheet) formats" %}</p>
+                            <p class="text-xs text-gray-400">{% trans "Supports Balance Sheet .xls format" %}</p>
                         </div>
                     </template>
                     <template x-if="fileName">
@@ -128,7 +127,7 @@
                             <p class="text-xs text-green-600">{% trans "Click to change file" %}</p>
                         </div>
                     </template>
-                    <input type="file" name="excel_file" accept=".xlsx,.xls" class="hidden" x-ref="fileInput" @change="onFileSelect($event)">
+                    <input type="file" name="excel_file" accept=".xls" class="hidden" x-ref="fileInput" @change="onFileSelect($event)">
                 </div>
             </div>
 
@@ -166,9 +165,7 @@
                             </div>
                         </div>
                         <p class="text-xs text-gray-500 mt-0.5">
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
-                                  :class="fileType === 'xlsx' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'"
-                                  x-text="fileType === 'xlsx' ? 'Master Data (.xlsx)' : 'Balance Sheet (.xls)'"></span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">Balance Sheet (.xls)</span>
                             <span class="ml-1" x-text="totalRows + ' total records found'"></span>
                         </p>
                     </div>
@@ -309,7 +306,7 @@ function importApp() {
         onFileDrop(event) {
             event.target.classList.remove('border-primary-400', 'bg-primary-50/30');
             const file = event.dataTransfer.files[0];
-            if (file && (file.name.endsWith('.xlsx') || file.name.endsWith('.xls'))) {
+            if (file && file.name.endsWith('.xls') && !file.name.endsWith('.xlsx')) {
                 const dt = new DataTransfer();
                 dt.items.add(file);
                 this.$refs.fileInput.files = dt.files;

@@ -309,7 +309,7 @@ DEFAULT_CHART_OF_ACCOUNTS = [
     },
     {
         'code': 'L050', 'name': 'Director Security Deposit', 'group': 'liability', 'type': 'deposits_taken',
-        'parent': 'L013', 'related': 'security', 'report': 'balance_sheet', 'ac_code': '075', 'order': 218,
+        'parent': 'L013', 'related': 'fixed', 'report': 'balance_sheet', 'ac_code': '075', 'order': 218,
     },
     {
         'code': 'L011J', 'name': 'Election Fund Provision', 'group': 'liability', 'type': 'other',
@@ -347,11 +347,11 @@ DEFAULT_CHART_OF_ACCOUNTS = [
     },
     {
         'code': 'L501', 'name': 'Share Capital', 'group': 'liability', 'type': 'share_capital',
-        'parent': 'L500', 'related': 'shares', 'report': 'balance_sheet', 'ac_code': '003', 'order': 261,
+        'parent': 'L500', 'related': 'share_capital', 'report': 'balance_sheet', 'ac_code': '003', 'order': 261,
     },
     {
         'code': 'L501A', 'name': 'Nominal Share Holder', 'group': 'liability', 'type': 'share_capital',
-        'parent': 'L500', 'related': 'shares', 'report': 'balance_sheet', 'ac_code': '094', 'order': 262,
+        'parent': 'L500', 'related': 'share_capital', 'report': 'balance_sheet', 'ac_code': '094', 'order': 262,
     },
     {
         'code': 'L502', 'name': 'Statutory Reserve Fund (25%)', 'group': 'liability', 'type': 'reserve_fund',

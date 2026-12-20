@@ -54,6 +54,10 @@
            class="px-3 py-1 rounded-full text-xs font-medium {% if acct_type == 'rd' %}bg-primary-100 text-primary-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
             {% trans "Recurring Deposit" %}
         </a>
+        <a href="?type=shares{% if q %}&q={{ q }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}"
+           class="px-3 py-1 rounded-full text-xs font-medium {% if acct_type == 'shares' %}bg-primary-100 text-primary-700{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            {% trans "Shares" %}
+        </a>
     </div>
 
     <!-- Status Filter -->

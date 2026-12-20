@@ -69,6 +69,7 @@ class SavingsAccount(models.Model):
         choices=INTEREST_POSTING_FREQUENCY_CHOICES,
         default='yearly',
     )
+    signature_required = models.PositiveIntegerField(default=1, help_text='Number of signatures required to operate')
     sign = models.IntegerField(default=0, help_text='1=debit nature, -1=credit nature, 0=default')
     meeting_no = models.CharField(max_length=20, blank=True, help_text='Board Meeting Number')
     meeting_date = models.DateField(null=True, blank=True, help_text='Board Meeting Date')

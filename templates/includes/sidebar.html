@@ -18,9 +18,9 @@
             this.keys.forEach(k => { if (saved[k] !== undefined) this[k] = saved[k]; });
         }
         var p = window.location.pathname;
-        if (/\/(branches|staff|members)\b/.test(p) || (/\/accounting\/(heads|interest-master)/.test(p)) || (/\/loans\/products/.test(p)) || (/\/shares\/config/.test(p)))
+        if (/\/(branches|staff|members)\b/.test(p) || (/\/accounting\/(heads|interest-master)/.test(p)))
             this.master = true;
-        if (/\/(savings|deposits)\b/.test(p) || (/\/loans(?!\/(products|charges))/.test(p) && !/voucher|receipt|payment|cashbook|day-book|general-ledger/.test(p)) || (/\/shares(?!\/config)/.test(p) && !/config/.test(p)) || (/\/agents\/(list|create|\d+$|pigmmy)/.test(p)))
+        if (/\/(savings|deposits)\b/.test(p) || (/\/loans(?!\/(charges))/.test(p) && !/voucher|receipt|payment|cashbook|day-book|general-ledger/.test(p)) || (/\/shares/.test(p)) || (/\/agents\/(list|create|\d+$|pigmmy)/.test(p)))
             this.acctOpen = true;
         if (/\/accounting\/(receipt|payment|voucher\/create)/.test(p) || /\/agents\/(collections|collection-posting)/.test(p))
             this.txn = true;
@@ -112,13 +112,7 @@
         <a href="{% url 'accounting:interest_master' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'interest-master' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Interest Master" %}
         </a>
-        <a href="{% url 'loans:product_list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'products' in request.path and request.resolver_match.app_name == 'loans' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Loan Products" %}
-        </a>
         {% if request.user.is_accountant %}
-        <a href="{% url 'shares:config' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'config' in request.path and request.resolver_match.app_name == 'shares' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Share Config" %}
-        </a>
         {% endif %}
     </div>
 
@@ -137,13 +131,8 @@
         <a href="{% url 'loans:list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'loans' and 'product' not in request.path and 'charge' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Loan Accounts" %}
         </a>
-        <a href="{% url 'shares:list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'shares' and 'config' not in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Share Holdings" %}
-        </a>
-        <a href="{% url 'agents:list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'agents' and 'pigmmy' not in request.path and request.resolver_match.url_name != 'collection_list' and request.resolver_match.url_name != 'collection_posting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
-            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Agents" %}
-        </a>
-        <a href="{% url 'agents:pigmmy_list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'pigmmy' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+
+        <a href="{% url 'agents:pigmmy_list' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if request.resolver_match.app_name == 'agents' and request.resolver_match.url_name != 'collection_list' and request.resolver_match.url_name != 'collection_posting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Pigmy Accounts" %}
         </a>
     </div>

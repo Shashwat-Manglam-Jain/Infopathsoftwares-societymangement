@@ -441,8 +441,6 @@ _GENERAL_ACCT_RELATED_TYPES = (
     'fixed',
     'recurring',
     'shares',
-    'client',
-    'agent',
 )
 
 
@@ -463,6 +461,7 @@ def _get_general_heads():
 @auditor_or_above
 def general_account_list(request):
     from apps.deposits.models import FixedDeposit, RecurringDeposit
+    from apps.shares.models import ShareHolding
 
     q = request.GET.get('q', '').strip()
     acct_type = request.GET.get('type', '')
@@ -473,26 +472,31 @@ def general_account_list(request):
     savings_qs = SavingsAccount.objects.select_related('member', 'branch', 'gl_head')
     fd_qs = FixedDeposit.objects.select_related('member', 'branch', 'gl_head')
     rd_qs = RecurringDeposit.objects.select_related('member', 'branch', 'gl_head')
+    sh_qs = ShareHolding.objects.select_related('member', 'branch')
 
     if not request.user.can_access_all_branches:
         savings_qs = savings_qs.filter(branch=request.current_branch)
         fd_qs = fd_qs.filter(branch=request.current_branch)
         rd_qs = rd_qs.filter(branch=request.current_branch)
+        sh_qs = sh_qs.filter(branch=request.current_branch)
 
     if q:
         name_q = Q(member__name__icontains=q) | Q(member__member_no__icontains=q)
         savings_qs = savings_qs.filter(name_q | Q(account_no__icontains=q))
         fd_qs = fd_qs.filter(name_q | Q(fd_no__icontains=q))
         rd_qs = rd_qs.filter(name_q | Q(rd_no__icontains=q))
+        sh_qs = sh_qs.filter(name_q)
 
     if status_filter:
         savings_qs = savings_qs.filter(status=status_filter)
         fd_qs = fd_qs.filter(status=status_filter)
         rd_qs = rd_qs.filter(status=status_filter)
+        sh_qs = sh_qs.filter(status=status_filter)
 
     show_savings = acct_type in ('', 'savings', 'current', 'security')
     show_fd = acct_type in ('', 'fd')
     show_rd = acct_type in ('', 'rd')
+    show_shares = acct_type in ('', 'shares')
 
     if show_savings:
         if acct_type in ('savings', 'current', 'security'):
@@ -543,6 +547,23 @@ def general_account_list(request):
                     'date': r.start_date,
                     'status': r.status,
                     'detail_url': f'/deposits/rd/{r.pk}/',
+                    'edit_url': '',
+                }
+            )
+
+    if show_shares:
+        for s in sh_qs:
+            rows.append(
+                {
+                    'account_no': s.certificate_no or f'SH-{s.pk}',
+                    'member_name': s.member.name,
+                    'member_pk': s.member.pk,
+                    'head_name': 'Share Capital',
+                    'category': 'Shares',
+                    'balance': s.total_amount,
+                    'date': s.purchase_date,
+                    'status': s.status,
+                    'detail_url': f'/shares/{s.pk}/',
                     'edit_url': '',
                 }
             )
@@ -608,6 +629,8 @@ def general_account_open(request):
                 redirect_url = _create_fd_from_general(request, member, head, branch)
             elif related in ('recurring',):
                 redirect_url = _create_rd_from_general(request, member, head, branch)
+            elif related == 'shares':
+                redirect_url = _create_share_from_general(request, member, head, branch)
             else:
                 redirect_url = _create_savings_from_general(
                     request,
@@ -635,18 +658,98 @@ def _create_savings_from_general(request, member, head, branch, ownership_type):
     dup = SavingsAccount.objects.filter(member=member, gl_head=head, status='active')
     if dup.exists():
         raise ValueError(f'Customer already has an active {head.name}.')
+    sig = int(request.POST.get('signature_required') or 1)
     account = SavingsAccount(
         member=member,
         branch=branch,
         gl_head=head,
         ownership_type=ownership_type,
+        signature_required=max(1, sig),
         opening_date=get_transaction_date(branch),
         created_by=request.user,
     )
     _apply_interest_rate(account)
     account.save()
+    if ownership_type == 'personal' and request.FILES.get('signature'):
+        member.signature = request.FILES['signature']
+        member.save(update_fields=['signature'])
+    if ownership_type == 'joint':
+        _save_joint_holders(request, 'savings', account.pk)
+    if ownership_type == 'society':
+        _save_society_signatures(request, 'savings', account.pk)
     messages.success(request, f'Account {account.account_no} created for {member.name}.')
     return f'/savings/{account.pk}/'
+
+
+def _save_joint_holders(request, account_type, account_id):
+    idx = 0
+    while True:
+        name = request.POST.get(f'joint_name_{idx}', '').strip()
+        if not name:
+            break
+        holder = JointAccountHolder(
+            account_type=account_type,
+            account_id=account_id,
+            name=name,
+            phone=request.POST.get(f'joint_phone_{idx}', '').strip(),
+            address=request.POST.get(f'joint_address_{idx}', '').strip(),
+            sr_no=idx + 2,
+        )
+        sig_file = request.FILES.get(f'joint_signature_{idx}')
+        if sig_file:
+            holder.signature = sig_file
+        holder.save()
+        idx += 1
+
+
+def _save_society_signatures(request, account_type, account_id):
+    for idx in range(3):
+        sig_file = request.FILES.get(f'society_signature_{idx}')
+        if sig_file:
+            holder = JointAccountHolder(
+                account_type=account_type,
+                account_id=account_id,
+                name=f'Society Signatory {idx + 1}',
+                sr_no=idx + 1,
+            )
+            holder.signature = sig_file
+            holder.save()
+
+
+def _create_share_from_general(request, member, _head, branch):
+    from apps.shares.models import ShareConfig, ShareHolding
+
+    meeting_no = request.POST.get('meeting_no', '').strip()
+    meeting_date = request.POST.get('meeting_date', '').strip()
+    share_count = int(request.POST.get('share_count') or 1)
+
+    if not meeting_no or not meeting_date:
+        raise ValueError('Meeting Number and Meeting Date are required for share accounts.')
+    if share_count < 1:
+        raise ValueError('Share count must be at least 1.')
+
+    config = ShareConfig.objects.filter(is_active=True).first()
+    face_value = config.face_value_per_share if config else Decimal('10')
+    total = face_value * share_count
+
+    existing = ShareHolding.objects.filter(member=member, status='active')
+    if existing.exists():
+        raise ValueError('Customer already has active shares.')
+
+    holding = ShareHolding(
+        member=member,
+        branch=branch,
+        share_count=share_count,
+        face_value_per_share=face_value,
+        total_amount=total,
+        purchase_date=get_transaction_date(branch),
+        meeting_no=meeting_no,
+        meeting_date=meeting_date,
+        created_by=request.user,
+    )
+    holding.save()
+    messages.success(request, f'Share holding created for {member.name} — {share_count} shares.')
+    return '/shares/'
 
 
 def _create_fd_from_general(request, member, _head, branch):
@@ -720,14 +823,28 @@ def general_account_heads_api(request):
     heads = _get_general_heads()
     result = []
     for h in heads:
-        slab = InterestMaster.objects.filter(account_head=h, is_active=True).first()
+        slabs = list(
+            InterestMaster.objects.filter(account_head=h, is_active=True)
+            .order_by('min_period')
+            .values('min_period', 'max_period', 'period_unit', 'interest_rate')
+        )
+        first_rate = float(slabs[0]['interest_rate']) if slabs else 0
         result.append(
             {
                 'id': h.pk,
                 'name': h.name,
                 'code': h.code,
                 'related': h.related_table_name,
-                'rate': float(slab.interest_rate) if slab else 0,
+                'rate': first_rate,
+                'slabs': [
+                    {
+                        'min': s['min_period'],
+                        'max': s['max_period'],
+                        'unit': s['period_unit'],
+                        'rate': float(s['interest_rate']),
+                    }
+                    for s in slabs
+                ],
                 'account_code': h.account_code or '',
             }
         )
