@@ -113,12 +113,9 @@
                         <!-- Deposit selector (FD/RD/Pigmy) -->
                         <div x-show="isDepositBacked" x-transition>
                             <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Select Deposit" %} <span class="text-red-500">*</span></label>
-                            <select name="mortgage_deposit_id" x-model="selectedDepositId" data-no-tomselect
+                            <select name="mortgage_deposit_id" x-ref="depositSelect" @change="selectedDepositId = $event.target.value" data-no-tomselect
                                     class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                                 <option value="">— {% trans "Select Deposit Account" %} —</option>
-                                <template x-for="d in memberDeposits" :key="d.id">
-                                    <option :value="d.id" x-text="d.label"></option>
-                                </template>
                             </select>
                             <p class="text-xs text-gray-400 mt-0.5" x-show="memberDeposits.length === 0">{% trans "No unblocked deposits found for this member" %}</p>
                             <p class="text-xs text-green-600 mt-0.5" x-show="selectedDepositId && maxLoanAmount > 0" x-text="'Max loan: ₹' + Number(maxLoanAmount).toLocaleString('en-IN')"></p>
@@ -421,11 +418,26 @@ function loanForm() {
             if (memberSelect) {
                 memberId = memberSelect.tomselect ? memberSelect.tomselect.getValue() : memberSelect.value;
             }
-            if (!memberId || !this.mortgageType) { this.memberDeposits = []; return; }
+            if (!memberId || !this.mortgageType) { this.memberDeposits = []; this._renderDepositOptions(); return; }
             var self = this;
             fetch('/loans/api/member-deposits/?member_id=' + memberId + '&type=' + this.mortgageType)
                 .then(function(r) { return r.json(); })
-                .then(function(d) { self.memberDeposits = d.deposits || []; });
+                .then(function(d) {
+                    self.memberDeposits = d.deposits || [];
+                    self._renderDepositOptions();
+                });
+        },
+        _renderDepositOptions() {
+            var sel = this.$refs.depositSelect;
+            if (!sel) return;
+            sel.innerHTML = '<option value="">\u2014 Select Deposit Account \u2014</option>';
+            this.memberDeposits.forEach(function(d) {
+                var opt = document.createElement('option');
+                opt.value = d.id;
+                opt.textContent = d.label;
+                sel.appendChild(opt);
+            });
+            sel.value = this.selectedDepositId || '';
         },
         calcMaxLoan() {
             this.maxLoanAmount = 0;
