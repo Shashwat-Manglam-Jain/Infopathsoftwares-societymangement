@@ -875,7 +875,6 @@ def member_deposits_api(request):
         for fd in FixedDeposit.objects.filter(
             member_id=member_id,
             status='active',
-            loan_against=False,
         ).order_by('fd_no'):
             deposits.append(
                 {
@@ -890,7 +889,6 @@ def member_deposits_api(request):
         for rd in RecurringDeposit.objects.filter(
             member_id=member_id,
             status='active',
-            loan_against=False,
         ).order_by('rd_no'):
             deposits.append(
                 {
@@ -905,7 +903,6 @@ def member_deposits_api(request):
         for p in PigmmyAccount.objects.filter(
             member_id=member_id,
             status='active',
-            loan_against=False,
         ).order_by('account_no'):
             deposits.append(
                 {
