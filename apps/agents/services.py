@@ -18,6 +18,7 @@ def create_pigmmy_account(
     deposit_type='daily',
     linked_savings=None,
     created_by=None,
+    gl_head=None,
 ):
     type_map = {'daily': 'D', 'weekly': 'D', 'monthly': 'M'}
     client_type = type_map.get(deposit_type, 'D')
@@ -32,13 +33,14 @@ def create_pigmmy_account(
     if not SavingsAccount.objects.filter(member=agent.member, status='active', account_type='security').exists():
         raise ValueError('Agent must have an active security deposit account.')
 
-    # Soft override: use InterestMaster slab rate if available
     from apps.accounting.models import ChartOfAccounts, InterestMaster
 
-    related_table = 'recurring' if deposit_type == 'monthly' else 'client'
-    head = ChartOfAccounts.objects.filter(related_table_name=related_table, is_active=True).first()
+    head = gl_head
     if not head:
-        head = ChartOfAccounts.objects.filter(related_table_name='client', is_active=True).first()
+        related_table = 'recurring' if deposit_type == 'monthly' else 'client'
+        head = ChartOfAccounts.objects.filter(related_table_name=related_table, is_active=True).first()
+        if not head:
+            head = ChartOfAccounts.objects.filter(related_table_name='client', is_active=True).first()
     if head:
         slab = InterestMaster.objects.filter(
             account_head=head,

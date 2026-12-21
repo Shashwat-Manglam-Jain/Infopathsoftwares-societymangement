@@ -161,36 +161,39 @@ def pigmmy_create(request):
         messages.warning(request, 'Please select a specific branch before creating a pigmmy account.')
         return redirect('agents:pigmmy_list')
 
-    daily_head = ChartOfAccounts.objects.filter(related_table_name='client', is_active=True).first()
-    monthly_head = ChartOfAccounts.objects.filter(related_table_name='recurring', is_active=True).first()
+    pigmmy_heads = ChartOfAccounts.objects.filter(
+        related_table_name='client',
+        is_active=True,
+        allow_transactions=True,
+    ).order_by('display_order', 'name')
 
-    def _slabs_for_head(head):
-        if not head:
-            return []
-        return list(
+    heads_with_slabs = []
+    for h in pigmmy_heads:
+        slabs = list(
             InterestMaster.objects.filter(
-                account_head=head,
+                account_head=h,
                 is_active=True,
                 period_unit='months',
             )
             .order_by('min_period')
             .values('min_period', 'max_period', 'interest_rate')
         )
-
-    def _slabs_to_json(slabs):
-        return json.dumps(
-            [
-                {
-                    'min_months': s['min_period'],
-                    'max_months': s['max_period'],
-                    'rate': float(s['interest_rate']),
-                }
-                for s in slabs
-            ]
+        heads_with_slabs.append(
+            {
+                'id': h.pk,
+                'code': h.code,
+                'name': h.name,
+                'slabs': [
+                    {
+                        'min_months': s['min_period'],
+                        'max_months': s['max_period'],
+                        'rate': float(s['interest_rate']),
+                    }
+                    for s in slabs
+                ],
+            }
         )
-
-    daily_slabs_json = _slabs_to_json(_slabs_for_head(daily_head))
-    monthly_slabs_json = _slabs_to_json(_slabs_for_head(monthly_head))
+    heads_json = json.dumps(heads_with_slabs)
 
     if request.method == 'POST':
         form = PigmmyAccountForm(request.POST, branch=branch)
@@ -199,8 +202,11 @@ def pigmmy_create(request):
 
             interest_rate = form.cleaned_data['interest_rate']
             months = form.cleaned_data['deposit_period_months']
-            dep_type = form.cleaned_data['deposit_type']
-            head = monthly_head if dep_type == 'monthly' else daily_head
+
+            head_id = request.POST.get('gl_head', '')
+            head = None
+            if head_id:
+                head = ChartOfAccounts.objects.filter(pk=head_id, is_active=True).first()
             if head:
                 slab = InterestMaster.objects.filter(
                     account_head=head,
@@ -227,9 +233,10 @@ def pigmmy_create(request):
                         status='active',
                         account_type='savings',
                     ).first(),
+                    gl_head=head,
                 )
                 messages.success(request, f'Pigmmy account {account.account_no} created.')
-                return redirect('agents:pigmmy_detail', pk=account.pk)
+                return redirect('agents:pigmmy_create')
             except ValueError as e:
                 messages.error(request, str(e))
     else:
@@ -253,9 +260,7 @@ def pigmmy_create(request):
         {
             'form': form,
             'selected_agent': selected_agent,
-            'daily_slabs_json': daily_slabs_json,
-            'monthly_slabs_json': monthly_slabs_json,
-            'pigmmy_head_id': daily_head.pk if daily_head else (monthly_head.pk if monthly_head else ''),
+            'heads_json': heads_json,
         },
     )
 

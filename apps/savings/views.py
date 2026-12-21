@@ -441,6 +441,7 @@ _GENERAL_ACCT_RELATED_TYPES = (
     'fixed',
     'recurring',
     'shares',
+    'share_capital',
 )
 
 
@@ -629,7 +630,7 @@ def general_account_open(request):
                 redirect_url = _create_fd_from_general(request, member, head, branch)
             elif related in ('recurring',):
                 redirect_url = _create_rd_from_general(request, member, head, branch)
-            elif related == 'shares':
+            elif related in ('shares', 'share_capital'):
                 redirect_url = _create_share_from_general(request, member, head, branch)
             else:
                 redirect_url = _create_savings_from_general(
@@ -834,7 +835,7 @@ def general_account_heads_api(request):
                 'id': h.pk,
                 'name': h.name,
                 'code': h.code,
-                'related': h.related_table_name,
+                'related': 'shares' if h.related_table_name == 'share_capital' else h.related_table_name,
                 'rate': first_rate,
                 'slabs': [
                     {

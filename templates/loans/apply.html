@@ -417,7 +417,10 @@ function loanForm() {
         },
         loadDeposits() {
             var memberSelect = this.$el.querySelector('[name="member"]');
-            var memberId = memberSelect ? memberSelect.value : '';
+            var memberId = '';
+            if (memberSelect) {
+                memberId = memberSelect.tomselect ? memberSelect.tomselect.getValue() : memberSelect.value;
+            }
             if (!memberId || !this.mortgageType) { this.memberDeposits = []; return; }
             var self = this;
             fetch('/loans/api/member-deposits/?member_id=' + memberId + '&type=' + this.mortgageType)

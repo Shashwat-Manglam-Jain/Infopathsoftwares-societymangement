@@ -308,6 +308,7 @@ def loan_apply(request):
                     if not loan.mortgage_account_no:
                         loan.mortgage_account_no = f'MG-{loan.loan_no}'
                     loan.created_by = request.user
+                    loan.save()
 
                     mortgage_deposit_type = request.POST.get('mortgage_deposit_type', '')
                     mortgage_deposit_id = request.POST.get('mortgage_deposit_id', '')
@@ -317,8 +318,7 @@ def loan_apply(request):
                             int(mortgage_deposit_id),
                             loan,
                         )
-
-                    loan.save()
+                        loan.save(update_fields=['mortgage_account_no'])
 
                     guarantor_formset = GuarantorFormSet(
                         request.POST,

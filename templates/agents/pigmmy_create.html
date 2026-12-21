@@ -8,16 +8,23 @@
 <script>
 document.addEventListener('alpine:init', () => {
     Alpine.data('pigmmyCreate', () => ({
-        dailySlabs: {{ daily_slabs_json|safe }},
-        monthlySlabs: {{ monthly_slabs_json|safe }},
+        heads: {{ heads_json|safe }},
+        selectedHead: '',
         depositType: 'daily',
         installment: '',
         months: '',
         rate: '',
         rateError: '',
 
+        get currentHead() {
+            if (!this.selectedHead) return null;
+            return this.heads.find(h => h.id == this.selectedHead) || null;
+        },
         get slabs() {
-            return this.depositType === 'monthly' ? this.monthlySlabs : this.dailySlabs;
+            return this.currentHead ? this.currentHead.slabs : [];
+        },
+        get hasNoSlabs() {
+            return this.selectedHead && this.slabs.length === 0;
         },
         get installmentsPerMonth() {
             if (this.depositType === 'daily') return 26;
@@ -44,15 +51,15 @@ document.addEventListener('alpine:init', () => {
         get maturityAmount() {
             return this.totalDeposit + this.estimatedInterest;
         },
-        get hasCalculation() {
-            return this.totalDeposit > 0 && parseFloat(this.rate) > 0;
-        },
 
+        onHeadChange() {
+            this.autoFillRate();
+        },
         autoFillRate() {
             this.rate = '';
             this.rateError = '';
             const m = parseInt(this.months);
-            if (isNaN(m) || m < 1) return;
+            if (isNaN(m) || m < 1 || !this.selectedHead) return;
             for (const slab of this.slabs) {
                 if (m >= slab.min_months && m <= slab.max_months) {
                     this.rate = slab.rate;
@@ -75,17 +82,18 @@ document.addEventListener('alpine:init', () => {
 {% block content %}
 <div class="w-full" x-data="pigmmyCreate()">
 
-    {% if daily_slabs_json == '[]' and monthly_slabs_json == '[]' %}
+    <!-- No slabs warning (shown when selected head has no slabs) -->
+    <template x-if="hasNoSlabs">
     <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 flex items-start gap-2">
         <svg class="h-4 w-4 text-amber-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
         <div>
-            <p class="text-sm font-medium text-amber-900">{% trans "No Pigmy Interest Slabs Configured" %}</p>
+            <p class="text-sm font-medium text-amber-900">{% trans "No Interest Slabs Configured for this Head" %}</p>
             <p class="text-xs text-amber-700 mt-0.5">{% trans "Interest rate must be set up before creating accounts." %}
-                <a href="{% url 'accounting:interest_master_create' %}?{% if pigmmy_head_id %}head={{ pigmmy_head_id }}&{% endif %}next={{ request.path }}" class="underline font-medium">{% trans "Configure Interest Master →" %}</a>
+                <a :href="'{% url 'accounting:interest_master_create' %}?head=' + selectedHead + '&next={{ request.path }}'" class="underline font-medium">{% trans "Configure Interest Slab →" %}</a>
             </p>
         </div>
     </div>
-    {% endif %}
+    </template>
 
     {% if form.errors %}
     <div class="rounded-xl bg-red-50 border border-red-200 p-3 mb-4">
@@ -115,6 +123,16 @@ document.addEventListener('alpine:init', () => {
                 </div>
 
                 <div class="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Account Head" %} <span class="text-red-500">*</span></label>
+                        <select name="gl_head" x-model="selectedHead" @change="onHeadChange()" required data-no-tomselect
+                                class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                            <option value="">— {% trans "Select Head" %} —</option>
+                            <template x-for="h in heads" :key="h.id">
+                                <option :value="h.id" x-text="h.code + ' — ' + h.name"></option>
+                            </template>
+                        </select>
+                    </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-500 mb-1">{% trans "Customer" %} <span class="text-red-500">*</span></label>
                         {{ form.member }}
