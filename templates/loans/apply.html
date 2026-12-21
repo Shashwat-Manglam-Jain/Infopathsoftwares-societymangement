@@ -392,9 +392,7 @@ function loanForm() {
         memberDeposits: [],
         selectedDepositId: '',
         maxLoanAmount: 0,
-        get isDepositBacked() {
-            return ['fd', 'rd', 'pigmmy'].includes(this.mortgageType);
-        },
+        isDepositBacked: false,
         init() {
             this.updateHead();
             this.$watch('selectedHead', () => this.updateHead());
@@ -407,6 +405,7 @@ function loanForm() {
             setTimeout(() => this.filterGuarantors(), 500);
         },
         onMortgageChange() {
+            this.isDepositBacked = ['fd', 'rd', 'pigmmy'].includes(this.mortgageType);
             this.selectedDepositId = '';
             this.memberDeposits = [];
             this.maxLoanAmount = 0;
