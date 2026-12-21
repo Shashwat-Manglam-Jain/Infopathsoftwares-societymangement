@@ -414,7 +414,7 @@ function loanForm() {
             if (this.isDepositBacked) this.loadDeposits();
         },
         loadDeposits() {
-            var memberSelect = this.$el.querySelector('[name="member"]');
+            var memberSelect = document.getElementById('id_member');
             var memberId = '';
             if (memberSelect) {
                 memberId = memberSelect.tomselect ? memberSelect.tomselect.getValue() : memberSelect.value;
