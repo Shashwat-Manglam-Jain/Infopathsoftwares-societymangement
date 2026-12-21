@@ -117,7 +117,8 @@
                                     class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                                 <option value="">— {% trans "Select Deposit Account" %} —</option>
                             </select>
-                            <p class="text-xs text-gray-400 mt-0.5" x-show="memberDeposits.length === 0">{% trans "No unblocked deposits found for this member" %}</p>
+                            <p class="text-xs text-blue-500 mt-0.5" x-show="depositLoading">{% trans "Loading deposits..." %}</p>
+                            <p class="text-xs text-gray-400 mt-0.5" x-show="!depositLoading && memberDeposits.length === 0">{% trans "No active deposits found for this member" %}</p>
                             <p class="text-xs text-green-600 mt-0.5" x-show="selectedDepositId && maxLoanAmount > 0" x-text="'Max loan: ₹' + Number(maxLoanAmount).toLocaleString('en-IN')"></p>
                         </div>
                     </div>
@@ -393,6 +394,7 @@ function loanForm() {
         selectedDepositId: '',
         maxLoanAmount: 0,
         isDepositBacked: false,
+        depositLoading: false,
         init() {
             this.updateHead();
             this.$watch('selectedHead', () => this.updateHead());
@@ -419,12 +421,23 @@ function loanForm() {
             }
             if (!memberId || !this.mortgageType) { this.memberDeposits = []; this._renderDepositOptions(); return; }
             var self = this;
-            fetch('/loans/api/member-deposits/?member_id=' + memberId + '&type=' + this.mortgageType)
-                .then(function(r) { return r.json(); })
+            self.depositLoading = true;
+            var url = '/loans/api/member-deposits/?member_id=' + memberId + '&type=' + this.mortgageType;
+            fetch(url)
+                .then(function(r) {
+                    if (!r.ok) throw new Error('API returned ' + r.status);
+                    return r.json();
+                })
                 .then(function(d) {
                     self.memberDeposits = d.deposits || [];
                     self._renderDepositOptions();
-                });
+                })
+                .catch(function(err) {
+                    console.error('loadDeposits failed:', err, url);
+                    self.memberDeposits = [];
+                    self._renderDepositOptions();
+                })
+                .finally(function() { self.depositLoading = false; });
         },
         _renderDepositOptions() {
             var sel = this.$refs.depositSelect;
