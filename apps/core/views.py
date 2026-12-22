@@ -80,16 +80,29 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         data = {'state': state, 'detail': detail, **extra}
         cache.set(cache_key, data, IMPORT_CACHE_TTL)
 
+    docker_was_stopped = False
+
     def _cleanup():
         if docker:
             subprocess.run([docker, 'stop', container_name], capture_output=True, timeout=30)
             subprocess.run([docker, 'rm', '-f', container_name], capture_output=True, timeout=30)
+        if docker_was_stopped:
+            subprocess.run(['sudo', 'systemctl', 'stop', 'docker'], capture_output=True, timeout=30)
+            subprocess.run(['sudo', 'systemctl', 'stop', 'containerd'], capture_output=True, timeout=30)
         if os.path.exists(bak_file_path):
             os.remove(bak_file_path)
 
     try:
         if not docker:
             raise RuntimeError('Docker/Podman not found. Install Docker to use .bak import.')
+
+        # --- Step 0: Ensure Docker daemon is running ---
+        check = subprocess.run([docker, 'info'], capture_output=True, timeout=10)
+        if check.returncode != 0:
+            _update('DOCKER_START', 'Starting Docker service...')
+            subprocess.run(['sudo', 'systemctl', 'start', 'docker'], capture_output=True, timeout=30)
+            docker_was_stopped = True
+            time.sleep(3)
 
         # --- Step 1: Start SQL Server container ---
         _update('DOCKER_START', 'Starting SQL Server container...')
