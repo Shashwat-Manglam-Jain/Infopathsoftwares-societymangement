@@ -100,10 +100,13 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 '-d',
                 '--name',
                 container_name,
+                '--memory=2g',
                 '-e',
                 'ACCEPT_EULA=Y',
                 '-e',
                 f'MSSQL_SA_PASSWORD={SA_PASSWORD}',
+                '-e',
+                'MSSQL_MEMORY_LIMIT_MB=512',
                 '-p',
                 f'{port}:1433',
                 MSSQL_IMAGE,
@@ -116,11 +119,11 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
             raise RuntimeError(f'Failed to start container: {result.stderr.strip()}')
 
         # --- Step 2: Wait for SQL Server to be ready ---
-        _update('DOCKER_WAIT', 'Waiting for SQL Server to start (up to 60s)...')
+        _update('DOCKER_WAIT', 'Waiting for SQL Server to start (up to 120s)...')
         import pymssql
 
         ready = False
-        for _attempt in range(30):
+        for _attempt in range(60):
             try:
                 test_conn = pymssql.connect(
                     server='localhost',
@@ -137,7 +140,14 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 time.sleep(2)
 
         if not ready:
-            raise RuntimeError('SQL Server did not become ready within 60 seconds.')
+            logs = subprocess.run(
+                [docker, 'logs', '--tail', '20', container_name],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            log_tail = logs.stdout.strip() or logs.stderr.strip()
+            raise RuntimeError(f'SQL Server did not become ready within 120 seconds. Container logs:\n{log_tail}')
 
         # --- Step 3: Copy .bak file into container ---
         _update('COPYING', 'Copying backup file to SQL Server...')
