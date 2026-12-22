@@ -23,52 +23,109 @@
             <p class="text-sm text-gray-500 mt-1" x-text="detail"></p>
         </div>
 
-        <!-- Progress bar -->
+        <!-- Progress steps -->
         <template x-if="state !== 'DONE' && state !== 'FAILED'">
-            <div class="max-w-md mx-auto">
-                <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-                    <div class="bg-primary-600 h-3 rounded-full transition-all duration-500 ease-out"
-                         :style="'width:' + progressPercent + '%'">
-                    </div>
+            <div class="max-w-lg mx-auto space-y-5">
+
+                <!-- Elapsed time -->
+                <div class="flex items-center justify-center gap-2 text-xs text-gray-400">
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>{% trans "Elapsed:" %} <span x-text="elapsed" class="font-mono"></span></span>
                 </div>
-                <p class="text-xs text-gray-400 text-center mt-2" x-text="progressText"></p>
+
+                <!-- Step checklist -->
+                <div class="space-y-1.5">
+                    <template x-for="(step, si) in steps" :key="step.key">
+                        <div class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors"
+                             :class="stepIndex === si ? 'bg-primary-50 border border-primary-200' : stepIndex > si ? 'bg-green-50/50' : ''">
+                            <template x-if="stepIndex > si">
+                                <svg class="h-5 w-5 text-green-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                            </template>
+                            <template x-if="stepIndex === si">
+                                <svg class="h-5 w-5 text-primary-500 animate-spin flex-shrink-0" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                </svg>
+                            </template>
+                            <template x-if="stepIndex < si">
+                                <div class="h-5 w-5 rounded-full border-2 border-gray-300 flex-shrink-0"></div>
+                            </template>
+                            <span class="text-sm" :class="stepIndex > si ? 'text-green-700' : stepIndex === si ? 'text-primary-700 font-semibold' : 'text-gray-400'" x-text="step.label"></span>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Import sub-steps: percentage + skeleton -->
+                <template x-if="state === 'IMPORTING' && importTotal > 0">
+                    <div class="bg-white rounded-xl border border-primary-200 shadow-sm p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-semibold text-gray-800" x-text="importStep"></span>
+                            <span class="text-xs font-mono text-primary-600 bg-primary-50 px-2 py-0.5 rounded-full" x-text="percent + '%'"></span>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+                            <div class="bg-gradient-to-r from-primary-500 to-primary-600 h-3 rounded-full transition-all duration-700 ease-out relative"
+                                 :style="'width:' + percent + '%'">
+                                <div class="absolute inset-0 bg-white/20 animate-[shimmer_1.5s_infinite]"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-gray-500">
+                            <span x-text="'Step ' + (importCurrent + 1) + ' of ' + importTotal"></span>
+                            <span class="flex items-center gap-1">
+                                <span class="inline-block h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse"></span>
+                                {% trans "Processing..." %}
+                            </span>
+                        </div>
+
+                        <!-- Skeleton rows showing activity -->
+                        <div class="space-y-2 pt-1">
+                            <div class="flex gap-2">
+                                <div class="h-2 rounded bg-gray-200 animate-pulse" style="width:70%"></div>
+                                <div class="h-2 rounded bg-gray-100 animate-pulse" style="width:20%; animation-delay:0.3s"></div>
+                            </div>
+                            <div class="flex gap-2">
+                                <div class="h-2 rounded bg-gray-100 animate-pulse" style="width:40%; animation-delay:0.5s"></div>
+                                <div class="h-2 rounded bg-gray-200 animate-pulse" style="width:50%; animation-delay:0.2s"></div>
+                            </div>
+                            <div class="flex gap-2">
+                                <div class="h-2 rounded bg-gray-200 animate-pulse" style="width:60%; animation-delay:0.7s"></div>
+                                <div class="h-2 rounded bg-gray-100 animate-pulse" style="width:30%; animation-delay:0.4s"></div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- Non-import steps: animated indeterminate bar -->
+                <template x-if="state !== 'IMPORTING'">
+                    <div class="space-y-2">
+                        <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+                            <div class="h-2 rounded-full bg-primary-400 animate-[indeterminate_1.5s_ease-in-out_infinite]" style="width:40%"></div>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="h-2 rounded bg-gray-200 animate-pulse" style="width:55%"></div>
+                            <div class="h-2 rounded bg-gray-100 animate-pulse" style="width:35%; animation-delay:0.4s"></div>
+                        </div>
+                    </div>
+                </template>
+
+                <p class="text-xs text-gray-400 text-center">{% trans "You can navigate to other pages. Import continues in the background." %}</p>
             </div>
         </template>
 
         <!-- Results -->
-        <template x-if="state === 'DONE' && taskResults">
+        <template x-if="state === 'DONE'">
             <div class="mt-6 space-y-4">
                 <div class="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
                     <p class="text-sm font-semibold text-green-800" x-text="summary"></p>
                 </div>
 
-                <template x-for="[key, result] in Object.entries(taskResults)" :key="key">
-                    <div class="bg-white rounded-lg border border-gray-200 p-4">
-                        <h4 class="text-sm font-semibold text-gray-800 mb-3" x-text="result.label"></h4>
-                        <div class="grid grid-cols-3 gap-3">
-                            <div class="text-center p-2 rounded bg-green-50 border border-green-200">
-                                <div class="text-xl font-bold text-green-700" x-text="result.created"></div>
-                                <div class="text-xs text-green-600">{% trans "Created" %}</div>
-                            </div>
-                            <div class="text-center p-2 rounded bg-blue-50 border border-blue-200">
-                                <div class="text-xl font-bold text-blue-700" x-text="result.updated"></div>
-                                <div class="text-xs text-blue-600">{% trans "Updated" %}</div>
-                            </div>
-                            <div class="text-center p-2 rounded bg-gray-50 border border-gray-200">
-                                <div class="text-xl font-bold text-gray-700" x-text="result.skipped"></div>
-                                <div class="text-xs text-gray-600">{% trans "Skipped" %}</div>
-                            </div>
+                <template x-if="output && output.length">
+                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                        <h4 class="text-sm font-semibold text-gray-700 mb-2">{% trans "Import Log" %}</h4>
+                        <div class="text-xs text-gray-600 space-y-0.5 font-mono max-h-64 overflow-y-auto">
+                            <template x-for="line in output" :key="line">
+                                <p x-text="line"></p>
+                            </template>
                         </div>
-                        <template x-if="result.errors && result.errors.length">
-                            <div class="mt-3 bg-red-50 border border-red-200 rounded p-3">
-                                <p class="text-xs font-medium text-red-800 mb-1">{% trans "Errors" %}:</p>
-                                <ul class="text-xs text-red-700 space-y-0.5 max-h-32 overflow-y-auto">
-                                    <template x-for="err in result.errors" :key="err">
-                                        <li class="flex items-start gap-1"><span class="text-red-400">&bull;</span><span x-text="err"></span></li>
-                                    </template>
-                                </ul>
-                            </div>
-                        </template>
                     </div>
                 </template>
 
@@ -89,300 +146,250 @@
 
     {% else %}
     <!-- Upload Form -->
-    <form method="post" enctype="multipart/form-data" @submit="onSubmit($event)">
+    <div x-data="uploadForm()">
         {% csrf_token %}
         <div class="bg-white rounded-xl shadow-sm border border-gray-200">
 
             <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
                 <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-                    {% trans "Upload Data File" %}
+                    <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                    {% trans "SQL Server Backup Import" %}
                 </h3>
-                <p class="text-xs text-gray-500 mt-0.5">{% trans "Upload a Balance Sheet file (.xls) to import society data." %}</p>
+                <p class="text-xs text-gray-500 mt-0.5">{% trans "Upload a .bak file from your legacy software. The system will automatically start SQL Server, restore the backup, import all data, and clean up." %}</p>
             </div>
 
-            <!-- Single file upload area -->
-            <div class="px-5 py-5">
-                <div class="border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer"
-                     :class="fileName ? 'border-green-400 bg-green-50/50' : 'border-gray-300 hover:border-primary-400 hover:bg-primary-50/30'"
-                     @click="$refs.fileInput.click()"
-                     @dragover.prevent="$el.classList.add('border-primary-400', 'bg-primary-50/30')"
-                     @dragleave.prevent="$el.classList.remove('border-primary-400', 'bg-primary-50/30')"
-                     @drop.prevent="onFileDrop($event)">
-                    <div class="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-4"
-                         :class="fileName ? 'bg-green-100' : 'bg-gray-100'">
-                        <svg class="h-7 w-7" :class="fileName ? 'text-green-600' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                        </svg>
-                    </div>
-                    <template x-if="!fileName">
-                        <div>
-                            <p class="text-sm font-semibold text-gray-700 mb-1">{% trans "Drop your Excel file here or click to browse" %}</p>
-                            <p class="text-xs text-gray-400">{% trans "Supports Balance Sheet .xls format" %}</p>
-                        </div>
-                    </template>
-                    <template x-if="fileName">
-                        <div>
-                            <p class="text-sm font-semibold text-green-800 mb-1" x-text="fileName"></p>
-                            <p class="text-xs text-green-600">{% trans "Click to change file" %}</p>
-                        </div>
-                    </template>
-                    <input type="file" name="excel_file" accept=".xls" class="hidden" x-ref="fileInput" @change="onFileSelect($event)">
-                </div>
-            </div>
-
-            <!-- Detecting sheets spinner -->
-            <div class="px-5 pb-4" x-show="detecting" x-cloak>
-                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
-                    <svg class="h-6 w-6 text-primary-600 animate-spin mx-auto mb-2" fill="none" viewBox="0 0 24 24">
+            <!-- Upload progress overlay -->
+            <template x-if="uploading">
+                <div class="px-5 py-10 text-center">
+                    <svg class="h-10 w-10 text-primary-600 animate-spin mx-auto mb-4" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                     </svg>
-                    <p class="text-sm text-blue-800 font-medium">{% trans "Analyzing file..." %}</p>
-                    <p class="text-xs text-blue-600 mt-1">{% trans "Detecting available sheets and counting records" %}</p>
-                </div>
-            </div>
-
-            <!-- Detection error -->
-            <div class="px-5 pb-4" x-show="detectError" x-cloak>
-                <div class="bg-red-50 border border-red-200 rounded-lg p-4">
-                    <p class="text-sm text-red-800 font-medium" x-text="detectError"></p>
-                </div>
-            </div>
-
-            <!-- Detected sheets preview -->
-            <template x-if="sheets.length > 0 && !detecting">
-                <div>
-                    <div class="px-5 py-3 border-b border-t border-gray-200 bg-gray-50/50">
-                        <div class="flex items-center justify-between">
-                            <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                                <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-                                {% trans "Detected Sheets" %}
-                            </h3>
-                            <div class="flex items-center gap-3">
-                                <span class="text-xs text-gray-500" x-text="selectedCount + '/' + sheets.length + ' selected'"></span>
-                                <button type="button" @click="toggleAll()" class="text-xs text-primary-600 font-medium hover:text-primary-700" x-text="allSelected ? 'Deselect All' : 'Select All'"></button>
+                    <p class="text-sm font-semibold text-gray-800 mb-1">{% trans "Uploading backup file..." %}</p>
+                    <p class="text-xs text-gray-500 mb-3" x-text="fileName"></p>
+                    <div class="max-w-xs mx-auto">
+                        <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div class="bg-primary-600 h-3 rounded-full transition-all duration-300 relative"
+                                 :style="'width:' + uploadPct + '%'">
+                                <div class="absolute inset-0 bg-white/20 animate-[shimmer_1.5s_infinite]"></div>
                             </div>
                         </div>
-                        <p class="text-xs text-gray-500 mt-0.5">
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">Balance Sheet (.xls)</span>
-                            <span class="ml-1" x-text="totalRows + ' total records found'"></span>
-                        </p>
+                        <p class="text-xs font-mono text-primary-600 mt-1" x-text="uploadPct + '%'"></p>
                     </div>
-                    <div class="px-5 py-4">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                            <template x-for="(sheet, idx) in sheets" :key="sheet.key">
-                                <label class="flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer"
-                                       :class="sheet.selected ? 'border-primary-300 bg-primary-50/50' : 'border-gray-200 hover:bg-gray-50'">
-                                    <input type="checkbox" name="sheets" :value="sheet.key" :checked="sheet.selected" @change="sheet.selected = $el.checked"
-                                           class="mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
-                                    <div class="flex-1 min-w-0">
-                                        <span class="text-sm font-medium text-gray-700" x-text="sheet.label"></span>
-                                        <div class="flex items-center gap-2 mt-0.5">
-                                            <span class="inline-flex items-center gap-1 text-xs text-gray-500">
-                                                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
-                                                <span x-text="sheet.data_rows + ' records'"></span>
-                                            </span>
-                                            <span class="text-xs text-gray-400" x-show="sheet.sheet" x-text="sheet.sheet"></span>
-                                        </div>
-                                    </div>
-                                </label>
+                    <p class="text-xs text-amber-600 mt-4 flex items-center justify-center gap-1">
+                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        {% trans "Please wait — do not close this page until upload finishes." %}
+                    </p>
+                </div>
+            </template>
+
+            <template x-if="uploadError">
+                <div class="px-5 py-6 text-center">
+                    <svg class="h-10 w-10 text-red-500 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <p class="text-sm font-semibold text-red-700 mb-1">{% trans "Upload failed" %}</p>
+                    <p class="text-xs text-red-500 mb-3" x-text="uploadError"></p>
+                    <button @click="uploadError=''; uploading=false" class="px-4 py-2 text-sm font-medium text-primary-600 bg-primary-50 rounded-lg hover:bg-primary-100">{% trans "Try Again" %}</button>
+                </div>
+            </template>
+
+            <template x-if="!uploading && !uploadError">
+                <div>
+                    <div class="px-5 py-6">
+                        <!-- Drop zone -->
+                        <div class="border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer"
+                             :class="dragOver ? 'border-primary-400 bg-primary-50' : fileName ? 'border-green-300 bg-green-50' : 'border-gray-300 hover:border-primary-300 hover:bg-gray-50'"
+                             @dragover.prevent="dragOver = true"
+                             @dragleave.prevent="dragOver = false"
+                             @drop.prevent="handleDrop($event)"
+                             @click="$refs.fileInput.click()">
+
+                            <input type="file" name="bak_file" class="hidden" x-ref="fileInput"
+                                   @change="handleFileSelect($event)">
+
+                            <template x-if="!fileName">
+                                <div>
+                                    <svg class="h-12 w-12 mx-auto mb-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                                    </svg>
+                                    <p class="text-sm font-medium text-gray-700">{% trans "Drop SQL Server backup file here or click to browse" %}</p>
+                                    <p class="text-xs text-gray-400 mt-1">{% trans "SQL Server backup files (e.g. new_backup, SocietyBACKUP.bak) up to 2 GB" %}</p>
+                                </div>
+                            </template>
+
+                            <template x-if="fileName">
+                                <div>
+                                    <svg class="h-12 w-12 mx-auto mb-3 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                    </svg>
+                                    <p class="text-sm font-medium text-green-700" x-text="fileName"></p>
+                                    <p class="text-xs text-green-500 mt-1" x-text="fileSize"></p>
+                                    <p class="text-xs text-gray-400 mt-2">{% trans "Click to change file" %}</p>
+                                </div>
                             </template>
                         </div>
                     </div>
+
+                    <!-- Info box -->
+                    <div class="px-5 py-3 border-t border-gray-200">
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                            <p class="text-xs text-blue-800">
+                                <strong>{% trans "How it works:" %}</strong>
+                                {% trans "Upload → SQL Server starts automatically → Database restored → All data imported (GL heads, members, accounts, loans, deposits, agents, pigmy, cashbook, balance sheet) → SQL Server stopped and removed." %}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl flex items-center justify-between">
+                        <div class="text-xs text-gray-400 flex items-center gap-1.5">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            {% trans "Requires Docker installed on this server" %}
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <a href="{% url 'dashboard:index' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Cancel" %}</a>
+                            <button :disabled="!fileName"
+                                    :class="!fileName ? 'opacity-50 cursor-not-allowed' : ''"
+                                    class="px-6 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 shadow-sm flex items-center gap-2"
+                                    @click="startUpload()">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                {% trans "Start Import" %}
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </template>
-
-            <!-- Upload progress bar -->
-            <div class="px-5 pb-4" x-show="uploading" x-cloak>
-                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-sm font-medium text-blue-800">{% trans "Uploading..." %}</span>
-                        <span class="text-sm font-bold text-blue-700" x-text="uploadPercent + '%'"></span>
-                    </div>
-                    <div class="w-full bg-blue-200 rounded-full h-2.5 overflow-hidden">
-                        <div class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" :style="'width:' + uploadPercent + '%'"></div>
-                    </div>
-                    <p class="text-xs text-blue-600 mt-1.5">{% trans "Please do not close this page while uploading." %}</p>
-                </div>
-            </div>
-
-            <!-- Info box -->
-            <template x-if="sheets.length > 0 && !detecting">
-                <div class="px-5 py-3 border-t border-gray-200">
-                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                        <p class="text-xs text-amber-800">
-                            <strong>{% trans "Upsert mode:" %}</strong> {% trans "Existing records are updated by their unique key (code, member_no, account_no, etc.). No duplicates will be created." %}
-                        </p>
-                    </div>
-                </div>
-            </template>
-
-            <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl flex items-center justify-between">
-                <p class="text-xs text-gray-500" x-show="sheets.length > 0 && !detecting" x-text="selectedCount + ' sheets will be imported'"></p>
-                <span x-show="sheets.length === 0 || detecting"></span>
-                <div class="flex items-center gap-3">
-                    <a href="{% url 'dashboard:index' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Cancel" %}</a>
-                    <button type="submit"
-                            :disabled="uploading || !fileName || detecting || selectedCount === 0"
-                            class="px-6 py-2 bg-primary-600 text-white text-sm font-semibold rounded-lg hover:bg-primary-700 shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                        <svg class="h-4 w-4" x-show="!uploading" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                        <svg class="h-4 w-4 animate-spin" x-show="uploading" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                        <span x-text="uploading ? '{% trans "Uploading..." %}' : '{% trans "Import Data" %}'"></span>
-                    </button>
-                </div>
-            </div>
         </div>
-    </form>
+    </div>
 
     {% endif %}
 
 </div>
 
 <script>
-function importApp() {
+function uploadForm() {
     return {
-        uploading: false,
-        uploadPercent: 0,
         fileName: '',
-        fileType: '',
-        detecting: false,
-        detectError: '',
-        sheets: [],
-        taskId: '{{ task_id|default:"" }}',
-        state: 'PENDING',
-        detail: '{% trans "Starting import..." %}',
-        stateLabel: '{% trans "Processing..." %}',
-        summary: '',
-        taskResults: null,
-        pollTimer: null,
-        sheetCurrent: 0,
-        sheetTotal: 1,
+        fileSize: '',
+        fileObj: null,
+        dragOver: false,
+        uploading: false,
+        uploadPct: 0,
+        uploadError: '',
 
-        get selectedCount() {
-            return this.sheets.filter(s => s.selected).length;
+        handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) this.setFile(file);
         },
 
-        get allSelected() {
-            return this.sheets.length > 0 && this.sheets.every(s => s.selected);
-        },
-
-        get totalRows() {
-            return this.sheets.reduce((sum, s) => sum + (s.data_rows || 0), 0);
-        },
-
-        get progressPercent() {
-            if (this.state === 'PENDING') return 5;
-            if (this.state === 'READING') return 15;
-            if (this.state === 'PROCESSING' && this.sheetTotal > 0) {
-                return 20 + Math.round((this.sheetCurrent / this.sheetTotal) * 75);
-            }
-            return 50;
-        },
-
-        get progressText() {
-            if (this.state === 'PENDING') return '{% trans "Waiting to start..." %}';
-            if (this.state === 'READING') return '{% trans "Reading file..." %}';
-            if (this.state === 'PROCESSING') return this.detail || '{% trans "Processing..." %}';
-            return '{% trans "Please keep this page open." %}';
-        },
-
-        init() {
-            if (this.taskId) {
-                this.pollStatus();
+        handleDrop(e) {
+            this.dragOver = false;
+            const file = e.dataTransfer.files[0];
+            if (file) {
+                this.setFile(file);
+                this.$refs.fileInput.files = e.dataTransfer.files;
             }
         },
 
-        toggleAll() {
-            const newVal = !this.allSelected;
-            this.sheets.forEach(s => s.selected = newVal);
-        },
-
-        onFileSelect(event) {
-            const file = event.target.files[0];
-            if (file) this.detectSheets(file);
-        },
-
-        onFileDrop(event) {
-            event.target.classList.remove('border-primary-400', 'bg-primary-50/30');
-            const file = event.dataTransfer.files[0];
-            if (file && file.name.endsWith('.xls') && !file.name.endsWith('.xlsx')) {
-                const dt = new DataTransfer();
-                dt.items.add(file);
-                this.$refs.fileInput.files = dt.files;
-                this.detectSheets(file);
+        setFile(file) {
+            const blocked = ['.zip', '.rar', '.7z', '.tar', '.gz', '.xls', '.xlsx', '.csv'];
+            const name = file.name.toLowerCase();
+            if (blocked.some(ext => name.endsWith(ext))) {
+                alert('Please upload the SQL Server backup file directly, not an archive or spreadsheet.');
+                return;
             }
-        },
-
-        detectSheets(file) {
+            this.fileObj = file;
             this.fileName = file.name;
-            this.sheets = [];
-            this.fileType = '';
-            this.detectError = '';
-            this.detecting = true;
-
-            const formData = new FormData();
-            formData.append('excel_file', file);
-            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
-
-            fetch('{% url "core:detect_sheets" %}', {
-                method: 'POST',
-                body: formData,
-            })
-            .then(r => r.json())
-            .then(data => {
-                this.detecting = false;
-                if (data.error) {
-                    this.detectError = data.error;
-                    return;
-                }
-                this.fileType = data.file_type || '';
-                this.sheets = (data.sheets || []).map(s => ({...s, selected: true}));
-                if (this.sheets.length === 0) {
-                    this.detectError = '{% trans "No importable sheets found in this file." %}';
-                }
-            })
-            .catch(() => {
-                this.detecting = false;
-                this.detectError = '{% trans "Failed to analyze file. Please try again." %}';
-            });
+            const mb = (file.size / (1024 * 1024)).toFixed(1);
+            this.fileSize = mb > 1024 ? (mb / 1024).toFixed(2) + ' GB' : mb + ' MB';
         },
 
-        onSubmit(event) {
+        startUpload() {
+            if (!this.fileObj) return;
             this.uploading = true;
-            this.uploadPercent = 0;
+            this.uploadPct = 0;
+            this.uploadError = '';
 
-            const form = event.target;
-            const formData = new FormData(form);
-            formData.delete('sheets');
-            this.sheets.filter(s => s.selected).forEach(s => formData.append('sheets', s.key));
+            const warnLeave = (e) => { e.preventDefault(); e.returnValue = ''; };
+            window.addEventListener('beforeunload', warnLeave);
+
+            const form = new FormData();
+            form.append('bak_file', this.fileObj);
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value
+                || document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+            form.append('csrfmiddlewaretoken', csrfToken);
 
             const xhr = new XMLHttpRequest();
+            xhr.open('POST', '{% url "core:data_import" %}');
+            xhr.setRequestHeader('X-CSRFToken', csrfToken);
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
 
             xhr.upload.addEventListener('progress', (e) => {
                 if (e.lengthComputable) {
-                    this.uploadPercent = Math.round((e.loaded / e.total) * 100);
+                    this.uploadPct = Math.round((e.loaded / e.total) * 100);
                 }
             });
 
-            xhr.addEventListener('load', () => {
-                this.uploading = false;
-                if (xhr.responseURL) {
-                    window.location.href = xhr.responseURL;
+            xhr.onload = () => {
+                window.removeEventListener('beforeunload', warnLeave);
+                if (xhr.status >= 200 && xhr.status < 400) {
+                    try {
+                        const data = JSON.parse(xhr.responseText);
+                        window.location.href = data.redirect;
+                    } catch {
+                        window.location.href = '{% url "core:data_import" %}';
+                    }
                 } else {
-                    window.location.reload();
+                    this.uploadError = 'Server error (' + xhr.status + '). Please try again.';
+                    this.uploading = false;
                 }
-            });
+            };
 
-            xhr.addEventListener('error', () => {
+            xhr.onerror = () => {
+                window.removeEventListener('beforeunload', warnLeave);
+                this.uploadError = 'Network error. Check your connection and try again.';
                 this.uploading = false;
-                alert('{% trans "Upload failed. The file may be too large or the connection was lost." %}');
-            });
+            };
 
-            xhr.open('POST', form.action || window.location.href);
-            xhr.send(formData);
+            xhr.send(form);
+        }
+    };
+}
 
-            event.preventDefault();
+function importApp() {
+    return {
+        taskId: '{{ task_id|default:"" }}',
+        state: 'PENDING',
+        detail: '{% trans "Preparing..." %}',
+        stateLabel: '{% trans "Starting Import..." %}',
+        summary: '',
+        output: [],
+        stepIndex: 0,
+
+        percent: 0,
+        importStep: '',
+        importCurrent: 0,
+        importTotal: 0,
+        elapsed: '0:00',
+        startTime: null,
+        elapsedTimer: null,
+        steps: [
+            {key: 'DOCKER_START', label: '{% trans "Starting SQL Server" %}'},
+            {key: 'DOCKER_WAIT', label: '{% trans "Waiting for SQL Server to be ready" %}'},
+            {key: 'COPYING', label: '{% trans "Copying backup file" %}'},
+            {key: 'RESTORING', label: '{% trans "Restoring database" %}'},
+            {key: 'IMPORTING', label: '{% trans "Importing data to PostgreSQL" %}'},
+        ],
+
+        init() {
+            if (this.taskId) {
+                this.startTime = Date.now();
+                this.elapsedTimer = setInterval(() => {
+                    const s = Math.floor((Date.now() - this.startTime) / 1000);
+                    const m = Math.floor(s / 60);
+                    const sec = String(s % 60).padStart(2, '0');
+                    this.elapsed = m + ':' + sec;
+                }, 1000);
+                this.pollStatus();
+            }
         },
 
         pollStatus() {
@@ -395,20 +402,30 @@ function importApp() {
                         errorCount = 0;
                         this.state = data.state;
                         this.detail = data.detail || '';
-                        if (data.current !== undefined) this.sheetCurrent = data.current;
-                        if (data.total !== undefined) this.sheetTotal = data.total;
+                        this.percent = data.percent || 0;
+
+                        const idx = this.steps.findIndex(s => s.key === data.state);
+                        if (idx >= 0) this.stepIndex = idx;
+
+                        if (data.state === 'IMPORTING') {
+                            this.importStep = data.step || '';
+                            this.importCurrent = data.current || 0;
+                            this.importTotal = data.total || 0;
+                        }
+
                         if (data.state === 'DONE') {
+                            clearInterval(this.elapsedTimer);
+                            this.stepIndex = this.steps.length;
+                            this.percent = 100;
                             this.stateLabel = '{% trans "Import Complete" %}';
                             this.summary = data.summary || '';
-                            this.taskResults = data.results || null;
+                            this.output = data.output || [];
                         } else if (data.state === 'FAILED') {
+                            clearInterval(this.elapsedTimer);
                             this.stateLabel = '{% trans "Import Failed" %}';
-                            this.detail = data.detail || '{% trans "Import failed. Please try again." %}';
                         } else {
-                            this.stateLabel = data.state === 'READING'
-                                ? '{% trans "Reading file..." %}'
-                                : '{% trans "Processing data..." %}';
-                            this.pollTimer = setTimeout(poll, 1500);
+                            this.stateLabel = data.detail || '{% trans "Working..." %}';
+                            this.pollTimer = setTimeout(poll, 2000);
                         }
                     })
                     .catch(() => {
@@ -426,4 +443,15 @@ function importApp() {
     };
 }
 </script>
+<style>
+@keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(200%); }
+}
+@keyframes indeterminate {
+    0% { transform: translateX(-100%); }
+    50% { transform: translateX(150%); }
+    100% { transform: translateX(-100%); }
+}
+</style>
 {% endblock %}

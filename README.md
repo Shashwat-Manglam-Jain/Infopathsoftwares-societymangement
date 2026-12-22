@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![Django](https://img.shields.io/badge/Django-5.1-green)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
-![Tests](https://img.shields.io/badge/Tests-401_passing-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-400_passing-brightgreen)
 ![i18n](https://img.shields.io/badge/i18n-EN_|_HI_|_MR-orange)
 ![License](https://img.shields.io/badge/License-Proprietary-red)
 
@@ -56,9 +56,12 @@ Societies pay a monthly subscription. All hosting, updates, backups, and securit
 - Branch-wise and consolidated views.
 
 ### Data Import / Export
-- **14-Sheet Legacy Import** — Import all master data from legacy Excel (.xls/.xlsx) files. Sheets: Head Master, Member, Savings, FD, RD, Loan, Pigmmy, Share, Agent, Interest Master, Opening Balance, Loan Product, FD Product, RD Product.
-- **Background Processing** — Imports run as background Celery tasks with real-time progress polling. Duplicate detection, row-level error reporting.
-- **Full Data Export** — Export all society data as a single multi-sheet Excel workbook. Same 14 sheets as import. Background task with download notification.
+- **Full SQL Server Backup Import** — Upload a legacy Microsoft SQL Server `.bak` backup file via the UI. The system automatically starts a temporary Docker SQL Server container, restores the database, imports all data into PostgreSQL, then stops and removes the container to free resources. Imports 13 data types: branches, GL heads (with account_group, report_position, parent hierarchy), interest master, members (with KYC fields), shares, savings, FDs, RDs, loans (with guarantors), agents, pigmy accounts, transactions, cashbook, users, and balance sheet opening balances.
+- **Background Processing** — Imports run in a background thread with real-time progress polling (13-step checklist with percentage, elapsed time, skeleton animations). A global banner shows progress on every page so users can navigate freely during import. `beforeunload` warning prevents accidental tab closure.
+- **Account Number Continuity** — New accounts created after import automatically continue from the last imported number (e.g., if last savings was `00600668`, next is `00600669`). Format: `AccountCode(3) + Sequential(5)`.
+- **GL Head Mapping** — Each imported account is linked to its correct GL head via `ACCOUNT_CODE` from the legacy data, not a single default head.
+- **Full Data Export** — Export all society data as a single multi-sheet Excel workbook (14 sheets). Background task with download notification.
+- **Financial Reports Export** — One-click export of Trial Balance, P&L, Balance Sheet, and all account lists as a multi-sheet Excel file.
 - **Account Master** — Unified view of all accounts across modules (Savings, FD, RD, Loan, Pigmmy, Shares, Agent) in a single searchable page.
 
 ### Platform
@@ -136,7 +139,7 @@ society_software/
 ├── static/img/
 │   ├── logo.png                #   InfopathSolutions logo
 │   └── favicon.png             #   Browser tab icon
-├── tests/                      # 401 tests across 15 modules
+├── tests/                      # 400 tests across 15 modules
 └── infrastructure/             # Nginx, Gunicorn, Celery, backup, deploy
 ```
 
@@ -178,6 +181,77 @@ python manage.py tenant_command load_mock_data --schema=demo
 
 ---
 
+## Data Import from Legacy Software
+
+InfoSociety can import data from legacy Microsoft SQL Server-based cooperative society software. The import handles everything automatically via the web UI.
+
+### Prerequisites
+
+- **Docker** or **Podman** installed and running (for temporary SQL Server container)
+- SQL Server Docker image: `mcr.microsoft.com/mssql/server:2022-latest` (auto-pulled if not present)
+- At least 2 GB RAM available for the SQL Server container
+
+### How It Works
+
+```
+Upload .bak file → Start Docker SQL Server → Restore DB → Import to PostgreSQL → Stop Docker
+```
+
+1. Navigate to **Core → Data Import** in the sidebar
+2. Upload the legacy `.bak` backup file (supports any file, blocks `.zip`/`.rar`/`.xls`)
+3. The system automatically:
+   - Starts a temporary Docker SQL Server container on a free port
+   - Copies the `.bak` file into the container
+   - Restores the database inside SQL Server
+   - Imports all 13 data types into PostgreSQL
+   - Stops and removes the Docker container
+   - Cleans up the uploaded file
+
+### What Gets Imported
+
+| Step | Legacy Table | Django Model | Key Data |
+|------|-------------|--------------|----------|
+| 1 | BRANCH_MASTER | Branch | Branch codes, names |
+| 2 | HEAD_MASTER | ChartOfAccounts | 216 GL heads with parent hierarchy, account groups, related types |
+| 3 | INTEREST_MASTER + SCHEME_MASTER | InterestMaster | Interest rates, tenure slabs |
+| 4 | CUSTOMER_MASTER | Member | Names, KYC (Aadhaar, PAN), address, phone, DOB, join date, status |
+| 5 | ACCOUNT_MASTER (Shares) | ShareHolding | Share count, face value, certificate numbers |
+| 6 | ACCOUNT_MASTER (SB) | SavingsAccount | Account numbers, balances, GL head per account |
+| 7 | DEPOSIT_MASTER | FixedDeposit / RecurringDeposit | FD/RD with tenure, interest, maturity, GL head per deposit |
+| 8 | LOAN_MASTER | LoanAccount + LoanGuarantor | Loan details, guarantors, GL head per loan type |
+| 9 | AGENT_CLIENT_MASTER | Agent + PigmmyAccount | Agents, pigmy accounts with opening/maturity dates |
+| 10 | Ledger_MASTER | AccountTransaction | Savings transaction history |
+| 11 | CBook{YYMM} | JournalEntry + JournalLine | Cashbook entries |
+| 12 | User_Master | CustomUser | User accounts |
+| 13 | BSheet{YYMM} | ChartOfAccounts | Opening balances |
+
+### Account Number Continuity
+
+New accounts created after import continue from the last imported number:
+
+| Account Type | Imported Format | Example Next Number |
+|-------------|----------------|-------------------|
+| Savings | `00600668` | `00600669` |
+| Fixed Deposit | `07500020` | `07500021` |
+| Loan | `06300251` | `06300252` |
+| Pigmy | `03402258` | `03402259` |
+| Member | `4519` | `4520` |
+
+Format: `AccountCode(3) + Sequential(5)` = 8 digits.
+
+### GL Head Hierarchy
+
+Imported heads are organized into a 4-root tree based on GL code prefix:
+
+| Prefix | Account Group | Report Position | Root |
+|--------|-------------|-----------------|------|
+| `S` | Asset | Balance Sheet | S001 ASSETS |
+| `L` | Liability | Balance Sheet | L001 LIABILITIES |
+| `I` | Income | Profit & Loss | I001 INCOME |
+| `E` | Expense | Profit & Loss | E001 EXPENDITURE |
+
+---
+
 ## Multi-Tenancy
 
 Each society gets its own PostgreSQL schema via [django-tenants](https://github.com/django-tenants/django-tenants).
@@ -199,15 +273,18 @@ PostgreSQL Database
 ## Running Tests
 
 ```bash
-# Full suite (401 tests)
-DJANGO_SETTINGS_MODULE=config.settings.testing python manage.py test tests
+# Full suite (400 tests)
+python manage.py test tests/ --settings=config.settings.testing
+
+# With parallel (faster)
+python manage.py test tests/ --settings=config.settings.testing --parallel
 
 # Single module
-DJANGO_SETTINGS_MODULE=config.settings.testing python manage.py test tests.test_savings
+python manage.py test tests.test_savings --settings=config.settings.testing
 
 # With coverage
 pip install coverage
-DJANGO_SETTINGS_MODULE=config.settings.testing coverage run manage.py test tests
+coverage run manage.py test tests/ --settings=config.settings.testing
 coverage report -m
 ```
 
@@ -244,6 +321,7 @@ python manage.py compilemessages    # Requires GNU gettext
 | `AWS_STORAGE_BUCKET_NAME` | S3 bucket | — |
 | `EMAIL_HOST` / `EMAIL_HOST_USER` | SMTP config | — |
 | `SMS_API_KEY` | SMS provider API key | — |
+| `DATA_UPLOAD_MAX_MEMORY_SIZE` | Max upload size | `2147483648` (2 GB) |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Payment gateway | — |
 
 ---

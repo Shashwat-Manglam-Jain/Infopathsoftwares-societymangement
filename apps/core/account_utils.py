@@ -65,28 +65,14 @@ def amount_to_words(amount):
 
 
 @transaction.atomic
-def generate_account_number(branch, account_code):
-    """Generate account number: SocietyCode(3) + BranchCode(2) + AccountCode(3) + Sequential(7).
-
-    Uses select_for_update to prevent race conditions — concurrent calls block
-    until the first transaction commits.
-    """
-    from django.db import connection
-
+def generate_account_number(_branch, account_code):
+    """Generate account number matching legacy format: AccountCode(3) + Sequential(5)."""
     from apps.agents.models import PigmmyAccount
     from apps.deposits.models import FixedDeposit, RecurringDeposit
     from apps.loans.models import LoanAccount
     from apps.savings.models import SavingsAccount
 
-    try:
-        tenant = connection.tenant
-        society_code = getattr(tenant, 'society_code', None) or '001'
-    except AttributeError:
-        society_code = '001'
-    branch_part = branch.branch_code[:2].zfill(2)
     acct_part = account_code[:3].zfill(3)
-
-    prefix = f'{society_code}{branch_part}{acct_part}'
 
     max_nums = []
     for model, field in [
@@ -96,14 +82,14 @@ def generate_account_number(branch, account_code):
         (RecurringDeposit, 'rd_no'),
         (PigmmyAccount, 'account_no'),
     ]:
-        qs = model.objects.select_for_update().filter(**{f'{field}__startswith': prefix})
+        qs = model.objects.select_for_update().filter(**{f'{field}__startswith': acct_part})
         result = qs.aggregate(max_no=Max(field))
         if result['max_no']:
             try:
-                seq = int(result['max_no'][-7:])
+                seq = int(result['max_no'][len(acct_part):])
                 max_nums.append(seq)
             except (ValueError, IndexError):
                 pass
 
     next_seq = max(max_nums, default=0) + 1
-    return f'{prefix}{next_seq:07d}'
+    return f'{acct_part}{next_seq:05d}'

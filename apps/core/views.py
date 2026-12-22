@@ -1,7 +1,10 @@
 import logging
 import os
-import tempfile
+import shutil
+import socket
+import subprocess
 import threading
+import time
 import uuid
 
 from django.conf import settings
@@ -16,11 +19,6 @@ from django.views.decorators.cache import cache_control
 from apps.accounts.permissions import admin_required
 
 from .avatar import generate_avatar
-from .import_service import (
-    detect_legacy_format,
-    get_legacy_sheets_info,
-    run_legacy_import,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -45,71 +43,223 @@ def error_500(request):
 
 
 # ---------------------------------------------------------------------------
-# Data Import (Excel upload)
+# Data Import (SQL Server .bak file → Docker → PostgreSQL)
 # ---------------------------------------------------------------------------
 
-
 IMPORT_CACHE_TTL = 3600
+MSSQL_IMAGE = 'mcr.microsoft.com/mssql/server:2022-latest'
+SA_PASSWORD = 'Str0ng!Imp0rt#99'
+CONTAINER_PREFIX = 'infosociety_import_'
+DB_NAME = 'SocietyDB'
 
 
-def _run_import_in_thread(task_id, file_path, selected_sheets, branch_id, user_id, schema_name):
-    """Run balance sheet .xls import in a background thread."""
+def _find_free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(('', 0))
+        return s.getsockname()[1]
+
+
+def _docker_cmd():
+    """Return 'docker' or 'podman', whichever is available."""
+    for cmd in ('docker', 'podman'):
+        if shutil.which(cmd):
+            return cmd
+    return None
+
+
+def _run_bak_import_thread(task_id, bak_file_path, schema_name):
+    """Full automated pipeline: .bak → Docker SQL Server → import → cleanup."""
     from django.db import connection
 
     cache_key = f'import_progress_{task_id}'
+    container_name = f'{CONTAINER_PREFIX}{task_id[:12]}'
+    docker = _docker_cmd()
+    port = _find_free_port()
 
-    def on_progress(current, total, label):
-        cache.set(
-            cache_key,
-            {
-                'state': 'PROCESSING',
-                'current': current,
-                'total': total,
-                'detail': f'Importing {label}... ({current + 1}/{total})',
-            },
-            IMPORT_CACHE_TTL,
-        )
+    def _update(state, detail, **extra):
+        data = {'state': state, 'detail': detail, **extra}
+        cache.set(cache_key, data, IMPORT_CACHE_TTL)
+
+    def _cleanup():
+        if docker:
+            subprocess.run([docker, 'stop', container_name],
+                           capture_output=True, timeout=30)
+            subprocess.run([docker, 'rm', '-f', container_name],
+                           capture_output=True, timeout=30)
+        if os.path.exists(bak_file_path):
+            os.remove(bak_file_path)
 
     try:
-        connection.set_schema(schema_name)
-        from apps.accounts.models import CustomUser
-        from apps.branches.models import Branch
+        if not docker:
+            raise RuntimeError(
+                'Docker/Podman not found. Install Docker to use .bak import.'
+            )
 
-        cache.set(cache_key, {'state': 'READING', 'detail': 'Opening workbook...'}, IMPORT_CACHE_TTL)
-        branch = Branch.objects.get(pk=branch_id)
-        user = CustomUser.objects.get(pk=user_id)
+        # --- Step 1: Start SQL Server container ---
+        _update('DOCKER_START', 'Starting SQL Server container...')
+        result = subprocess.run(
+            [docker, 'run', '-d',
+             '--name', container_name,
+             '-e', 'ACCEPT_EULA=Y',
+             '-e', f'MSSQL_SA_PASSWORD={SA_PASSWORD}',
+             '-p', f'{port}:1433',
+             MSSQL_IMAGE],
+            capture_output=True, text=True, timeout=60,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f'Failed to start container: {result.stderr.strip()}')
 
-        results = run_legacy_import(file_path, selected_sheets, branch, user, progress_cb=on_progress)
+        # --- Step 2: Wait for SQL Server to be ready ---
+        _update('DOCKER_WAIT', 'Waiting for SQL Server to start (up to 60s)...')
+        import pymssql
+        ready = False
+        for _attempt in range(30):
+            try:
+                test_conn = pymssql.connect(
+                    server='localhost', port=port, user='sa',
+                    password=SA_PASSWORD, database='master',
+                    login_timeout=5,
+                )
+                test_conn.close()
+                ready = True
+                break
+            except Exception:
+                time.sleep(2)
 
-        total_created = sum(r.get('created', 0) for r in results.values())
-        total_updated = sum(r.get('updated', 0) for r in results.values())
+        if not ready:
+            raise RuntimeError('SQL Server did not become ready within 60 seconds.')
 
-        serializable = {}
-        for k, v in results.items():
-            serializable[k] = {
-                'label': v.get('label', k),
-                'created': v.get('created', 0),
-                'updated': v.get('updated', 0),
-                'skipped': v.get('skipped', 0),
-                'errors': v.get('errors', []),
-            }
+        # --- Step 3: Copy .bak file into container ---
+        _update('COPYING', 'Copying backup file to SQL Server...')
+        subprocess.run(
+            [docker, 'exec', container_name,
+             'mkdir', '-p', '/var/opt/mssql/backup'],
+            capture_output=True, timeout=10,
+        )
+        cp_result = subprocess.run(
+            [docker, 'cp', bak_file_path,
+             f'{container_name}:/var/opt/mssql/backup/society.bak'],
+            capture_output=True, text=True, timeout=300,
+        )
+        if cp_result.returncode != 0:
+            raise RuntimeError(f'Failed to copy backup: {cp_result.stderr.strip()}')
 
-        cache.set(
-            cache_key,
-            {
-                'state': 'DONE',
-                'results': serializable,
-                'summary': f'{total_created} created, {total_updated} updated',
-            },
-            IMPORT_CACHE_TTL,
+        # --- Step 4: Get logical file names from .bak ---
+        _update('RESTORING', 'Reading backup file structure...')
+        conn = pymssql.connect(
+            server='localhost', port=port, user='sa',
+            password=SA_PASSWORD, database='master',
+            login_timeout=10,
+        )
+        conn.autocommit(True)
+        cursor = conn.cursor(as_dict=True)
+
+        cursor.execute(
+            "RESTORE FILELISTONLY FROM DISK = '/var/opt/mssql/backup/society.bak'"
+        )
+        files = cursor.fetchall()
+
+        move_clauses = []
+        for f in files:
+            logical = f['LogicalName']
+            ftype = f['Type']
+            if ftype == 'D':
+                move_clauses.append(
+                    f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}.mdf'"
+                )
+            elif ftype == 'L':
+                move_clauses.append(
+                    f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}_log.ldf'"
+                )
+            elif ftype == 'F':
+                move_clauses.append(
+                    f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}_ft'"
+                )
+
+        if not move_clauses:
+            raise RuntimeError('Could not read backup file structure.')
+
+        # --- Step 5: Restore database ---
+        _update('RESTORING', 'Restoring database from backup (this may take a few minutes)...')
+        move_sql = ', '.join(move_clauses)
+        restore_sql = (
+            f"RESTORE DATABASE [{DB_NAME}] "
+            f"FROM DISK = '/var/opt/mssql/backup/society.bak' "
+            f"WITH {move_sql}, REPLACE"
+        )
+        cursor.execute(restore_sql)
+
+        while cursor.nextset():
+            pass
+        conn.close()
+
+        # --- Step 6: Import data into PostgreSQL ---
+        _update('IMPORTING', 'Importing data into PostgreSQL...', step='', percent=0)
+
+        from io import StringIO
+
+        from django_tenants.utils import schema_context
+
+        from apps.core.management.commands.import_mssql import Command as ImportCmd
+
+        def on_import_progress(current, total, step_label):
+            pct = int((current / total) * 100) if total else 0
+            _update(
+                'IMPORTING',
+                f'Importing {step_label}... ({current}/{total})',
+                step=step_label,
+                current=current,
+                total=total,
+                percent=pct,
+            )
+
+        cmd = ImportCmd()
+        cmd.dry_run = False
+        out = StringIO()
+        cmd.stdout = out
+        cmd.stderr = out
+
+        mssql_conn = pymssql.connect(
+            server='localhost', port=port, user='sa',
+            password=SA_PASSWORD, database=DB_NAME,
+            login_timeout=10,
+        )
+        cmd.mssql = mssql_conn
+
+        with schema_context(schema_name):
+            cmd._ensure_admin_user()
+            from django.contrib.auth import get_user_model
+            cmd.admin_user = get_user_model().objects.filter(
+                is_superuser=True,
+            ).first()
+            cmd._import_all(progress_cb=on_import_progress)
+
+        mssql_conn.close()
+
+        output = out.getvalue()
+        lines = [line.strip() for line in output.split('\n') if line.strip()]
+        import_lines = [
+            ln for ln in lines
+            if ln.startswith(('Imported', 'Updated', 'Created'))
+        ]
+
+        # --- Done ---
+        _update(
+            'DONE',
+            'Import completed successfully.',
+            summary=f'Import complete — {len(import_lines)} categories processed.',
+            output=import_lines or lines[-20:],
+            percent=100,
         )
 
     except Exception as exc:
-        logger.exception('Background import thread failed')
-        cache.set(cache_key, {'state': 'FAILED', 'detail': f'Import failed: {exc}'}, IMPORT_CACHE_TTL)
+        logger.exception('BAK import thread failed')
+        _update('FAILED', f'Import failed: {exc}')
     finally:
-        if os.path.exists(file_path):
-            os.remove(file_path)
+        try:
+            _cleanup()
+        except Exception:
+            logger.exception('Cleanup failed')
         connection.close()
 
 
@@ -120,113 +270,83 @@ def data_import(request):
         return render(
             request,
             'core/data_import.html',
-            {'title': _('Balance Sheet Import'), 'task_id': task_id},
+            {'title': _('Database Import'), 'task_id': task_id},
         )
 
     if request.method == 'POST':
-        excel_file = request.FILES.get('excel_file')
-
-        if not excel_file:
-            messages.error(request, _('Please upload an Excel file.'))
+        bak_file = request.FILES.get('bak_file')
+        if not bak_file:
+            messages.error(request, _('Please select a .bak backup file.'))
             return redirect('core:data_import')
 
-        filename = excel_file.name.lower()
-        if not filename.endswith('.xls') or filename.endswith('.xlsx'):
-            messages.error(request, _('Please upload a Balance Sheet file (.xls)'))
+        name_lower = bak_file.name.lower()
+        blocked_ext = ('.zip', '.rar', '.7z', '.tar', '.gz', '.xls', '.xlsx', '.csv')
+        if name_lower.endswith(blocked_ext):
+            messages.error(
+                request,
+                _('Please upload the SQL Server backup file directly, not an archive or spreadsheet.'),
+            )
             return redirect('core:data_import')
 
-        upload_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
-        os.makedirs(upload_dir, exist_ok=True)
-        schema_name = request.tenant.schema_name
-        branch_id = request.current_branch.pk
-        user_id = request.user.pk
-
-        fd, tmp_path = tempfile.mkstemp(suffix='.xls', dir=upload_dir)
-        with os.fdopen(fd, 'wb') as tmp:
-            for chunk in excel_file.chunks():
-                tmp.write(chunk)
-
-        if not detect_legacy_format(tmp_path):
-            os.remove(tmp_path)
-            messages.error(request, _('File is not a valid Balance Sheet format.'))
-            return redirect('core:data_import')
-
-        selected = request.POST.getlist('sheets')
-        if not selected:
-            selected = [s['key'] for s in get_legacy_sheets_info(tmp_path)]
-        if not selected:
-            os.remove(tmp_path)
-            messages.error(request, _('No importable sheets found in the file.'))
+        docker = _docker_cmd()
+        if not docker:
+            messages.error(
+                request,
+                _('Docker or Podman is not installed on this server. '
+                  'Please install Docker to use database import.'),
+            )
             return redirect('core:data_import')
 
         task_id = uuid.uuid4().hex
-        cache.set(f'import_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting import...'}, IMPORT_CACHE_TTL)
+        import_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
+        os.makedirs(import_dir, exist_ok=True)
+        bak_path = os.path.join(import_dir, f'{task_id}.bak')
+
+        with open(bak_path, 'wb') as dest:
+            for chunk in bak_file.chunks():
+                dest.write(chunk)
+
+        schema_name = request.tenant.schema_name
+        cache.set(
+            f'import_progress_{task_id}',
+            {'state': 'PENDING', 'detail': 'Preparing import...'},
+            IMPORT_CACHE_TTL,
+        )
+
         thread = threading.Thread(
-            target=_run_import_in_thread,
-            args=(task_id, tmp_path, selected, branch_id, user_id, schema_name),
+            target=_run_bak_import_thread,
+            args=(task_id, bak_path, schema_name),
             daemon=True,
         )
         thread.start()
 
         from django.urls import reverse
-
         request.session['active_import_task'] = task_id
-        return redirect(f'{reverse("core:data_import")}?task_id={task_id}')
+        redirect_url = f'{reverse("core:data_import")}?task_id={task_id}'
+
+        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        if is_ajax:
+            return JsonResponse({'redirect': redirect_url, 'task_id': task_id})
+        return redirect(redirect_url)
 
     return render(
         request,
         'core/data_import.html',
-        {'title': _('Balance Sheet Import')},
+        {'title': _('Database Import')},
     )
 
 
 @admin_required
-def detect_sheets(request):
-    """AJAX endpoint: detect importable sheets from an uploaded Balance Sheet .xls file."""
-    if request.method != 'POST' or not request.FILES.get('excel_file'):
-        return JsonResponse({'sheets': [], 'file_type': ''})
-
-    excel_file = request.FILES['excel_file']
-    filename = excel_file.name.lower()
-
-    if not filename.endswith('.xls') or filename.endswith('.xlsx'):
-        return JsonResponse({'sheets': [], 'file_type': '', 'error': 'Only .xls Balance Sheet files are supported'})
-
-    upload_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
-    os.makedirs(upload_dir, exist_ok=True)
-    fd, tmp_path = tempfile.mkstemp(suffix='.xls', dir=upload_dir)
-    with os.fdopen(fd, 'wb') as tmp:
-        for chunk in excel_file.chunks():
-            tmp.write(chunk)
-
-    try:
-        if detect_legacy_format(tmp_path):
-            sheets = get_legacy_sheets_info(tmp_path)
-            return JsonResponse({'file_type': 'legacy_xls', 'sheets': sheets})
-        return JsonResponse({'file_type': 'unknown', 'sheets': [], 'error': 'File is not a valid Balance Sheet format'})
-    except Exception as exc:
-        return JsonResponse({'sheets': [], 'file_type': '', 'error': str(exc)})
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
-
-
-@admin_required
 def import_status(request, task_id):
-    """AJAX endpoint: return current progress of a background import task."""
     cache_key = f'import_progress_{task_id}'
     progress = cache.get(cache_key)
     if progress:
         return JsonResponse(progress)
-    # Cache is pre-set to PENDING before thread starts, so a miss here means
-    # the cache expired after the task finished (LocMemCache TTL) or the
-    # task_id is unknown.  Return DONE so the UI stops polling.
     return JsonResponse({'state': 'DONE', 'detail': 'Task completed.', 'summary': ''})
 
 
 @login_required
 def active_import_check(request):
-    """Return progress of the session's active import or export, if any."""
     for kind, cache_prefix, session_key in [
         ('import', 'import_progress_', 'active_import_task'),
         ('export', 'export_progress_', 'active_export_task'),
@@ -249,6 +369,8 @@ def active_import_check(request):
             'detail': progress.get('detail', ''),
             'current': progress.get('current', 0),
             'total': progress.get('total', 0),
+            'percent': progress.get('percent', 0),
+            'step': progress.get('step', ''),
         }
         if state == 'DONE':
             resp['summary'] = progress.get('summary', '')
@@ -369,7 +491,6 @@ def data_export(request):
 
 @admin_required
 def export_status(request, task_id):
-    """AJAX endpoint: return current progress of a background export task."""
     cache_key = f'export_progress_{task_id}'
     progress = cache.get(cache_key)
     if progress:
@@ -380,7 +501,6 @@ def export_status(request, task_id):
 
 @admin_required
 def export_download(request, task_id):
-    """Serve the completed export file."""
     cache_key = f'export_progress_{task_id}'
     progress = cache.get(cache_key)
     if not progress or progress.get('state') != 'DONE':

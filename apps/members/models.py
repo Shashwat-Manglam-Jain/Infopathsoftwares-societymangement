@@ -112,9 +112,11 @@ class Member(models.Model):
             if last and last.member_no:
                 digits = ''.join(filter(str.isdigit, last.member_no))
                 num = int(digits) + 1 if digits else Member.objects.count() + 1
+                prefix = ''.join(c for c in last.member_no if not c.isdigit())
             else:
                 num = 1
-            self.member_no = f'M{num:04d}'
+                prefix = ''
+            self.member_no = f'{prefix}{num}' if prefix else str(num)
         super().save(*args, **kwargs)
 
     def get_fd_interest_bonus(self):

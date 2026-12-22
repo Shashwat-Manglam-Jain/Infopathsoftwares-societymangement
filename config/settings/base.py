@@ -263,8 +263,8 @@ CELERY_TIMEZONE = 'Asia/Kolkata'
 # FILE UPLOADS
 # =============================================================================
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = 104857600  # 100 MB
-FILE_UPLOAD_MAX_MEMORY_SIZE = 104857600  # 100 MB
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2147483648  # 2 GB (for .bak uploads)
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10485760  # 10 MB (write to disk above this)
 
 # =============================================================================
 # EMAIL

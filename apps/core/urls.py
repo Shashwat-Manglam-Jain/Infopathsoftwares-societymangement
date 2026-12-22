@@ -11,5 +11,4 @@ urlpatterns = [
     path('data-export/status/<str:task_id>/', views.export_status, name='export_status'),
     path('data-export/download/<str:task_id>/', views.export_download, name='export_download'),
     path('import-check/', views.active_import_check, name='active_import_check'),
-    path('data-import/detect-sheets/', views.detect_sheets, name='detect_sheets'),
 ]
