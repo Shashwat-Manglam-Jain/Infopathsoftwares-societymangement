@@ -267,7 +267,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 )
                 .first()
             )
-            cmd._import_all(progress_cb=on_import_progress)
+            cmd._import_all(progress_cb=on_import_progress)  # runs inside transaction.atomic()
 
         mssql_conn.close()
 

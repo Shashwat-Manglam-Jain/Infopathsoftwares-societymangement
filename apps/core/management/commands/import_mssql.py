@@ -118,18 +118,17 @@ class Command(BaseCommand):
     ]
 
     def _import_all(self, tables=None, progress_cb=None):
+        from django.db import transaction
+
         active_steps = [(key, label, method) for key, label, method in self.IMPORT_STEPS if not tables or key in tables]
         total = len(active_steps)
 
-        for i, (key, label, method_name) in enumerate(active_steps):
-            if progress_cb:
-                progress_cb(i, total, label)
-            self.stdout.write(f'\n--- Importing {key} ---')
-            try:
+        with transaction.atomic():
+            for i, (key, label, method_name) in enumerate(active_steps):
+                if progress_cb:
+                    progress_cb(i, total, label)
+                self.stdout.write(f'\n--- Importing {key} ---')
                 getattr(self, method_name)()
-            except Exception as e:
-                self.stderr.write(self.style.ERROR(f'Error importing {key}: {e}'))
-                logger.exception(f'Import error for {key}')
 
         if progress_cb:
             progress_cb(total, total, 'Complete')
