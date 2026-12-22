@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -43,12 +42,31 @@ class Migration(migrations.Migration):
                 ('certificate_no', models.CharField(blank=True, max_length=50)),
                 ('meeting_no', models.CharField(blank=True, help_text='Board Meeting Number', max_length=20)),
                 ('meeting_date', models.DateField(blank=True, help_text='Board Meeting Date', null=True)),
-                ('director_recommendation', models.TextField(blank=True, help_text='Board of Directors recommendation')),
-                ('status', models.CharField(choices=[('active', 'Active'), ('transferred', 'Transferred'), ('surrendered', 'Surrendered')], db_index=True, default='active', max_length=15)),
+                (
+                    'director_recommendation',
+                    models.TextField(blank=True, help_text='Board of Directors recommendation'),
+                ),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[('active', 'Active'), ('transferred', 'Transferred'), ('surrendered', 'Surrendered')],
+                        db_index=True,
+                        default='active',
+                        max_length=15,
+                    ),
+                ),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL)),
-                ('member', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='share_holdings', to='members.member')),
+                (
+                    'created_by',
+                    models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
+                ),
+                (
+                    'member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT, related_name='share_holdings', to='members.member'
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-purchase_date'],
@@ -58,16 +76,46 @@ class Migration(migrations.Migration):
             name='ShareTransaction',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('txn_type', models.CharField(choices=[('purchase', 'Purchase'), ('transfer', 'Transfer'), ('surrender', 'Surrender'), ('dividend', 'Dividend')], max_length=15)),
+                (
+                    'txn_type',
+                    models.CharField(
+                        choices=[
+                            ('purchase', 'Purchase'),
+                            ('transfer', 'Transfer'),
+                            ('surrender', 'Surrender'),
+                            ('dividend', 'Dividend'),
+                        ],
+                        max_length=15,
+                    ),
+                ),
                 ('shares_count', models.IntegerField()),
                 ('amount', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('txn_date', models.DateField()),
                 ('narration', models.CharField(blank=True, max_length=300)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL)),
-                ('member', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='share_transactions', to='members.member')),
-                ('transfer_to_member', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='share_transfers_received', to='members.member')),
+                (
+                    'created_by',
+                    models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
+                ),
+                (
+                    'member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='share_transactions',
+                        to='members.member',
+                    ),
+                ),
+                (
+                    'transfer_to_member',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='share_transfers_received',
+                        to='members.member',
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-txn_date', '-created_at'],

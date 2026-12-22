@@ -4,11 +4,9 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
@@ -37,25 +35,110 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('code', models.CharField(max_length=10, unique=True)),
                 ('name', models.CharField(max_length=200)),
-                ('head_name_regional', models.CharField(blank=True, help_text='Name in regional language', max_length=200)),
-                ('account_group', models.CharField(choices=[('asset', 'Asset'), ('liability', 'Liability'), ('income', 'Income'), ('expense', 'Expense'), ('equity', 'Equity')], db_index=True, max_length=10)),
+                (
+                    'head_name_regional',
+                    models.CharField(blank=True, help_text='Name in regional language', max_length=200),
+                ),
+                (
+                    'account_group',
+                    models.CharField(
+                        choices=[
+                            ('asset', 'Asset'),
+                            ('liability', 'Liability'),
+                            ('income', 'Income'),
+                            ('expense', 'Expense'),
+                            ('equity', 'Equity'),
+                        ],
+                        db_index=True,
+                        max_length=10,
+                    ),
+                ),
                 ('account_type', models.CharField(blank=True, max_length=50)),
-                ('account_code', models.CharField(blank=True, help_text='3-digit code used in account number generation', max_length=3)),
+                (
+                    'account_code',
+                    models.CharField(
+                        blank=True, help_text='3-digit code used in account number generation', max_length=3
+                    ),
+                ),
                 ('is_system', models.BooleanField(default=False)),
                 ('opening_balance', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('credit_balance', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('debit_balance', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('current_balance', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
-                ('sub_group', models.CharField(blank=True, help_text='Sub-group classification for reporting', max_length=10)),
+                (
+                    'sub_group',
+                    models.CharField(blank=True, help_text='Sub-group classification for reporting', max_length=10),
+                ),
                 ('is_active', models.BooleanField(db_index=True, default=True)),
-                ('related_table_name', models.CharField(choices=[('saving', 'Saving Account'), ('current', 'Current Account'), ('recurring', 'Recurring Deposit'), ('fixed', 'Fixed Deposit'), ('security', 'Security Deposit'), ('shares', 'Share Capital'), ('nominal', 'Nominal Account'), ('loan', 'Loan Account'), ('advance', 'Advance Account'), ('client', 'Client/Pigmmy Account'), ('agent', 'Agent Account'), ('general', 'General Account'), ('other', 'Other Account'), ('group', 'Group (Display Only)'), ('interest_received', 'Interest Received'), ('interest_receivable', 'Interest Receivable'), ('interest_paid', 'Interest Paid'), ('interest_payable', 'Interest Payable'), ('bank', 'Bank Investment')], default='general', help_text='Determines which module handles accounts under this head', max_length=25)),
-                ('interest_affected', models.BooleanField(default=False, help_text='Whether interest calculation affects this head balance')),
-                ('overdue_affected', models.BooleanField(default=False, help_text='Whether overdue calculation affects this head balance')),
-                ('interest_given', models.BooleanField(default=False, help_text='Whether interest is credited to accounts under this head')),
-                ('report_position', models.CharField(choices=[('balance_sheet', 'Balance Sheet'), ('profit_loss', 'Profit & Loss'), ('trial_balance', 'Trial Balance Only'), ('none', 'None')], default='balance_sheet', max_length=15)),
+                (
+                    'related_table_name',
+                    models.CharField(
+                        choices=[
+                            ('saving', 'Saving Account'),
+                            ('current', 'Current Account'),
+                            ('recurring', 'Recurring Deposit'),
+                            ('fixed', 'Fixed Deposit'),
+                            ('security', 'Security Deposit'),
+                            ('shares', 'Share Capital'),
+                            ('nominal', 'Nominal Account'),
+                            ('loan', 'Loan Account'),
+                            ('advance', 'Advance Account'),
+                            ('client', 'Client/Pigmmy Account'),
+                            ('agent', 'Agent Account'),
+                            ('general', 'General Account'),
+                            ('other', 'Other Account'),
+                            ('group', 'Group (Display Only)'),
+                            ('interest_received', 'Interest Received'),
+                            ('interest_receivable', 'Interest Receivable'),
+                            ('interest_paid', 'Interest Paid'),
+                            ('interest_payable', 'Interest Payable'),
+                            ('bank', 'Bank Investment'),
+                        ],
+                        default='general',
+                        help_text='Determines which module handles accounts under this head',
+                        max_length=25,
+                    ),
+                ),
+                (
+                    'interest_affected',
+                    models.BooleanField(
+                        default=False, help_text='Whether interest calculation affects this head balance'
+                    ),
+                ),
+                (
+                    'overdue_affected',
+                    models.BooleanField(
+                        default=False, help_text='Whether overdue calculation affects this head balance'
+                    ),
+                ),
+                (
+                    'interest_given',
+                    models.BooleanField(
+                        default=False, help_text='Whether interest is credited to accounts under this head'
+                    ),
+                ),
+                (
+                    'report_position',
+                    models.CharField(
+                        choices=[
+                            ('balance_sheet', 'Balance Sheet'),
+                            ('profit_loss', 'Profit & Loss'),
+                            ('trial_balance', 'Trial Balance Only'),
+                            ('none', 'None'),
+                        ],
+                        default='balance_sheet',
+                        max_length=15,
+                    ),
+                ),
                 ('display_order', models.IntegerField(default=0)),
-                ('allow_transactions', models.BooleanField(default=True, help_text='Group/display-only heads do not allow transactions')),
-                ('default_code', models.BooleanField(default=False, help_text='System-created head, cannot be deleted by users')),
+                (
+                    'allow_transactions',
+                    models.BooleanField(default=True, help_text='Group/display-only heads do not allow transactions'),
+                ),
+                (
+                    'default_code',
+                    models.BooleanField(default=False, help_text='System-created head, cannot be deleted by users'),
+                ),
             ],
             options={
                 'verbose_name_plural': 'chart of accounts',
@@ -71,7 +154,12 @@ class Migration(migrations.Migration):
                 ('purchase_date', models.DateField()),
                 ('purchase_amount', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('depreciation_rate', models.DecimalField(decimal_places=2, default=0, max_digits=5)),
-                ('depreciation_method', models.CharField(choices=[('slm', 'Straight Line'), ('wdv', 'Written Down Value')], default='slm', max_length=5)),
+                (
+                    'depreciation_method',
+                    models.CharField(
+                        choices=[('slm', 'Straight Line'), ('wdv', 'Written Down Value')], default='slm', max_length=5
+                    ),
+                ),
                 ('accumulated_depreciation', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('written_down_value', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('last_depreciation_date', models.DateField(blank=True, null=True)),
@@ -91,7 +179,14 @@ class Migration(migrations.Migration):
                 ('amount', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('transfer_date', models.DateField()),
                 ('narration', models.TextField(blank=True)),
-                ('status', models.CharField(choices=[('pending', 'Pending'), ('completed', 'Completed'), ('rejected', 'Rejected')], default='pending', max_length=10)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[('pending', 'Pending'), ('completed', 'Completed'), ('rejected', 'Rejected')],
+                        default='pending',
+                        max_length=10,
+                    ),
+                ),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
             ],
             options={
@@ -104,7 +199,14 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('min_period', models.IntegerField(help_text='Minimum period (inclusive)')),
                 ('max_period', models.IntegerField(help_text='Maximum period (inclusive)')),
-                ('period_unit', models.CharField(choices=[('days', 'Days'), ('months', 'Months'), ('years', 'Years')], default='months', max_length=6)),
+                (
+                    'period_unit',
+                    models.CharField(
+                        choices=[('days', 'Days'), ('months', 'Months'), ('years', 'Years')],
+                        default='months',
+                        max_length=6,
+                    ),
+                ),
                 ('interest_rate', models.DecimalField(decimal_places=2, max_digits=5)),
                 ('penal_rate', models.DecimalField(decimal_places=2, default=0, max_digits=5)),
                 ('senior_citizen_extra', models.DecimalField(decimal_places=2, default=0, max_digits=5)),
@@ -126,11 +228,29 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('entry_date', models.DateField(db_index=True)),
                 ('voucher_no', models.CharField(db_index=True, max_length=30)),
-                ('voucher_type', models.CharField(choices=[('receipt', 'Receipt'), ('payment', 'Payment'), ('journal', 'Journal'), ('contra', 'Contra')], max_length=10)),
+                (
+                    'voucher_type',
+                    models.CharField(
+                        choices=[
+                            ('receipt', 'Receipt'),
+                            ('payment', 'Payment'),
+                            ('journal', 'Journal'),
+                            ('contra', 'Contra'),
+                        ],
+                        max_length=10,
+                    ),
+                ),
                 ('narration', models.TextField(blank=True)),
                 ('reference_type', models.CharField(blank=True, max_length=30)),
                 ('reference_id', models.IntegerField(blank=True, null=True)),
-                ('payment_mode', models.CharField(choices=[('cash', 'Cash'), ('transfer', 'Transfer'), ('cheque', 'Cheque'), ('upi', 'UPI')], default='cash', max_length=10)),
+                (
+                    'payment_mode',
+                    models.CharField(
+                        choices=[('cash', 'Cash'), ('transfer', 'Transfer'), ('cheque', 'Cheque'), ('upi', 'UPI')],
+                        default='cash',
+                        max_length=10,
+                    ),
+                ),
                 ('cheque_no', models.CharField(blank=True, help_text='Cheque/instrument number', max_length=30)),
                 ('cheque_date', models.DateField(blank=True, help_text='Date on the cheque', null=True)),
                 ('bank_name', models.CharField(blank=True, help_text='Drawee bank name', max_length=100)),
@@ -153,7 +273,14 @@ class Migration(migrations.Migration):
                 ('debit_amount', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('credit_amount', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('narration', models.CharField(blank=True, max_length=300)),
-                ('account_number', models.CharField(blank=True, help_text='Personal account no for deferred balance update on posting', max_length=20)),
+                (
+                    'account_number',
+                    models.CharField(
+                        blank=True,
+                        help_text='Personal account no for deferred balance update on posting',
+                        max_length=20,
+                    ),
+                ),
             ],
         ),
     ]

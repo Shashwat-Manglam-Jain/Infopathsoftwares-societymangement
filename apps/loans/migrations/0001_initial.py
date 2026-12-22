@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -39,20 +38,80 @@ class Migration(migrations.Migration):
                 ('total_interest_payable', models.DecimalField(blank=True, decimal_places=2, max_digits=15, null=True)),
                 ('outstanding_principal', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('outstanding_interest', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
-                ('bal_repayment', models.DecimalField(decimal_places=2, default=0, help_text='Balance repayment remaining', max_digits=15)),
-                ('bal_interest', models.DecimalField(decimal_places=2, default=0, help_text='Balance interest remaining', max_digits=15)),
-                ('bal_penal', models.DecimalField(decimal_places=2, default=0, help_text='Balance penal interest', max_digits=15)),
-                ('bal_others', models.DecimalField(decimal_places=2, default=0, help_text='Other outstanding charges', max_digits=15)),
+                (
+                    'bal_repayment',
+                    models.DecimalField(
+                        decimal_places=2, default=0, help_text='Balance repayment remaining', max_digits=15
+                    ),
+                ),
+                (
+                    'bal_interest',
+                    models.DecimalField(
+                        decimal_places=2, default=0, help_text='Balance interest remaining', max_digits=15
+                    ),
+                ),
+                (
+                    'bal_penal',
+                    models.DecimalField(decimal_places=2, default=0, help_text='Balance penal interest', max_digits=15),
+                ),
+                (
+                    'bal_others',
+                    models.DecimalField(
+                        decimal_places=2, default=0, help_text='Other outstanding charges', max_digits=15
+                    ),
+                ),
                 ('overdue_amount', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('overdue_days', models.IntegerField(default=0)),
                 ('last_interest_calculated_date', models.DateField(blank=True, null=True)),
-                ('status', models.CharField(choices=[('applied', 'Applied'), ('approved', 'Approved'), ('rejected', 'Rejected'), ('disbursed', 'Disbursed'), ('closed', 'Closed'), ('written_off', 'Written Off'), ('npa', 'NPA')], db_index=True, default='applied', max_length=15)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('applied', 'Applied'),
+                            ('approved', 'Approved'),
+                            ('rejected', 'Rejected'),
+                            ('disbursed', 'Disbursed'),
+                            ('closed', 'Closed'),
+                            ('written_off', 'Written Off'),
+                            ('npa', 'NPA'),
+                        ],
+                        db_index=True,
+                        default='applied',
+                        max_length=15,
+                    ),
+                ),
                 ('npa_date', models.DateField(blank=True, help_text='Date when loan was classified as NPA', null=True)),
-                ('npa_category', models.CharField(choices=[('standard', 'Standard Asset'), ('sub_standard', 'Sub-Standard Asset'), ('doubtful_1', 'Doubtful Asset — 1'), ('doubtful_2', 'Doubtful Asset — 2'), ('doubtful_3', 'Doubtful Asset — 3'), ('loss', 'Loss Asset')], db_index=True, default='standard', max_length=15)),
+                (
+                    'npa_category',
+                    models.CharField(
+                        choices=[
+                            ('standard', 'Standard Asset'),
+                            ('sub_standard', 'Sub-Standard Asset'),
+                            ('doubtful_1', 'Doubtful Asset — 1'),
+                            ('doubtful_2', 'Doubtful Asset — 2'),
+                            ('doubtful_3', 'Doubtful Asset — 3'),
+                            ('loss', 'Loss Asset'),
+                        ],
+                        db_index=True,
+                        default='standard',
+                        max_length=15,
+                    ),
+                ),
                 ('npa_provision_percent', models.DecimalField(decimal_places=2, default=0, max_digits=5)),
                 ('npa_provision_amount', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('closure_date', models.DateField(blank=True, null=True)),
-                ('closure_type', models.CharField(blank=True, choices=[('normal', 'Normal Closure'), ('prepayment', 'Prepayment'), ('write_off', 'Write Off')], max_length=15)),
+                (
+                    'closure_type',
+                    models.CharField(
+                        blank=True,
+                        choices=[
+                            ('normal', 'Normal Closure'),
+                            ('prepayment', 'Prepayment'),
+                            ('write_off', 'Write Off'),
+                        ],
+                        max_length=15,
+                    ),
+                ),
                 ('remarks', models.TextField(blank=True)),
                 ('sign', models.IntegerField(default=0, help_text='1=debit nature, -1=credit nature, 0=default')),
                 ('loan_form_no', models.CharField(blank=True, max_length=20)),
@@ -60,9 +119,15 @@ class Migration(migrations.Migration):
                 ('meeting_date', models.DateField(blank=True, help_text='Board Meeting Date', null=True)),
                 ('sanction_date', models.DateField(blank=True, null=True)),
                 ('sanction_amount', models.DecimalField(blank=True, decimal_places=2, max_digits=15, null=True)),
-                ('mortgage_account_no', models.CharField(blank=True, help_text='FD/Pigmmy account number used as mortgage', max_length=20)),
+                (
+                    'mortgage_account_no',
+                    models.CharField(blank=True, help_text='FD/Pigmmy account number used as mortgage', max_length=20),
+                ),
                 ('mortgage_value', models.DecimalField(blank=True, decimal_places=2, max_digits=15, null=True)),
-                ('loan_document', models.CharField(blank=True, help_text='Loan agreement / document reference', max_length=256)),
+                (
+                    'loan_document',
+                    models.CharField(blank=True, help_text='Loan agreement / document reference', max_length=256),
+                ),
                 ('notice_issued', models.BooleanField(default=False)),
                 ('notice_date', models.DateField(blank=True, null=True)),
                 ('court_case', models.BooleanField(default=False)),
@@ -70,13 +135,65 @@ class Migration(migrations.Migration):
                 ('pending_installments', models.IntegerField(default=0)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('approved_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='approved_loans', to=settings.AUTH_USER_MODEL)),
+                (
+                    'approved_by',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='approved_loans',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='loans_created', to=settings.AUTH_USER_MODEL)),
-                ('director_recommendation', models.ForeignKey(blank=True, help_text='Director who recommended this loan (must have is_director=True)', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='loans_recommended', to='members.member')),
-                ('gl_head', models.ForeignKey(blank=True, help_text='GL head this loan belongs to', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='loan_accounts', to='accounting.chartofaccounts')),
-                ('member', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='loan_accounts', to='members.member')),
-                ('sanctioned_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='loans_sanctioned', to=settings.AUTH_USER_MODEL)),
+                (
+                    'created_by',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='loans_created',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+                (
+                    'director_recommendation',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='Director who recommended this loan (must have is_director=True)',
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='loans_recommended',
+                        to='members.member',
+                    ),
+                ),
+                (
+                    'gl_head',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='GL head this loan belongs to',
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='loan_accounts',
+                        to='accounting.chartofaccounts',
+                    ),
+                ),
+                (
+                    'member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT, related_name='loan_accounts', to='members.member'
+                    ),
+                ),
+                (
+                    'sanctioned_by',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='loans_sanctioned',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-applied_date'],
@@ -94,9 +211,32 @@ class Migration(migrations.Migration):
                 ('paid_amount', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('paid_date', models.DateField(blank=True, null=True)),
                 ('penalty_amount', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
-                ('status', models.CharField(choices=[('pending', 'Pending'), ('paid', 'Paid'), ('overdue', 'Overdue'), ('partially_paid', 'Partially Paid')], db_index=True, default='pending', max_length=15)),
-                ('branch', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('loan', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='emi_schedule', to='loans.loanaccount')),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('pending', 'Pending'),
+                            ('paid', 'Paid'),
+                            ('overdue', 'Overdue'),
+                            ('partially_paid', 'Partially Paid'),
+                        ],
+                        db_index=True,
+                        default='pending',
+                        max_length=15,
+                    ),
+                ),
+                (
+                    'branch',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='branches.branch'
+                    ),
+                ),
+                (
+                    'loan',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, related_name='emi_schedule', to='loans.loanaccount'
+                    ),
+                ),
             ],
             options={
                 'ordering': ['due_date'],
@@ -107,11 +247,29 @@ class Migration(migrations.Migration):
             name='LoanCollateral',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('collateral_type', models.CharField(choices=[('gold', 'Gold'), ('property', 'Property'), ('fd', 'Fixed Deposit'), ('vehicle', 'Vehicle'), ('lic', 'LIC Policy'), ('other', 'Other')], max_length=15)),
+                (
+                    'collateral_type',
+                    models.CharField(
+                        choices=[
+                            ('gold', 'Gold'),
+                            ('property', 'Property'),
+                            ('fd', 'Fixed Deposit'),
+                            ('vehicle', 'Vehicle'),
+                            ('lic', 'LIC Policy'),
+                            ('other', 'Other'),
+                        ],
+                        max_length=15,
+                    ),
+                ),
                 ('description', models.TextField(blank=True)),
                 ('estimated_value', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('document', models.FileField(blank=True, upload_to='loans/collaterals/')),
-                ('status', models.CharField(choices=[('pledged', 'Pledged'), ('released', 'Released')], default='pledged', max_length=10)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[('pledged', 'Pledged'), ('released', 'Released')], default='pledged', max_length=10
+                    ),
+                ),
                 ('gold_weight_grams', models.DecimalField(blank=True, decimal_places=3, max_digits=10, null=True)),
                 ('gold_purity', models.CharField(blank=True, max_length=10)),
                 ('lic_policy_no', models.CharField(blank=True, max_length=30)),
@@ -120,7 +278,12 @@ class Migration(migrations.Migration):
                 ('vehicle_registration', models.CharField(blank=True, max_length=20)),
                 ('vehicle_make_model', models.CharField(blank=True, max_length=100)),
                 ('vehicle_year', models.IntegerField(blank=True, null=True)),
-                ('loan', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='collaterals', to='loans.loanaccount')),
+                (
+                    'loan',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, related_name='collaterals', to='loans.loanaccount'
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
@@ -128,9 +291,24 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('guarantee_amount', models.DecimalField(decimal_places=2, max_digits=15)),
-                ('guarantor_share_account', models.CharField(blank=True, help_text='Share account number of guarantor', max_length=20)),
-                ('guarantor_member', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='guaranteed_loans', to='members.member')),
-                ('loan', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='guarantors', to='loans.loanaccount')),
+                (
+                    'guarantor_share_account',
+                    models.CharField(blank=True, help_text='Share account number of guarantor', max_length=20),
+                ),
+                (
+                    'guarantor_member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='guaranteed_loans',
+                        to='members.member',
+                    ),
+                ),
+                (
+                    'loan',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, related_name='guarantors', to='loans.loanaccount'
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
@@ -141,28 +319,97 @@ class Migration(migrations.Migration):
                 ('interest_rate', models.DecimalField(decimal_places=2, max_digits=5)),
                 ('max_amount', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('max_tenure_months', models.IntegerField()),
-                ('interest_type', models.CharField(choices=[('flat', 'Flat'), ('reducing_monthly', 'Reducing Balance (Monthly)'), ('reducing_daily', 'Reducing Balance (Daily)'), ('compound', 'Compound')], default='reducing_monthly', max_length=20)),
-                ('loan_category', models.CharField(choices=[('regular', 'Regular Loan'), ('emergency', 'Emergency Loan'), ('mortgage', 'Mortgage Loan')], default='regular', max_length=15)),
-                ('mortgage_type', models.CharField(choices=[('none', 'None'), ('fixed_deposit', 'Against Fixed Deposit'), ('pigmmy', 'Against Pigmmy/Daily Deposit'), ('recurring_deposit', 'Against Recurring Deposit'), ('gold', 'Against Gold'), ('property', 'Property Mortgage'), ('vehicle', 'Against Vehicle'), ('other', 'Other Mortgage')], default='none', max_length=20)),
-                ('allow_multiple', models.BooleanField(default=False, help_text='Mortgage loans allow multiple active loans. Regular/Emergency: only one active at a time.')),
+                (
+                    'interest_type',
+                    models.CharField(
+                        choices=[
+                            ('flat', 'Flat'),
+                            ('reducing_monthly', 'Reducing Balance (Monthly)'),
+                            ('reducing_daily', 'Reducing Balance (Daily)'),
+                            ('compound', 'Compound'),
+                        ],
+                        default='reducing_monthly',
+                        max_length=20,
+                    ),
+                ),
+                (
+                    'loan_category',
+                    models.CharField(
+                        choices=[
+                            ('regular', 'Regular Loan'),
+                            ('emergency', 'Emergency Loan'),
+                            ('mortgage', 'Mortgage Loan'),
+                        ],
+                        default='regular',
+                        max_length=15,
+                    ),
+                ),
+                (
+                    'mortgage_type',
+                    models.CharField(
+                        choices=[
+                            ('none', 'None'),
+                            ('fixed_deposit', 'Against Fixed Deposit'),
+                            ('pigmmy', 'Against Pigmmy/Daily Deposit'),
+                            ('recurring_deposit', 'Against Recurring Deposit'),
+                            ('gold', 'Against Gold'),
+                            ('property', 'Property Mortgage'),
+                            ('vehicle', 'Against Vehicle'),
+                            ('other', 'Other Mortgage'),
+                        ],
+                        default='none',
+                        max_length=20,
+                    ),
+                ),
+                (
+                    'allow_multiple',
+                    models.BooleanField(
+                        default=False,
+                        help_text='Mortgage loans allow multiple active loans. Regular/Emergency: only one active at a time.',
+                    ),
+                ),
                 ('requires_guarantor', models.BooleanField(default=True)),
                 ('min_guarantors', models.IntegerField(default=1)),
                 ('max_guarantors', models.IntegerField(default=2)),
-                ('guarantor_must_be_shareholder', models.BooleanField(default=True, help_text='Guarantor must have active share account')),
+                (
+                    'guarantor_must_be_shareholder',
+                    models.BooleanField(default=True, help_text='Guarantor must have active share account'),
+                ),
                 ('requires_director_recommendation', models.BooleanField(default=False)),
                 ('requires_collateral', models.BooleanField(default=False)),
-                ('max_loan_to_deposit_ratio', models.DecimalField(blank=True, decimal_places=2, help_text='For loans against FD/pigmmy: max % of deposit amount (e.g., 90)', max_digits=5, null=True)),
+                (
+                    'max_loan_to_deposit_ratio',
+                    models.DecimalField(
+                        blank=True,
+                        decimal_places=2,
+                        help_text='For loans against FD/pigmmy: max % of deposit amount (e.g., 90)',
+                        max_digits=5,
+                        null=True,
+                    ),
+                ),
                 ('processing_fee_percent', models.DecimalField(decimal_places=2, default=0, max_digits=5)),
                 ('penal_interest_rate', models.DecimalField(decimal_places=2, default=0, max_digits=5)),
                 ('npa_days_threshold', models.IntegerField(default=90)),
                 ('is_active', models.BooleanField(default=True)),
-                ('gl_head', models.ForeignKey(blank=True, help_text='Default GL head for loans of this product type', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='loan_products', to='accounting.chartofaccounts')),
+                (
+                    'gl_head',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='Default GL head for loans of this product type',
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='loan_products',
+                        to='accounting.chartofaccounts',
+                    ),
+                ),
             ],
         ),
         migrations.AddField(
             model_name='loanaccount',
             name='loan_product',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='loans.loanproduct'),
+            field=models.ForeignKey(
+                blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='loans.loanproduct'
+            ),
         ),
         migrations.CreateModel(
             name='LoanRepayment',
@@ -178,9 +425,22 @@ class Migration(migrations.Migration):
                 ('receipt_no', models.CharField(blank=True, max_length=30)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL)),
-                ('emi_schedule', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='loans.emischedule')),
-                ('loan', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='repayments', to='loans.loanaccount')),
+                (
+                    'created_by',
+                    models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
+                ),
+                (
+                    'emi_schedule',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='loans.emischedule'
+                    ),
+                ),
+                (
+                    'loan',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT, related_name='repayments', to='loans.loanaccount'
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-payment_date'],
@@ -190,14 +450,38 @@ class Migration(migrations.Migration):
             name='StandingInstruction',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('charge_type', models.CharField(choices=[('form_fees', 'Loan Form Fees'), ('legal_fees', 'Legal/Advocate Fees'), ('court_fees', 'Court Fees'), ('insurance', 'Insurance Premium'), ('stamp_duty', 'Stamp Duty'), ('notice_fees', 'Notice Fees'), ('other', 'Other Charges')], max_length=20)),
+                (
+                    'charge_type',
+                    models.CharField(
+                        choices=[
+                            ('form_fees', 'Loan Form Fees'),
+                            ('legal_fees', 'Legal/Advocate Fees'),
+                            ('court_fees', 'Court Fees'),
+                            ('insurance', 'Insurance Premium'),
+                            ('stamp_duty', 'Stamp Duty'),
+                            ('notice_fees', 'Notice Fees'),
+                            ('other', 'Other Charges'),
+                        ],
+                        max_length=20,
+                    ),
+                ),
                 ('amount', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('charge_date', models.DateField()),
                 ('narration', models.CharField(max_length=300)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL)),
-                ('loan', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='standing_instructions', to='loans.loanaccount')),
+                (
+                    'created_by',
+                    models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
+                ),
+                (
+                    'loan',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='standing_instructions',
+                        to='loans.loanaccount',
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-charge_date'],

@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -24,67 +23,123 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='cashbookmaster',
             name='closed_by',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL),
+            field=models.ForeignKey(
+                blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL
+            ),
         ),
         migrations.AddField(
             model_name='chartofaccounts',
             name='branch',
-            field=models.ForeignKey(blank=True, help_text='NULL = society-wide, set = branch-specific (e.g. cash book)', null=True, on_delete=django.db.models.deletion.SET_NULL, to='branches.branch'),
+            field=models.ForeignKey(
+                blank=True,
+                help_text='NULL = society-wide, set = branch-specific (e.g. cash book)',
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                to='branches.branch',
+            ),
         ),
         migrations.AddField(
             model_name='chartofaccounts',
             name='interest_code',
-            field=models.ForeignKey(blank=True, help_text='Interest income/expense head for this account head', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='interest_linked_heads', to='accounting.chartofaccounts'),
+            field=models.ForeignKey(
+                blank=True,
+                help_text='Interest income/expense head for this account head',
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='interest_linked_heads',
+                to='accounting.chartofaccounts',
+            ),
         ),
         migrations.AddField(
             model_name='chartofaccounts',
             name='parent',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='children', to='accounting.chartofaccounts'),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='children',
+                to='accounting.chartofaccounts',
+            ),
         ),
         migrations.AddField(
             model_name='fixedasset',
             name='branch',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='branches.branch'),
+            field=models.ForeignKey(
+                blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='branches.branch'
+            ),
         ),
         migrations.AddField(
             model_name='fixedasset',
             name='depreciation_head',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='depreciation_assets', to='accounting.chartofaccounts'),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name='depreciation_assets',
+                to='accounting.chartofaccounts',
+            ),
         ),
         migrations.AddField(
             model_name='fixedasset',
             name='gl_head',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='fixed_assets', to='accounting.chartofaccounts'),
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name='fixed_assets',
+                to='accounting.chartofaccounts',
+            ),
         ),
         migrations.AddField(
             model_name='interbranchtransfer',
             name='approved_by',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='ibt_approved', to=settings.AUTH_USER_MODEL),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='ibt_approved',
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
         migrations.AddField(
             model_name='interbranchtransfer',
             name='created_by',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='ibt_created', to=settings.AUTH_USER_MODEL),
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT, related_name='ibt_created', to=settings.AUTH_USER_MODEL
+            ),
         ),
         migrations.AddField(
             model_name='interbranchtransfer',
             name='from_branch',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='transfers_sent', to='branches.branch'),
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT, related_name='transfers_sent', to='branches.branch'
+            ),
         ),
         migrations.AddField(
             model_name='interbranchtransfer',
             name='to_branch',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='transfers_received', to='branches.branch'),
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT, related_name='transfers_received', to='branches.branch'
+            ),
         ),
         migrations.AddField(
             model_name='interestmaster',
             name='account_head',
-            field=models.ForeignKey(help_text='GL head this rate applies to', on_delete=django.db.models.deletion.PROTECT, related_name='interest_slabs', to='accounting.chartofaccounts'),
+            field=models.ForeignKey(
+                help_text='GL head this rate applies to',
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name='interest_slabs',
+                to='accounting.chartofaccounts',
+            ),
         ),
         migrations.AddField(
             model_name='journalentry',
             name='approved_by',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='journal_entries_approved', to=settings.AUTH_USER_MODEL),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='journal_entries_approved',
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
         migrations.AddField(
             model_name='journalentry',
@@ -94,27 +149,51 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='journalentry',
             name='created_by',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='journal_entries_created', to=settings.AUTH_USER_MODEL),
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name='journal_entries_created',
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
         migrations.AddField(
             model_name='journalentry',
             name='rejected_by',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='journal_entries_rejected', to=settings.AUTH_USER_MODEL),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='journal_entries_rejected',
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
         migrations.AddField(
             model_name='journalentry',
             name='reversal_of',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='accounting.journalentry'),
+            field=models.ForeignKey(
+                blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='accounting.journalentry'
+            ),
         ),
         migrations.AddField(
             model_name='interbranchtransfer',
             name='journal_entry_from',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='accounting.journalentry'),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='+',
+                to='accounting.journalentry',
+            ),
         ),
         migrations.AddField(
             model_name='interbranchtransfer',
             name='journal_entry_to',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='accounting.journalentry'),
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='+',
+                to='accounting.journalentry',
+            ),
         ),
         migrations.AddField(
             model_name='journalline',
@@ -124,7 +203,9 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='journalline',
             name='journal_entry',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='lines', to='accounting.journalentry'),
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE, related_name='lines', to='accounting.journalentry'
+            ),
         ),
         migrations.AlterUniqueTogether(
             name='cashbookmaster',
@@ -136,7 +217,10 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name='journalentry',
-            index=models.Index(fields=['entry_date', 'is_reversed', 'is_posted', 'is_rejected', 'branch'], name='je_date_full_status_idx'),
+            index=models.Index(
+                fields=['entry_date', 'is_reversed', 'is_posted', 'is_rejected', 'branch'],
+                name='je_date_full_status_idx',
+            ),
         ),
         migrations.AddIndex(
             model_name='journalentry',

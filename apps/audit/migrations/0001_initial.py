@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -20,18 +19,41 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('timestamp', models.DateTimeField(auto_now_add=True)),
-                ('action', models.CharField(choices=[('create', 'Create'), ('update', 'Update'), ('delete', 'Delete'), ('reverse', 'Reverse'), ('approve', 'Approve')], max_length=10)),
+                (
+                    'action',
+                    models.CharField(
+                        choices=[
+                            ('create', 'Create'),
+                            ('update', 'Update'),
+                            ('delete', 'Delete'),
+                            ('reverse', 'Reverse'),
+                            ('approve', 'Approve'),
+                        ],
+                        max_length=10,
+                    ),
+                ),
                 ('table_name', models.CharField(max_length=100)),
                 ('record_id', models.IntegerField()),
                 ('old_values', models.JSONField(blank=True, null=True)),
                 ('new_values', models.JSONField(blank=True, null=True)),
                 ('ip_address', models.GenericIPAddressField(blank=True, null=True)),
-                ('branch', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='branches.branch')),
-                ('user', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL)),
+                (
+                    'branch',
+                    models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='branches.branch'),
+                ),
+                (
+                    'user',
+                    models.ForeignKey(
+                        null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-timestamp'],
-                'indexes': [models.Index(fields=['table_name', 'record_id'], name='audit_audit_table_n_ce1250_idx'), models.Index(fields=['-timestamp'], name='audit_audit_timesta_ecedbd_idx')],
+                'indexes': [
+                    models.Index(fields=['table_name', 'record_id'], name='audit_audit_table_n_ce1250_idx'),
+                    models.Index(fields=['-timestamp'], name='audit_audit_timesta_ecedbd_idx'),
+                ],
             },
         ),
     ]

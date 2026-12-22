@@ -6,18 +6,24 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
             name='Society',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('schema_name', models.CharField(db_index=True, max_length=63, unique=True, validators=[django_tenants.postgresql_backend.base._check_schema_name])),
+                (
+                    'schema_name',
+                    models.CharField(
+                        db_index=True,
+                        max_length=63,
+                        unique=True,
+                        validators=[django_tenants.postgresql_backend.base._check_schema_name],
+                    ),
+                ),
                 ('name', models.CharField(max_length=255)),
                 ('registration_no', models.CharField(blank=True, max_length=100)),
                 ('registration_date', models.DateField(blank=True, null=True)),
@@ -28,7 +34,10 @@ class Migration(migrations.Migration):
                 ('phone', models.CharField(blank=True, max_length=20)),
                 ('fax', models.CharField(blank=True, max_length=20)),
                 ('email', models.EmailField(blank=True, max_length=254)),
-                ('name_regional', models.CharField(blank=True, help_text='Name in regional language (Marathi/Hindi)', max_length=500)),
+                (
+                    'name_regional',
+                    models.CharField(blank=True, help_text='Name in regional language (Marathi/Hindi)', max_length=500),
+                ),
                 ('pan_no', models.CharField(blank=True, max_length=10)),
                 ('tan_no', models.CharField(blank=True, max_length=10)),
                 ('gst_no', models.CharField(blank=True, max_length=15)),
@@ -37,12 +46,29 @@ class Migration(migrations.Migration):
                 ('share_nominal_value', models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True)),
                 ('registration_authority', models.CharField(blank=True, max_length=200)),
                 ('society_category', models.CharField(blank=True, max_length=100)),
-                ('society_code', models.CharField(default='001', help_text='3-digit code used in account number prefix', max_length=3)),
+                (
+                    'society_code',
+                    models.CharField(
+                        default='001', help_text='3-digit code used in account number prefix', max_length=3
+                    ),
+                ),
                 ('logo', models.ImageField(blank=True, upload_to='society/logos/')),
                 ('pan_doc', models.FileField(blank=True, upload_to='society/kyc/')),
                 ('tan_doc', models.FileField(blank=True, upload_to='society/kyc/')),
                 ('gst_doc', models.FileField(blank=True, upload_to='society/kyc/')),
-                ('society_type', models.CharField(choices=[('credit_cooperative', 'Credit Cooperative Society'), ('multistate', 'Multistate Cooperative Society'), ('nidhi', 'Nidhi Company'), ('thrift', 'Thrift & Credit Society')], default='credit_cooperative', max_length=30)),
+                (
+                    'society_type',
+                    models.CharField(
+                        choices=[
+                            ('credit_cooperative', 'Credit Cooperative Society'),
+                            ('multistate', 'Multistate Cooperative Society'),
+                            ('nidhi', 'Nidhi Company'),
+                            ('thrift', 'Thrift & Credit Society'),
+                        ],
+                        default='credit_cooperative',
+                        max_length=30,
+                    ),
+                ),
                 ('is_active', models.BooleanField(default=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
             ],
@@ -69,7 +95,12 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('domain', models.CharField(db_index=True, max_length=253, unique=True)),
                 ('is_primary', models.BooleanField(db_index=True, default=True)),
-                ('tenant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='domains', to='tenants.society')),
+                (
+                    'tenant',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, related_name='domains', to='tenants.society'
+                    ),
+                ),
             ],
             options={
                 'abstract': False,
@@ -83,8 +114,25 @@ class Migration(migrations.Migration):
                 ('end_date', models.DateField(blank=True, null=True)),
                 ('is_trial', models.BooleanField(default=True)),
                 ('razorpay_subscription_id', models.CharField(blank=True, max_length=100)),
-                ('status', models.CharField(choices=[('trial', 'Trial'), ('active', 'Active'), ('past_due', 'Past Due'), ('cancelled', 'Cancelled')], default='trial', max_length=20)),
-                ('society', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='subscription', to='tenants.society')),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('trial', 'Trial'),
+                            ('active', 'Active'),
+                            ('past_due', 'Past Due'),
+                            ('cancelled', 'Cancelled'),
+                        ],
+                        default='trial',
+                        max_length=20,
+                    ),
+                ),
+                (
+                    'society',
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE, related_name='subscription', to='tenants.society'
+                    ),
+                ),
                 ('plan', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='tenants.subscriptionplan')),
             ],
         ),

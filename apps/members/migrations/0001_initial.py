@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -26,7 +25,10 @@ class Migration(migrations.Migration):
                 ('city', models.CharField(blank=True, max_length=50)),
                 ('pincode', models.CharField(blank=True, max_length=10)),
                 ('phone', models.CharField(blank=True, max_length=15)),
-                ('nj_type', models.CharField(choices=[('N', 'Nominee'), ('J', 'Joint Holder')], default='N', max_length=1)),
+                (
+                    'nj_type',
+                    models.CharField(choices=[('N', 'Nominee'), ('J', 'Joint Holder')], default='N', max_length=1),
+                ),
                 ('share_percentage', models.DecimalField(decimal_places=2, default=100, max_digits=5)),
             ],
             options={
@@ -42,7 +44,12 @@ class Migration(migrations.Migration):
                 ('father_name', models.CharField(blank=True, max_length=200)),
                 ('mother_name', models.CharField(blank=True, max_length=200)),
                 ('dob', models.DateField(blank=True, null=True)),
-                ('gender', models.CharField(blank=True, choices=[('male', 'Male'), ('female', 'Female'), ('other', 'Other')], max_length=10)),
+                (
+                    'gender',
+                    models.CharField(
+                        blank=True, choices=[('male', 'Male'), ('female', 'Female'), ('other', 'Other')], max_length=10
+                    ),
+                ),
                 ('marital_status', models.CharField(blank=True, max_length=20)),
                 ('aadhar_no', models.CharField(blank=True, max_length=12)),
                 ('pan_no', models.CharField(blank=True, max_length=10)),
@@ -57,9 +64,32 @@ class Migration(migrations.Migration):
                 ('occupation', models.CharField(blank=True, max_length=100)),
                 ('monthly_income', models.DecimalField(blank=True, decimal_places=2, max_digits=12, null=True)),
                 ('join_date', models.DateField()),
-                ('status', models.CharField(choices=[('active', 'Active'), ('inactive', 'Inactive'), ('deceased', 'Deceased'), ('expelled', 'Expelled')], db_index=True, default='active', max_length=10)),
-                ('exit_date', models.DateField(blank=True, help_text='Date when member left/deceased/expelled', null=True)),
-                ('category', models.CharField(choices=[('A', 'Category A'), ('B', 'Category B'), ('C', 'Category C')], default='A', max_length=1)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('active', 'Active'),
+                            ('inactive', 'Inactive'),
+                            ('deceased', 'Deceased'),
+                            ('expelled', 'Expelled'),
+                        ],
+                        db_index=True,
+                        default='active',
+                        max_length=10,
+                    ),
+                ),
+                (
+                    'exit_date',
+                    models.DateField(blank=True, help_text='Date when member left/deceased/expelled', null=True),
+                ),
+                (
+                    'category',
+                    models.CharField(
+                        choices=[('A', 'Category A'), ('B', 'Category B'), ('C', 'Category C')],
+                        default='A',
+                        max_length=1,
+                    ),
+                ),
                 ('photo', models.ImageField(blank=True, upload_to='members/photos/')),
                 ('signature', models.ImageField(blank=True, upload_to='members/signatures/')),
                 ('kyc_verified', models.BooleanField(default=False)),
@@ -74,8 +104,29 @@ class Migration(migrations.Migration):
                 ('is_nominal_member', models.BooleanField(default=False)),
                 ('guardian_name', models.CharField(blank=True, help_text='Required if minor', max_length=200)),
                 ('guardian_address', models.TextField(blank=True)),
-                ('prefix', models.CharField(blank=True, choices=[('', '—'), ('Mr.', 'Mr.'), ('Mrs.', 'Mrs.'), ('Ms.', 'Ms.'), ('Miss', 'Miss'), ('Dr.', 'Dr.'), ('Shri', 'Shri'), ('Smt', 'Smt'), ('M/S', 'M/S'), ('Ku', 'Ku')], max_length=10)),
-                ('name_regional', models.CharField(blank=True, help_text='Name in regional language (Marathi/Hindi)', max_length=500)),
+                (
+                    'prefix',
+                    models.CharField(
+                        blank=True,
+                        choices=[
+                            ('', '—'),
+                            ('Mr.', 'Mr.'),
+                            ('Mrs.', 'Mrs.'),
+                            ('Ms.', 'Ms.'),
+                            ('Miss', 'Miss'),
+                            ('Dr.', 'Dr.'),
+                            ('Shri', 'Shri'),
+                            ('Smt', 'Smt'),
+                            ('M/S', 'M/S'),
+                            ('Ku', 'Ku'),
+                        ],
+                        max_length=10,
+                    ),
+                ),
+                (
+                    'name_regional',
+                    models.CharField(blank=True, help_text='Name in regional language (Marathi/Hindi)', max_length=500),
+                ),
                 ('district', models.CharField(blank=True, max_length=100)),
                 ('tahsil', models.CharField(blank=True, max_length=100)),
                 ('blood_group', models.CharField(blank=True, max_length=5)),
@@ -90,9 +141,33 @@ class Migration(migrations.Migration):
                 ('info', models.CharField(blank=True, help_text='Additional information', max_length=256)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='members', to='branches.branch')),
-                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='members_created', to=settings.AUTH_USER_MODEL)),
-                ('introducer', models.ForeignKey(blank=True, help_text='Existing member who introduced this member', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='introduced_members', to='members.member')),
+                (
+                    'branch',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT, related_name='members', to='branches.branch'
+                    ),
+                ),
+                (
+                    'created_by',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='members_created',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+                (
+                    'introducer',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='Existing member who introduced this member',
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='introduced_members',
+                        to='members.member',
+                    ),
+                ),
             ],
             options={
                 'ordering': ['member_no'],
@@ -102,12 +177,35 @@ class Migration(migrations.Migration):
             name='MemberDocument',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('document_type', models.CharField(choices=[('aadhar', 'Aadhaar Card'), ('pan', 'PAN Card'), ('photo', 'Photograph'), ('signature', 'Signature'), ('address_proof', 'Address Proof'), ('other', 'Other')], max_length=20)),
+                (
+                    'document_type',
+                    models.CharField(
+                        choices=[
+                            ('aadhar', 'Aadhaar Card'),
+                            ('pan', 'PAN Card'),
+                            ('photo', 'Photograph'),
+                            ('signature', 'Signature'),
+                            ('address_proof', 'Address Proof'),
+                            ('other', 'Other'),
+                        ],
+                        max_length=20,
+                    ),
+                ),
                 ('file', models.FileField(upload_to='members/documents/')),
                 ('uploaded_at', models.DateTimeField(auto_now_add=True)),
                 ('verified_at', models.DateTimeField(blank=True, null=True)),
-                ('member', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='documents', to='members.member')),
-                ('verified_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL)),
+                (
+                    'member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, related_name='documents', to='members.member'
+                    ),
+                ),
+                (
+                    'verified_by',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
@@ -121,7 +219,12 @@ class Migration(migrations.Migration):
                 ('phone', models.CharField(blank=True, max_length=15)),
                 ('share_percentage', models.DecimalField(decimal_places=2, default=100, max_digits=5)),
                 ('is_primary', models.BooleanField(default=False)),
-                ('member', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='nominees', to='members.member')),
+                (
+                    'member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, related_name='nominees', to='members.member'
+                    ),
+                ),
             ],
         ),
     ]

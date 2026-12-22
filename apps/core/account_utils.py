@@ -86,7 +86,7 @@ def generate_account_number(_branch, account_code):
         result = qs.aggregate(max_no=Max(field))
         if result['max_no']:
             try:
-                seq = int(result['max_no'][len(acct_part):])
+                seq = int(result['max_no'][len(acct_part) :])
                 max_nums.append(seq)
             except (ValueError, IndexError):
                 pass

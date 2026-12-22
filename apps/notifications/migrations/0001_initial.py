@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -18,8 +17,16 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('name', models.CharField(max_length=100, unique=True)),
-                ('channel', models.CharField(choices=[('sms', 'SMS'), ('email', 'Email'), ('whatsapp', 'WhatsApp')], max_length=10)),
-                ('subject', models.CharField(blank=True, help_text='Subject line for email notifications', max_length=200)),
+                (
+                    'channel',
+                    models.CharField(
+                        choices=[('sms', 'SMS'), ('email', 'Email'), ('whatsapp', 'WhatsApp')], max_length=10
+                    ),
+                ),
+                (
+                    'subject',
+                    models.CharField(blank=True, help_text='Subject line for email notifications', max_length=200),
+                ),
                 ('template_text', models.TextField(help_text='Use {{member_name}}, {{amount}}, {{balance}} etc.')),
                 ('is_active', models.BooleanField(default=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
@@ -33,9 +40,21 @@ class Migration(migrations.Migration):
                 ('subject', models.CharField(max_length=200)),
                 ('body', models.TextField()),
                 ('sent_at', models.DateTimeField(auto_now_add=True)),
-                ('status', models.CharField(choices=[('queued', 'Queued'), ('sent', 'Sent'), ('failed', 'Failed')], default='queued', max_length=10)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[('queued', 'Queued'), ('sent', 'Sent'), ('failed', 'Failed')],
+                        default='queued',
+                        max_length=10,
+                    ),
+                ),
                 ('error_message', models.TextField(blank=True)),
-                ('member', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='members.member')),
+                (
+                    'member',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='members.member'
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-sent_at'],
@@ -49,10 +68,25 @@ class Migration(migrations.Migration):
                 ('message_type', models.CharField(max_length=30)),
                 ('message_text', models.TextField()),
                 ('sent_at', models.DateTimeField(auto_now_add=True)),
-                ('status', models.CharField(choices=[('queued', 'Queued'), ('sent', 'Sent'), ('failed', 'Failed'), ('delivered', 'Delivered')], default='queued', max_length=10)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('queued', 'Queued'),
+                            ('sent', 'Sent'),
+                            ('failed', 'Failed'),
+                            ('delivered', 'Delivered'),
+                        ],
+                        default='queued',
+                        max_length=10,
+                    ),
+                ),
                 ('provider_message_id', models.CharField(blank=True, max_length=100)),
                 ('error_message', models.TextField(blank=True)),
-                ('member', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='members.member')),
+                (
+                    'member',
+                    models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='members.member'),
+                ),
             ],
             options={
                 'ordering': ['-sent_at'],

@@ -118,11 +118,7 @@ class Command(BaseCommand):
     ]
 
     def _import_all(self, tables=None, progress_cb=None):
-        active_steps = [
-            (key, label, method)
-            for key, label, method in self.IMPORT_STEPS
-            if not tables or key in tables
-        ]
+        active_steps = [(key, label, method) for key, label, method in self.IMPORT_STEPS if not tables or key in tables]
         total = len(active_steps)
 
         for i, (key, label, method_name) in enumerate(active_steps):
@@ -177,20 +173,31 @@ class Command(BaseCommand):
         )
 
         related_map = {
-            'SB': 'saving', 'Shares': 'shares', 'FD': 'fixed',
-            'RD': 'recurring', 'Loan': 'loan', 'AGENT': 'agent',
-            'CLIENT': 'client', 'Group': '', '': '',
+            'SB': 'saving',
+            'Shares': 'shares',
+            'FD': 'fixed',
+            'RD': 'recurring',
+            'Loan': 'loan',
+            'AGENT': 'agent',
+            'CLIENT': 'client',
+            'Group': '',
+            '': '',
             'Interest Payable': 'interest_payable',
             'Interest Receivable': 'interest_receivable',
             'Interest Paid': 'interest_paid',
             'Interest Received': 'interest_received',
             'Interest P': 'interest_paid',
             'Interest R': 'interest_received',
-            'Bank': 'bank', 'Others': 'others',
+            'Bank': 'bank',
+            'Others': 'others',
         }
         group_map = {
-            'L': 'liability', 'S': 'asset', 'I': 'income',
-            'E': 'expense', 'A': 'asset', 'B': 'asset',
+            'L': 'liability',
+            'S': 'asset',
+            'I': 'income',
+            'E': 'expense',
+            'A': 'asset',
+            'B': 'asset',
         }
 
         head_map = {}
@@ -245,9 +252,7 @@ class Command(BaseCommand):
                     if ancestor.parent_id == head_map[code].pk:
                         is_cycle = True
                         break
-                    ancestor = head_map.get(
-                        next((c for c, h in head_map.items() if h.pk == ancestor.parent_id), None)
-                    )
+                    ancestor = head_map.get(next((c for c, h in head_map.items() if h.pk == ancestor.parent_id), None))
                 if not is_cycle:
                     head = head_map[code]
                     head.parent = parent
@@ -264,9 +269,7 @@ class Command(BaseCommand):
 
         # Disable transactions on group/parent nodes (those that have children)
         parent_ids = set(
-            ChartOfAccounts.objects.filter(parent__isnull=False)
-            .values_list('parent_id', flat=True)
-            .distinct()
+            ChartOfAccounts.objects.filter(parent__isnull=False).values_list('parent_id', flat=True).distinct()
         )
         if parent_ids:
             ChartOfAccounts.objects.filter(pk__in=parent_ids).update(allow_transactions=False)
@@ -277,9 +280,7 @@ class Command(BaseCommand):
                 node = head_map[code]
                 target = head_map.get({'A': 'S001', 'B': 'S001'}.get(code[0], 'S001'))
                 if target:
-                    ChartOfAccounts.objects.filter(parent=node).exclude(
-                        code__in=root_codes
-                    ).update(parent=target)
+                    ChartOfAccounts.objects.filter(parent=node).exclude(code__in=root_codes).update(parent=target)
                 node.is_active = False
                 node.parent = None
                 node.save(update_fields=['is_active', 'parent'])
@@ -406,8 +407,8 @@ class Command(BaseCommand):
         from apps.shares.models import ShareHolding
 
         rows = self._query(
-            "SELECT am.CUST_ID, am.ACCOUNT_NUMBER, am.BALANCE, am.ACCOUNT_STATUS, "
-            "am.OPENING_DATE, am.LEDGER_NUMBER, am.FOLIO_NUMBER "
+            'SELECT am.CUST_ID, am.ACCOUNT_NUMBER, am.BALANCE, am.ACCOUNT_STATUS, '
+            'am.OPENING_DATE, am.LEDGER_NUMBER, am.FOLIO_NUMBER '
             "FROM ACCOUNT_MASTER am WHERE am.RELATED_TABLE_NAME = 'Shares' ORDER BY am.ACCOUNT_NUMBER"
         )
 
@@ -452,9 +453,7 @@ class Command(BaseCommand):
         from apps.members.models import Member
         from apps.savings.models import SavingsAccount
 
-        rows = self._query(
-            "SELECT * FROM ACCOUNT_MASTER WHERE RELATED_TABLE_NAME = 'SB' ORDER BY ACCOUNT_NUMBER"
-        )
+        rows = self._query("SELECT * FROM ACCOUNT_MASTER WHERE RELATED_TABLE_NAME = 'SB' ORDER BY ACCOUNT_NUMBER")
 
         member_cache = {m.member_no: m for m in Member.objects.all()}
         branch = Branch.objects.first()
@@ -465,7 +464,8 @@ class Command(BaseCommand):
             if h.account_code:
                 sb_head_cache[h.account_code] = h
         default_sb_head = ChartOfAccounts.objects.filter(
-            related_table_name='saving', is_active=True,
+            related_table_name='saving',
+            is_active=True,
         ).first()
 
         created = 0
@@ -514,9 +514,14 @@ class Command(BaseCommand):
         rows = self._query('SELECT * FROM DEPOSIT_MASTER ORDER BY ACCOUNT_NUMBER')
         member_cache = {m.member_no: m for m in Member.objects.all()}
         branch = Branch.objects.first()
-        fd_head_cache = {h.account_code: h for h in ChartOfAccounts.objects.filter(
-            related_table_name='fixed', is_active=True,
-        ) if h.account_code}
+        fd_head_cache = {
+            h.account_code: h
+            for h in ChartOfAccounts.objects.filter(
+                related_table_name='fixed',
+                is_active=True,
+            )
+            if h.account_code
+        }
         default_fd_head = ChartOfAccounts.objects.filter(related_table_name='fixed', is_active=True).first()
         rd_head = ChartOfAccounts.objects.filter(related_table_name='recurring', is_active=True).first()
 
@@ -601,11 +606,17 @@ class Command(BaseCommand):
         member_cache = {m.member_no: m for m in Member.objects.all()}
         branch = Branch.objects.first()
 
-        head_cache = {h.account_code: h for h in ChartOfAccounts.objects.filter(
-            related_table_name='loan', is_active=True,
-        ) if h.account_code}
+        head_cache = {
+            h.account_code: h
+            for h in ChartOfAccounts.objects.filter(
+                related_table_name='loan',
+                is_active=True,
+            )
+            if h.account_code
+        }
         default_loan_head = ChartOfAccounts.objects.filter(
-            related_table_name='loan', is_active=True,
+            related_table_name='loan',
+            is_active=True,
         ).first()
         created = 0
 
@@ -808,18 +819,20 @@ class Command(BaseCommand):
             mode_raw = _s(r.get('MODE', 'CASH')).upper().strip()
             mode = 'cash' if 'CASH' in mode_raw else 'transfer' if 'TRANS' in mode_raw else 'cheque'
 
-            batch.append(AccountTransaction(
-                account=account,
-                branch=branch,
-                txn_date=txn_date,
-                value_date=txn_date,
-                txn_type=txn_type,
-                amount=_d(r.get('TR_AMOUNT')),
-                running_balance=_d(r.get('BALANCE')),
-                voucher_no=str(int(r.get('VOUNO', 0) or 0)),
-                payment_mode=mode,
-                created_by=self.admin_user,
-            ))
+            batch.append(
+                AccountTransaction(
+                    account=account,
+                    branch=branch,
+                    txn_date=txn_date,
+                    value_date=txn_date,
+                    txn_type=txn_type,
+                    amount=_d(r.get('TR_AMOUNT')),
+                    running_balance=_d(r.get('BALANCE')),
+                    voucher_no=str(int(r.get('VOUNO', 0) or 0)),
+                    payment_mode=mode,
+                    created_by=self.admin_user,
+                )
+            )
             count += 1
 
             if len(batch) >= 1000:

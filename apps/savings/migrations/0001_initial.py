@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -22,14 +21,50 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('account_no', models.CharField(blank=True, max_length=20, unique=True)),
-                ('account_type', models.CharField(choices=[('savings', 'Savings Account'), ('current', 'Current Account'), ('security', 'Security Deposit'), ('director_security', 'Director Security Deposit')], db_index=True, default='savings', max_length=20)),
-                ('ownership_type', models.CharField(choices=[('personal', 'Personal'), ('joint', 'Joint'), ('society', 'Society')], default='personal', max_length=10)),
-                ('manual_account_no', models.CharField(blank=True, help_text='Legacy manual account number', max_length=20)),
+                (
+                    'account_type',
+                    models.CharField(
+                        choices=[
+                            ('savings', 'Savings Account'),
+                            ('current', 'Current Account'),
+                            ('security', 'Security Deposit'),
+                            ('director_security', 'Director Security Deposit'),
+                        ],
+                        db_index=True,
+                        default='savings',
+                        max_length=20,
+                    ),
+                ),
+                (
+                    'ownership_type',
+                    models.CharField(
+                        choices=[('personal', 'Personal'), ('joint', 'Joint'), ('society', 'Society')],
+                        default='personal',
+                        max_length=10,
+                    ),
+                ),
+                (
+                    'manual_account_no',
+                    models.CharField(blank=True, help_text='Legacy manual account number', max_length=20),
+                ),
                 ('ledger_number', models.PositiveBigIntegerField(blank=True, null=True)),
                 ('folio_number', models.CharField(blank=True, max_length=10)),
                 ('opening_date', models.DateField()),
                 ('closing_date', models.DateField(blank=True, null=True)),
-                ('status', models.CharField(choices=[('active', 'Active'), ('dormant', 'Dormant'), ('closed', 'Closed'), ('frozen', 'Frozen')], db_index=True, default='active', max_length=10)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('active', 'Active'),
+                            ('dormant', 'Dormant'),
+                            ('closed', 'Closed'),
+                            ('frozen', 'Frozen'),
+                        ],
+                        db_index=True,
+                        default='active',
+                        max_length=10,
+                    ),
+                ),
                 ('current_balance', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('overdue_balance', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('interest_charged', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
@@ -40,18 +75,64 @@ class Migration(migrations.Migration):
                 ('last_interest_calculated_date', models.DateField(blank=True, null=True)),
                 ('last_interest_posted_date', models.DateField(blank=True, null=True)),
                 ('minimum_balance', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
-                ('interest_posting_frequency', models.CharField(choices=[('monthly', 'Monthly'), ('quarterly', 'Quarterly'), ('yearly', 'Yearly')], default='yearly', max_length=10)),
-                ('signature_required', models.PositiveIntegerField(default=1, help_text='Number of signatures required to operate')),
+                (
+                    'interest_posting_frequency',
+                    models.CharField(
+                        choices=[('monthly', 'Monthly'), ('quarterly', 'Quarterly'), ('yearly', 'Yearly')],
+                        default='yearly',
+                        max_length=10,
+                    ),
+                ),
+                (
+                    'signature_required',
+                    models.PositiveIntegerField(default=1, help_text='Number of signatures required to operate'),
+                ),
                 ('sign', models.IntegerField(default=0, help_text='1=debit nature, -1=credit nature, 0=default')),
                 ('meeting_no', models.CharField(blank=True, help_text='Board Meeting Number', max_length=20)),
                 ('meeting_date', models.DateField(blank=True, help_text='Board Meeting Date', null=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='savings_accounts_created', to=settings.AUTH_USER_MODEL)),
-                ('gl_head', models.ForeignKey(blank=True, help_text='GL head this account belongs to', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='savings_accounts', to='accounting.chartofaccounts')),
-                ('introducer', models.ForeignKey(blank=True, help_text='Existing member who introduced this account', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='introduced_savings', to='members.member')),
-                ('member', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='savings_accounts', to='members.member')),
+                (
+                    'created_by',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='savings_accounts_created',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+                (
+                    'gl_head',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='GL head this account belongs to',
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='savings_accounts',
+                        to='accounting.chartofaccounts',
+                    ),
+                ),
+                (
+                    'introducer',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='Existing member who introduced this account',
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='introduced_savings',
+                        to='members.member',
+                    ),
+                ),
+                (
+                    'member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='savings_accounts',
+                        to='members.member',
+                    ),
+                ),
             ],
             options={
                 'ordering': ['account_no'],
@@ -63,24 +144,75 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('txn_date', models.DateField(db_index=True)),
                 ('value_date', models.DateField()),
-                ('txn_type', models.CharField(choices=[('deposit', 'Deposit'), ('withdrawal', 'Withdrawal'), ('interest_credit', 'Interest Credit'), ('charge', 'Charge'), ('reversal', 'Reversal'), ('transfer', 'Transfer')], max_length=20)),
+                (
+                    'txn_type',
+                    models.CharField(
+                        choices=[
+                            ('deposit', 'Deposit'),
+                            ('withdrawal', 'Withdrawal'),
+                            ('interest_credit', 'Interest Credit'),
+                            ('charge', 'Charge'),
+                            ('reversal', 'Reversal'),
+                            ('transfer', 'Transfer'),
+                        ],
+                        max_length=20,
+                    ),
+                ),
                 ('amount', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('running_balance', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('narration', models.CharField(blank=True, max_length=300)),
                 ('voucher_no', models.CharField(blank=True, max_length=30)),
                 ('receipt_no', models.CharField(blank=True, max_length=30)),
-                ('payment_mode', models.CharField(choices=[('cash', 'Cash'), ('cheque', 'Cheque'), ('transfer', 'Transfer'), ('upi', 'UPI')], default='cash', max_length=10)),
+                (
+                    'payment_mode',
+                    models.CharField(
+                        choices=[('cash', 'Cash'), ('cheque', 'Cheque'), ('transfer', 'Transfer'), ('upi', 'UPI')],
+                        default='cash',
+                        max_length=10,
+                    ),
+                ),
                 ('cheque_no', models.CharField(blank=True, db_index=True, max_length=20)),
                 ('cheque_date', models.DateField(blank=True, null=True)),
                 ('bank_name', models.CharField(blank=True, max_length=100)),
                 ('is_reversed', models.BooleanField(default=False)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('approved_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='approved_savings_txns', to=settings.AUTH_USER_MODEL)),
+                (
+                    'approved_by',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='approved_savings_txns',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='savings_txns', to=settings.AUTH_USER_MODEL)),
-                ('reversal_of', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='savings.accounttransaction')),
-                ('account', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='transactions', to='savings.savingsaccount')),
+                (
+                    'created_by',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='savings_txns',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+                (
+                    'reversal_of',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        to='savings.accounttransaction',
+                    ),
+                ),
+                (
+                    'account',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='transactions',
+                        to='savings.savingsaccount',
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-txn_date', '-created_at'],

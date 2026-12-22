@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -28,8 +27,23 @@ class Migration(migrations.Migration):
                 ('max_amount', models.DecimalField(decimal_places=2, max_digits=15)),
                 ('min_tenure_days', models.IntegerField()),
                 ('max_tenure_days', models.IntegerField()),
-                ('interest_rates', models.JSONField(default=list, help_text='[{min_days, max_days, rate, senior_rate}]')),
-                ('compounding', models.CharField(choices=[('quarterly', 'Quarterly'), ('half_yearly', 'Half Yearly'), ('yearly', 'Yearly'), ('cumulative', 'Cumulative')], default='quarterly', max_length=20)),
+                (
+                    'interest_rates',
+                    models.JSONField(default=list, help_text='[{min_days, max_days, rate, senior_rate}]'),
+                ),
+                (
+                    'compounding',
+                    models.CharField(
+                        choices=[
+                            ('quarterly', 'Quarterly'),
+                            ('half_yearly', 'Half Yearly'),
+                            ('yearly', 'Yearly'),
+                            ('cumulative', 'Cumulative'),
+                        ],
+                        default='quarterly',
+                        max_length=20,
+                    ),
+                ),
                 ('premature_penalty_percent', models.DecimalField(decimal_places=2, default=1, max_digits=5)),
                 ('is_active', models.BooleanField(default=True)),
             ],
@@ -43,7 +57,10 @@ class Migration(migrations.Migration):
                 ('max_installment', models.DecimalField(decimal_places=2, default=100000, max_digits=15)),
                 ('min_tenure_months', models.IntegerField(default=12)),
                 ('max_tenure_months', models.IntegerField(default=60)),
-                ('interest_rates', models.JSONField(default=list, help_text='[{min_months, max_months, rate, senior_rate}]')),
+                (
+                    'interest_rates',
+                    models.JSONField(default=list, help_text='[{min_months, max_months, rate, senior_rate}]'),
+                ),
                 ('default_penalty_percent', models.DecimalField(decimal_places=2, default=0, max_digits=5)),
                 ('max_defaults_allowed', models.IntegerField(default=3)),
                 ('is_active', models.BooleanField(default=True)),
@@ -68,7 +85,20 @@ class Migration(migrations.Migration):
                 ('last_interest_posted_date', models.DateField(blank=True, null=True)),
                 ('is_auto_renew', models.BooleanField(default=False)),
                 ('compounding_type', models.CharField(default='quarterly', max_length=20)),
-                ('status', models.CharField(choices=[('active', 'Active'), ('matured', 'Matured'), ('prematurely_closed', 'Prematurely Closed'), ('renewed', 'Renewed')], db_index=True, default='active', max_length=20)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('active', 'Active'),
+                            ('matured', 'Matured'),
+                            ('prematurely_closed', 'Prematurely Closed'),
+                            ('renewed', 'Renewed'),
+                        ],
+                        db_index=True,
+                        default='active',
+                        max_length=20,
+                    ),
+                ),
                 ('premature_closure_date', models.DateField(blank=True, null=True)),
                 ('premature_amount', models.DecimalField(blank=True, decimal_places=2, max_digits=15, null=True)),
                 ('premature_penalty_percent', models.DecimalField(decimal_places=2, default=1.0, max_digits=5)),
@@ -77,18 +107,79 @@ class Migration(migrations.Migration):
                 ('certificate_no', models.CharField(blank=True, max_length=50)),
                 ('meeting_no', models.CharField(blank=True, help_text='Board Meeting Number', max_length=20)),
                 ('meeting_date', models.DateField(blank=True, help_text='Board Meeting Date', null=True)),
-                ('loan_against', models.BooleanField(default=False, help_text='Whether this deposit is pledged as collateral for a loan')),
+                (
+                    'loan_against',
+                    models.BooleanField(
+                        default=False, help_text='Whether this deposit is pledged as collateral for a loan'
+                    ),
+                ),
                 ('sign', models.IntegerField(default=0, help_text='1=debit nature, -1=credit nature, 0=default')),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('blocked_by_loan', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='blocked_fds', to='loans.loanaccount')),
+                (
+                    'blocked_by_loan',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='blocked_fds',
+                        to='loans.loanaccount',
+                    ),
+                ),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL)),
-                ('fd_product', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='deposits.fdproduct')),
-                ('gl_head', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='fixed_deposits', to='accounting.chartofaccounts')),
-                ('introducer', models.ForeignKey(blank=True, help_text='Existing member who introduced this account', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='introduced_fds', to='members.member')),
-                ('linked_savings_account', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='savings.savingsaccount')),
-                ('member', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='fixed_deposits', to='members.member')),
-                ('transfer_to_account', models.ForeignKey(blank=True, help_text='Savings account for maturity credit', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='fd_transfer_target', to='savings.savingsaccount')),
+                (
+                    'created_by',
+                    models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
+                ),
+                (
+                    'fd_product',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='deposits.fdproduct'
+                    ),
+                ),
+                (
+                    'gl_head',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='fixed_deposits',
+                        to='accounting.chartofaccounts',
+                    ),
+                ),
+                (
+                    'introducer',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='Existing member who introduced this account',
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='introduced_fds',
+                        to='members.member',
+                    ),
+                ),
+                (
+                    'linked_savings_account',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='savings.savingsaccount'
+                    ),
+                ),
+                (
+                    'member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT, related_name='fixed_deposits', to='members.member'
+                    ),
+                ),
+                (
+                    'transfer_to_account',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='Savings account for maturity credit',
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='fd_transfer_target',
+                        to='savings.savingsaccount',
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-start_date'],
@@ -107,24 +198,98 @@ class Migration(migrations.Migration):
                 ('maturity_date', models.DateField(db_index=True)),
                 ('tenure_months', models.IntegerField()),
                 ('maturity_amount', models.DecimalField(decimal_places=2, max_digits=15)),
-                ('status', models.CharField(choices=[('active', 'Active'), ('matured', 'Matured'), ('defaulted', 'Defaulted'), ('closed', 'Closed')], db_index=True, default='active', max_length=10)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('active', 'Active'),
+                            ('matured', 'Matured'),
+                            ('defaulted', 'Defaulted'),
+                            ('closed', 'Closed'),
+                        ],
+                        db_index=True,
+                        default='active',
+                        max_length=10,
+                    ),
+                ),
                 ('default_count', models.IntegerField(default=0)),
                 ('max_defaults_allowed', models.IntegerField(default=3)),
                 ('meeting_no', models.CharField(blank=True, help_text='Board Meeting Number', max_length=20)),
                 ('meeting_date', models.DateField(blank=True, help_text='Board Meeting Date', null=True)),
-                ('locking_period_months', models.IntegerField(default=0, help_text='Lock-in period in months (0=no lock)')),
-                ('interest_posting_frequency', models.CharField(choices=[('semi_annual', 'Semi-Annual (6 months)')], default='semi_annual', max_length=15)),
-                ('loan_against', models.BooleanField(default=False, help_text='Whether this deposit is pledged as collateral for a loan')),
+                (
+                    'locking_period_months',
+                    models.IntegerField(default=0, help_text='Lock-in period in months (0=no lock)'),
+                ),
+                (
+                    'interest_posting_frequency',
+                    models.CharField(
+                        choices=[('semi_annual', 'Semi-Annual (6 months)')], default='semi_annual', max_length=15
+                    ),
+                ),
+                (
+                    'loan_against',
+                    models.BooleanField(
+                        default=False, help_text='Whether this deposit is pledged as collateral for a loan'
+                    ),
+                ),
                 ('sign', models.IntegerField(default=0, help_text='1=debit nature, -1=credit nature, 0=default')),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('blocked_by_loan', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='blocked_rds', to='loans.loanaccount')),
+                (
+                    'blocked_by_loan',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='blocked_rds',
+                        to='loans.loanaccount',
+                    ),
+                ),
                 ('branch', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('created_by', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL)),
-                ('gl_head', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='recurring_deposits', to='accounting.chartofaccounts')),
-                ('introducer', models.ForeignKey(blank=True, help_text='Existing member who introduced this account', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='introduced_rds', to='members.member')),
-                ('linked_savings_account', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='savings.savingsaccount')),
-                ('member', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='recurring_deposits', to='members.member')),
-                ('rd_product', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='deposits.rdproduct')),
+                (
+                    'created_by',
+                    models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
+                ),
+                (
+                    'gl_head',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='recurring_deposits',
+                        to='accounting.chartofaccounts',
+                    ),
+                ),
+                (
+                    'introducer',
+                    models.ForeignKey(
+                        blank=True,
+                        help_text='Existing member who introduced this account',
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='introduced_rds',
+                        to='members.member',
+                    ),
+                ),
+                (
+                    'linked_savings_account',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='savings.savingsaccount'
+                    ),
+                ),
+                (
+                    'member',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name='recurring_deposits',
+                        to='members.member',
+                    ),
+                ),
+                (
+                    'rd_product',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='deposits.rdproduct'
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-start_date'],
@@ -140,9 +305,34 @@ class Migration(migrations.Migration):
                 ('paid_amount', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
                 ('paid_date', models.DateField(blank=True, null=True)),
                 ('penalty', models.DecimalField(decimal_places=2, default=0, max_digits=15)),
-                ('status', models.CharField(choices=[('pending', 'Pending'), ('paid', 'Paid'), ('overdue', 'Overdue'), ('defaulted', 'Defaulted')], db_index=True, default='pending', max_length=10)),
-                ('branch', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='branches.branch')),
-                ('rd', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='installments', to='deposits.recurringdeposit')),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('pending', 'Pending'),
+                            ('paid', 'Paid'),
+                            ('overdue', 'Overdue'),
+                            ('defaulted', 'Defaulted'),
+                        ],
+                        db_index=True,
+                        default='pending',
+                        max_length=10,
+                    ),
+                ),
+                (
+                    'branch',
+                    models.ForeignKey(
+                        blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='branches.branch'
+                    ),
+                ),
+                (
+                    'rd',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name='installments',
+                        to='deposits.recurringdeposit',
+                    ),
+                ),
             ],
             options={
                 'ordering': ['due_date'],

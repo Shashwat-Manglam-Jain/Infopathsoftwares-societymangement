@@ -82,29 +82,35 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
 
     def _cleanup():
         if docker:
-            subprocess.run([docker, 'stop', container_name],
-                           capture_output=True, timeout=30)
-            subprocess.run([docker, 'rm', '-f', container_name],
-                           capture_output=True, timeout=30)
+            subprocess.run([docker, 'stop', container_name], capture_output=True, timeout=30)
+            subprocess.run([docker, 'rm', '-f', container_name], capture_output=True, timeout=30)
         if os.path.exists(bak_file_path):
             os.remove(bak_file_path)
 
     try:
         if not docker:
-            raise RuntimeError(
-                'Docker/Podman not found. Install Docker to use .bak import.'
-            )
+            raise RuntimeError('Docker/Podman not found. Install Docker to use .bak import.')
 
         # --- Step 1: Start SQL Server container ---
         _update('DOCKER_START', 'Starting SQL Server container...')
         result = subprocess.run(
-            [docker, 'run', '-d',
-             '--name', container_name,
-             '-e', 'ACCEPT_EULA=Y',
-             '-e', f'MSSQL_SA_PASSWORD={SA_PASSWORD}',
-             '-p', f'{port}:1433',
-             MSSQL_IMAGE],
-            capture_output=True, text=True, timeout=60,
+            [
+                docker,
+                'run',
+                '-d',
+                '--name',
+                container_name,
+                '-e',
+                'ACCEPT_EULA=Y',
+                '-e',
+                f'MSSQL_SA_PASSWORD={SA_PASSWORD}',
+                '-p',
+                f'{port}:1433',
+                MSSQL_IMAGE,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
         if result.returncode != 0:
             raise RuntimeError(f'Failed to start container: {result.stderr.strip()}')
@@ -112,12 +118,16 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         # --- Step 2: Wait for SQL Server to be ready ---
         _update('DOCKER_WAIT', 'Waiting for SQL Server to start (up to 60s)...')
         import pymssql
+
         ready = False
         for _attempt in range(30):
             try:
                 test_conn = pymssql.connect(
-                    server='localhost', port=port, user='sa',
-                    password=SA_PASSWORD, database='master',
+                    server='localhost',
+                    port=port,
+                    user='sa',
+                    password=SA_PASSWORD,
+                    database='master',
                     login_timeout=5,
                 )
                 test_conn.close()
@@ -132,14 +142,15 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         # --- Step 3: Copy .bak file into container ---
         _update('COPYING', 'Copying backup file to SQL Server...')
         subprocess.run(
-            [docker, 'exec', container_name,
-             'mkdir', '-p', '/var/opt/mssql/backup'],
-            capture_output=True, timeout=10,
+            [docker, 'exec', container_name, 'mkdir', '-p', '/var/opt/mssql/backup'],
+            capture_output=True,
+            timeout=10,
         )
         cp_result = subprocess.run(
-            [docker, 'cp', bak_file_path,
-             f'{container_name}:/var/opt/mssql/backup/society.bak'],
-            capture_output=True, text=True, timeout=300,
+            [docker, 'cp', bak_file_path, f'{container_name}:/var/opt/mssql/backup/society.bak'],
+            capture_output=True,
+            text=True,
+            timeout=300,
         )
         if cp_result.returncode != 0:
             raise RuntimeError(f'Failed to copy backup: {cp_result.stderr.strip()}')
@@ -147,16 +158,17 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         # --- Step 4: Get logical file names from .bak ---
         _update('RESTORING', 'Reading backup file structure...')
         conn = pymssql.connect(
-            server='localhost', port=port, user='sa',
-            password=SA_PASSWORD, database='master',
+            server='localhost',
+            port=port,
+            user='sa',
+            password=SA_PASSWORD,
+            database='master',
             login_timeout=10,
         )
         conn.autocommit(True)
         cursor = conn.cursor(as_dict=True)
 
-        cursor.execute(
-            "RESTORE FILELISTONLY FROM DISK = '/var/opt/mssql/backup/society.bak'"
-        )
+        cursor.execute("RESTORE FILELISTONLY FROM DISK = '/var/opt/mssql/backup/society.bak'")
         files = cursor.fetchall()
 
         move_clauses = []
@@ -164,17 +176,11 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
             logical = f['LogicalName']
             ftype = f['Type']
             if ftype == 'D':
-                move_clauses.append(
-                    f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}.mdf'"
-                )
+                move_clauses.append(f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}.mdf'")
             elif ftype == 'L':
-                move_clauses.append(
-                    f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}_log.ldf'"
-                )
+                move_clauses.append(f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}_log.ldf'")
             elif ftype == 'F':
-                move_clauses.append(
-                    f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}_ft'"
-                )
+                move_clauses.append(f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}_ft'")
 
         if not move_clauses:
             raise RuntimeError('Could not read backup file structure.')
@@ -183,9 +189,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         _update('RESTORING', 'Restoring database from backup (this may take a few minutes)...')
         move_sql = ', '.join(move_clauses)
         restore_sql = (
-            f"RESTORE DATABASE [{DB_NAME}] "
-            f"FROM DISK = '/var/opt/mssql/backup/society.bak' "
-            f"WITH {move_sql}, REPLACE"
+            f"RESTORE DATABASE [{DB_NAME}] FROM DISK = '/var/opt/mssql/backup/society.bak' WITH {move_sql}, REPLACE"
         )
         cursor.execute(restore_sql)
 
@@ -220,8 +224,11 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         cmd.stderr = out
 
         mssql_conn = pymssql.connect(
-            server='localhost', port=port, user='sa',
-            password=SA_PASSWORD, database=DB_NAME,
+            server='localhost',
+            port=port,
+            user='sa',
+            password=SA_PASSWORD,
+            database=DB_NAME,
             login_timeout=10,
         )
         cmd.mssql = mssql_conn
@@ -229,19 +236,21 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         with schema_context(schema_name):
             cmd._ensure_admin_user()
             from django.contrib.auth import get_user_model
-            cmd.admin_user = get_user_model().objects.filter(
-                is_superuser=True,
-            ).first()
+
+            cmd.admin_user = (
+                get_user_model()
+                .objects.filter(
+                    is_superuser=True,
+                )
+                .first()
+            )
             cmd._import_all(progress_cb=on_import_progress)
 
         mssql_conn.close()
 
         output = out.getvalue()
         lines = [line.strip() for line in output.split('\n') if line.strip()]
-        import_lines = [
-            ln for ln in lines
-            if ln.startswith(('Imported', 'Updated', 'Created'))
-        ]
+        import_lines = [ln for ln in lines if ln.startswith(('Imported', 'Updated', 'Created'))]
 
         # --- Done ---
         _update(
@@ -292,8 +301,7 @@ def data_import(request):
         if not docker:
             messages.error(
                 request,
-                _('Docker or Podman is not installed on this server. '
-                  'Please install Docker to use database import.'),
+                _('Docker or Podman is not installed on this server. Please install Docker to use database import.'),
             )
             return redirect('core:data_import')
 
@@ -321,6 +329,7 @@ def data_import(request):
         thread.start()
 
         from django.urls import reverse
+
         request.session['active_import_task'] = task_id
         redirect_url = f'{reverse("core:data_import")}?task_id={task_id}'
 
