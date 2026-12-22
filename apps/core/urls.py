@@ -7,6 +7,7 @@ app_name = 'core'
 urlpatterns = [
     path('data-import/', views.data_import, name='data_import'),
     path('data-import/status/<str:task_id>/', views.import_status, name='import_status'),
+    path('data-transfer-export/', views.data_transfer_export, name='data_transfer_export'),
     path('data-export/', views.data_export, name='data_export'),
     path('data-export/status/<str:task_id>/', views.export_status, name='export_status'),
     path('data-export/download/<str:task_id>/', views.export_download, name='export_download'),

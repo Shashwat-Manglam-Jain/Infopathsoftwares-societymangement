@@ -153,9 +153,9 @@
             <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
                 <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
                     <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
-                    {% trans "SQL Server Backup Import" %}
+                    {% trans "Data Import" %}
                 </h3>
-                <p class="text-xs text-gray-500 mt-0.5">{% trans "Upload a .bak file from your legacy software. The system will automatically start SQL Server, restore the backup, import all data, and clean up." %}</p>
+                <p class="text-xs text-gray-500 mt-0.5">{% trans "Upload a .bak file (SQL Server backup, requires Docker) or a .json transfer file (exported from another InfoSociety setup, no Docker needed)." %}</p>
             </div>
 
             <!-- Upload progress overlay -->
@@ -211,8 +211,8 @@
                                     <svg class="h-12 w-12 mx-auto mb-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
                                     </svg>
-                                    <p class="text-sm font-medium text-gray-700">{% trans "Drop SQL Server backup file here or click to browse" %}</p>
-                                    <p class="text-xs text-gray-400 mt-1">{% trans "SQL Server backup files (e.g. new_backup, SocietyBACKUP.bak) up to 2 GB" %}</p>
+                                    <p class="text-sm font-medium text-gray-700">{% trans "Drop backup file here or click to browse" %}</p>
+                                    <p class="text-xs text-gray-400 mt-1">{% trans ".bak (SQL Server backup) or .json (transfer file) — up to 2 GB" %}</p>
                                 </div>
                             </template>
 
@@ -234,7 +234,7 @@
                         <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
                             <p class="text-xs text-blue-800">
                                 <strong>{% trans "How it works:" %}</strong>
-                                {% trans "Upload → SQL Server starts automatically → Database restored → All data imported (GL heads, members, accounts, loans, deposits, agents, pigmy, cashbook, balance sheet) → SQL Server stopped and removed." %}
+                                {% trans ".bak files: Upload → Docker starts SQL Server → restore → import → cleanup. .json files: direct import, no Docker needed." %}
                             </p>
                         </div>
                     </div>
@@ -242,7 +242,7 @@
                     <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl flex items-center justify-between">
                         <div class="text-xs text-gray-400 flex items-center gap-1.5">
                             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            {% trans "Requires Docker installed on this server" %}
+                            {% trans ".bak requires Docker — .json works without Docker" %}
                         </div>
                         <div class="flex items-center gap-3">
                             <a href="{% url 'dashboard:index' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Cancel" %}</a>
@@ -261,6 +261,24 @@
     </div>
 
     {% endif %}
+
+    <!-- Transfer Export Section -->
+    <div class="mt-6 bg-white rounded-xl shadow-sm border border-gray-200">
+        <div class="px-5 py-3 border-b border-gray-200 bg-gray-50/50 rounded-t-xl">
+            <h3 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                <svg class="h-4 w-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                {% trans "Export for Transfer" %}
+            </h3>
+            <p class="text-xs text-gray-500 mt-0.5">{% trans "Download all society data as a .json file. Upload this on another server to transfer data without needing Docker." %}</p>
+        </div>
+        <div class="px-5 py-4 flex items-center justify-between">
+            <p class="text-xs text-gray-500">{% trans "Includes: GL heads, members, savings, FD, RD, loans, agents, pigmy, transactions, cashbook" %}</p>
+            <a href="{% url 'core:data_transfer_export' %}" class="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 shadow-sm flex items-center gap-2">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+                {% trans "Download .json" %}
+            </a>
+        </div>
+    </div>
 
 </div>
 

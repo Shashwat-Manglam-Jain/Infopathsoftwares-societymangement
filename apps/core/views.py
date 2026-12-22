@@ -295,6 +295,157 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         connection.close()
 
 
+_JSON_MODELS = [
+    ('branches.Branch', 'branches'),
+    ('accounting.ChartOfAccounts', 'gl_heads'),
+    ('accounting.InterestMaster', 'interest_rates'),
+    ('members.Member', 'members'),
+    ('shares.ShareHolding', 'shares'),
+    ('savings.SavingsAccount', 'savings'),
+    ('deposits.FixedDeposit', 'fixed_deposits'),
+    ('deposits.RecurringDeposit', 'recurring_deposits'),
+    ('loans.LoanAccount', 'loans'),
+    ('agents.Agent', 'agents'),
+    ('agents.PigmmyAccount', 'pigmy_accounts'),
+    ('savings.AccountTransaction', 'transactions'),
+    ('accounting.JournalEntry', 'journal_entries'),
+    ('accounting.JournalLine', 'journal_lines'),
+    ('accounting.CashbookMaster', 'cashbook'),
+]
+
+
+def _run_json_import_thread(task_id, json_path, schema_name):
+    """Import data from a JSON transfer file (no Docker needed)."""
+    import json
+
+    from django.db import connection, transaction
+    from django_tenants.utils import schema_context
+
+    cache_key = f'import_progress_{task_id}'
+
+    def _update(state, detail, **extra):
+        cache.set(cache_key, {**extra, 'state': state, 'detail': detail}, IMPORT_CACHE_TTL)
+
+    try:
+        _update('IMPORTING', 'Reading JSON file...')
+        with open(json_path) as f:
+            data = json.load(f)
+
+        if not isinstance(data, dict) or 'version' not in data:
+            raise RuntimeError('Invalid transfer file. Use a file exported from InfoSociety.')
+
+        tables = [(key, key.replace('_', ' ').title()) for _model, key in _JSON_MODELS if key in data]
+        total = len(tables)
+        if not total:
+            raise RuntimeError('No importable data found in the JSON file.')
+
+        from django.apps import apps
+
+        model_map = {}
+        for model_path, key in _JSON_MODELS:
+            app, model_name = model_path.rsplit('.', 1)
+            try:
+                model_map[key] = apps.get_model(app, model_name)
+            except LookupError:
+                pass
+
+        with schema_context(schema_name):
+            from django.contrib.auth import get_user_model
+
+            user_model = get_user_model()
+            if not user_model.objects.filter(is_superuser=True).exists():
+                admin = user_model.objects.create_superuser(username='admin', password='admin123')
+                admin.role = 'admin'
+                admin.save(update_fields=['role'])
+
+            with transaction.atomic():
+                for i, (key, label) in enumerate(tables):
+                    pct = int((i / total) * 100)
+                    _update('IMPORTING', f'Importing {label}... ({i + 1}/{total})', percent=pct, step=label)
+                    model_cls = model_map.get(key)
+                    if not model_cls:
+                        continue
+                    rows = data[key]
+                    count = 0
+                    for row in rows:
+                        row.pop('id', None)
+                        fk_fields = {}
+                        for field in model_cls._meta.get_fields():
+                            if hasattr(field, 'remote_field') and field.remote_field and field.name in row:
+                                val = row.pop(field.name)
+                                if val is not None:
+                                    fk_fields[f'{field.name}_id'] = val
+                        valid_fields = {f.name for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
+                        valid_fields |= {
+                            f'{f.name}_id'
+                            for f in model_cls._meta.get_fields()
+                            if hasattr(f, 'remote_field') and f.remote_field
+                        }
+                        clean_row = {k: v for k, v in {**row, **fk_fields}.items() if k in valid_fields}
+                        try:
+                            lookup = {}
+                            if 'account_code' in clean_row and key == 'gl_heads':
+                                lookup = {'account_code': clean_row.pop('account_code')}
+                            elif 'member_no' in clean_row and key == 'members':
+                                lookup = {'member_no': clean_row.pop('member_no')}
+                            elif 'branch_code' in clean_row and key == 'branches':
+                                lookup = {'branch_code': clean_row.pop('branch_code')}
+
+                            if lookup:
+                                model_cls.objects.update_or_create(defaults=clean_row, **lookup)
+                            else:
+                                model_cls.objects.create(**clean_row)
+                            count += 1
+                        except Exception as e:
+                            logger.warning('JSON import skip %s row: %s', key, e)
+                    logger.info('Imported %d %s rows', count, key)
+
+        _update('DONE', 'Import completed successfully.', summary=f'{total} categories imported.', percent=100)
+
+    except Exception as exc:
+        logger.exception('JSON import failed')
+        _update('FAILED', f'Import failed: {exc}')
+    finally:
+        if os.path.exists(json_path):
+            os.remove(json_path)
+        connection.close()
+
+
+@admin_required
+def data_transfer_export(request):
+    """Export all society data as a JSON file for transfer to another server."""
+    import json
+
+    from django.apps import apps
+    from django.core.serializers.json import DjangoJSONEncoder
+
+    result = {'version': 1, 'exported_at': str(time.time())}
+    for model_path, key in _JSON_MODELS:
+        app, model_name = model_path.rsplit('.', 1)
+        try:
+            model_cls = apps.get_model(app, model_name)
+        except LookupError:
+            continue
+        rows = []
+        for obj in model_cls.objects.all():
+            row = {}
+            for field in obj._meta.get_fields():
+                if not hasattr(field, 'column'):
+                    continue
+                val = getattr(obj, field.attname, None)
+                row[field.attname if field.attname != field.name + '_id' else field.name] = val
+            rows.append(row)
+        result[key] = rows
+
+    response = HttpResponse(
+        json.dumps(result, cls=DjangoJSONEncoder, ensure_ascii=False),
+        content_type='application/json',
+    )
+    society_name = str(request.tenant).replace(' ', '_')
+    response['Content-Disposition'] = f'attachment; filename="{society_name}_transfer.json"'
+    return response
+
+
 @admin_required
 def data_import(request):
     task_id = request.GET.get('task_id')
@@ -308,7 +459,7 @@ def data_import(request):
     if request.method == 'POST':
         bak_file = request.FILES.get('bak_file')
         if not bak_file:
-            messages.error(request, _('Please select a .bak backup file.'))
+            messages.error(request, _('Please select a backup file.'))
             return redirect('core:data_import')
 
         name_lower = bak_file.name.lower()
@@ -316,24 +467,18 @@ def data_import(request):
         if name_lower.endswith(blocked_ext):
             messages.error(
                 request,
-                _('Please upload the SQL Server backup file directly, not an archive or spreadsheet.'),
+                _('Please upload a .bak (SQL Server) or .json (transfer) file.'),
             )
             return redirect('core:data_import')
 
-        docker = _docker_cmd()
-        if not docker:
-            messages.error(
-                request,
-                _('Docker or Podman is not installed on this server. Please install Docker to use database import.'),
-            )
-            return redirect('core:data_import')
-
+        is_json = name_lower.endswith('.json')
         task_id = uuid.uuid4().hex
         import_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
         os.makedirs(import_dir, exist_ok=True)
-        bak_path = os.path.join(import_dir, f'{task_id}.bak')
+        ext = '.json' if is_json else '.bak'
+        file_path = os.path.join(import_dir, f'{task_id}{ext}')
 
-        with open(bak_path, 'wb') as dest:
+        with open(file_path, 'wb') as dest:
             for chunk in bak_file.chunks():
                 dest.write(chunk)
 
@@ -344,9 +489,22 @@ def data_import(request):
             IMPORT_CACHE_TTL,
         )
 
+        if is_json:
+            target = _run_json_import_thread
+        else:
+            docker = _docker_cmd()
+            if not docker:
+                os.remove(file_path)
+                messages.error(
+                    request,
+                    _('Docker is not installed. Use a .json transfer file instead (export from local setup).'),
+                )
+                return redirect('core:data_import')
+            target = _run_bak_import_thread
+
         thread = threading.Thread(
-            target=_run_bak_import_thread,
-            args=(task_id, bak_path, schema_name),
+            target=target,
+            args=(task_id, file_path, schema_name),
             daemon=True,
         )
         thread.start()
