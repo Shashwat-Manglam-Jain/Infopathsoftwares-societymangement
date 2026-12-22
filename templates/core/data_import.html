@@ -12,12 +12,12 @@
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
         <div class="text-center mb-6">
             <div class="w-16 h-16 bg-primary-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                <svg class="h-8 w-8 text-primary-600 animate-spin" x-show="state !== 'DONE' && state !== 'FAILED'" fill="none" viewBox="0 0 24 24">
+                <svg class="h-8 w-8 text-primary-600 animate-spin" x-show="state !== 'DONE' && state !== 'FAILED' && state !== 'UNKNOWN'" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                 </svg>
                 <svg class="h-8 w-8 text-green-600" x-show="state === 'DONE'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <svg class="h-8 w-8 text-red-600" x-show="state === 'FAILED'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <svg class="h-8 w-8 text-red-600" x-show="state === 'FAILED' || state === 'UNKNOWN'" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
             <h2 class="text-lg font-bold text-gray-900" x-text="stateLabel"></h2>
             <p class="text-sm text-gray-500 mt-1" x-text="detail"></p>
@@ -137,7 +137,7 @@
         </template>
 
         <!-- Error -->
-        <template x-if="state === 'FAILED'">
+        <template x-if="state === 'FAILED' || state === 'UNKNOWN'">
             <div class="mt-4 text-center">
                 <a href="{% url 'core:data_import' %}" class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700">{% trans "Try Again" %}</a>
             </div>
@@ -420,9 +420,11 @@ function importApp() {
                             this.stateLabel = '{% trans "Import Complete" %}';
                             this.summary = data.summary || '';
                             this.output = data.output || [];
-                        } else if (data.state === 'FAILED') {
+                        } else if (data.state === 'FAILED' || data.state === 'UNKNOWN') {
                             clearInterval(this.elapsedTimer);
-                            this.stateLabel = '{% trans "Import Failed" %}';
+                            this.stateLabel = data.state === 'UNKNOWN'
+                                ? '{% trans "Import Status Lost" %}'
+                                : '{% trans "Import Failed" %}';
                         } else {
                             this.stateLabel = data.detail || '{% trans "Working..." %}';
                             this.pollTimer = setTimeout(poll, 2000);

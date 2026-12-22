@@ -351,7 +351,9 @@ def import_status(request, task_id):
     progress = cache.get(cache_key)
     if progress:
         return JsonResponse(progress)
-    return JsonResponse({'state': 'DONE', 'detail': 'Task completed.', 'summary': ''})
+    return JsonResponse(
+        {'state': 'UNKNOWN', 'detail': 'No progress info found — task may have expired or not started.'}
+    )
 
 
 @login_required
