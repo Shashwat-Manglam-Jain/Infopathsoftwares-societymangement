@@ -78,9 +78,13 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
 
     def _update(state, detail, **extra):
         data = {'state': state, 'detail': detail, **extra}
-        cache.set(cache_key, data, IMPORT_CACHE_TTL)
+        try:
+            cache.set(cache_key, data, IMPORT_CACHE_TTL)
+        except Exception:
+            pass
 
     docker_was_stopped = False
+    mssql_data_dir = os.path.join(os.path.dirname(bak_file_path), 'mssql_data')
 
     def _cleanup():
         if docker:
@@ -91,6 +95,8 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
             subprocess.run(['sudo', 'systemctl', 'stop', 'containerd'], capture_output=True, timeout=30)
         if os.path.exists(bak_file_path):
             os.remove(bak_file_path)
+        if os.path.exists(mssql_data_dir):
+            shutil.rmtree(mssql_data_dir, ignore_errors=True)
 
     try:
         if not docker:
@@ -106,6 +112,8 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
 
         # --- Step 1: Start SQL Server container ---
         _update('DOCKER_START', 'Starting SQL Server container...')
+        os.makedirs(mssql_data_dir, exist_ok=True)
+        os.chmod(mssql_data_dir, 0o777)
         result = subprocess.run(
             [
                 docker,
@@ -114,6 +122,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 '--name',
                 container_name,
                 '--memory=2g',
+                '-v', f'{mssql_data_dir}:/var/opt/mssql/data',
                 '-e',
                 'ACCEPT_EULA=Y',
                 '-e',
@@ -324,7 +333,10 @@ def _run_json_import_thread(task_id, json_path, schema_name):
     cache_key = f'import_progress_{task_id}'
 
     def _update(state, detail, **extra):
-        cache.set(cache_key, {**extra, 'state': state, 'detail': detail}, IMPORT_CACHE_TTL)
+        try:
+            cache.set(cache_key, {**extra, 'state': state, 'detail': detail}, IMPORT_CACHE_TTL)
+        except Exception:
+            pass
 
     try:
         _update('IMPORTING', 'Reading JSON file...')
@@ -468,53 +480,65 @@ def data_import(request):
             )
             return redirect('core:data_import')
 
-        is_json = name_lower.endswith('.json')
-        task_id = uuid.uuid4().hex
-        import_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
-        os.makedirs(import_dir, exist_ok=True)
-        ext = '.json' if is_json else '.bak'
-        file_path = os.path.join(import_dir, f'{task_id}{ext}')
+        try:
+            is_json = name_lower.endswith('.json')
+            task_id = uuid.uuid4().hex
+            import_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
+            os.makedirs(import_dir, exist_ok=True)
+            ext = '.json' if is_json else '.bak'
+            file_path = os.path.join(import_dir, f'{task_id}{ext}')
 
-        with open(file_path, 'wb') as dest:
-            for chunk in bak_file.chunks():
-                dest.write(chunk)
+            with open(file_path, 'wb') as dest:
+                for chunk in bak_file.chunks():
+                    dest.write(chunk)
 
-        schema_name = request.tenant.schema_name
-        cache.set(
-            f'import_progress_{task_id}',
-            {'state': 'PENDING', 'detail': 'Preparing import...'},
-            IMPORT_CACHE_TTL,
-        )
-
-        if is_json:
-            target = _run_json_import_thread
-        else:
-            docker = _docker_cmd()
-            if not docker:
-                os.remove(file_path)
-                messages.error(
-                    request,
-                    _('Docker is not installed. Use a .json transfer file instead (export from local setup).'),
+            schema_name = request.tenant.schema_name
+            try:
+                cache.set(
+                    f'import_progress_{task_id}',
+                    {'state': 'PENDING', 'detail': 'Preparing import...'},
+                    IMPORT_CACHE_TTL,
                 )
-                return redirect('core:data_import')
-            target = _run_bak_import_thread
+            except Exception:
+                logger.warning('Cache unavailable, import progress will not be tracked')
 
-        thread = threading.Thread(
-            target=target,
-            args=(task_id, file_path, schema_name),
-            daemon=True,
-        )
-        thread.start()
+            if is_json:
+                target = _run_json_import_thread
+            else:
+                docker = _docker_cmd()
+                if not docker:
+                    os.remove(file_path)
+                    messages.error(
+                        request,
+                        _('Docker is not installed. Use a .json transfer file instead (export from local setup).'),
+                    )
+                    return redirect('core:data_import')
+                target = _run_bak_import_thread
 
-        from django.urls import reverse
+            thread = threading.Thread(
+                target=target,
+                args=(task_id, file_path, schema_name),
+                daemon=True,
+            )
+            thread.start()
 
-        request.session['active_import_task'] = task_id
-        redirect_url = f'{reverse("core:data_import")}?task_id={task_id}'
+            from django.urls import reverse
 
-        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-        if is_ajax:
-            return JsonResponse({'redirect': redirect_url, 'task_id': task_id})
-        return redirect(redirect_url)
+            request.session['active_import_task'] = task_id
+            redirect_url = f'{reverse("core:data_import")}?task_id={task_id}'
+
+            is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            if is_ajax:
+                return JsonResponse({'redirect': redirect_url, 'task_id': task_id})
+            return redirect(redirect_url)
+
+        except Exception:
+            logger.exception('Data import upload failed')
+            is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+            if is_ajax:
+                return JsonResponse({'error': 'Upload failed. Check server logs.'}, status=500)
+            messages.error(request, _('Upload failed. Please try again.'))
+            return redirect('core:data_import')
 
     return render(
         request,
@@ -526,7 +550,10 @@ def data_import(request):
 @admin_required
 def import_status(request, task_id):
     cache_key = f'import_progress_{task_id}'
-    progress = cache.get(cache_key)
+    try:
+        progress = cache.get(cache_key)
+    except Exception:
+        progress = None
     if progress:
         return JsonResponse(progress)
     return JsonResponse(
@@ -544,7 +571,10 @@ def active_import_check(request):
         if not task_id:
             continue
 
-        progress = cache.get(f'{cache_prefix}{task_id}')
+        try:
+            progress = cache.get(f'{cache_prefix}{task_id}')
+        except Exception:
+            progress = None
         if not progress:
             del request.session[session_key]
             continue
@@ -583,8 +613,14 @@ def _run_export_in_thread(task_id, selected_sheets, language, filename, schema_n
 
     cache_key = f'export_progress_{task_id}'
 
+    def _cache_set(key, value):
+        try:
+            cache.set(key, value, IMPORT_CACHE_TTL)
+        except Exception:
+            pass
+
     def on_progress(current, total, label):
-        cache.set(
+        _cache_set(
             cache_key,
             {
                 'state': 'PROCESSING',
@@ -592,14 +628,13 @@ def _run_export_in_thread(task_id, selected_sheets, language, filename, schema_n
                 'total': total,
                 'detail': f'Exporting {label}... ({current + 1}/{total})',
             },
-            IMPORT_CACHE_TTL,
         )
 
     try:
         connection.set_schema(schema_name)
         from .export_service import run_export_styled
 
-        cache.set(cache_key, {'state': 'PROCESSING', 'detail': 'Preparing export...'}, IMPORT_CACHE_TTL)
+        _cache_set(cache_key, {'state': 'PROCESSING', 'detail': 'Preparing export...'})
         wb = run_export_styled(language=language, selected_sheets=selected_sheets, progress_cb=on_progress)
 
         export_dir = os.path.join(settings.MEDIA_ROOT, 'exports')
@@ -607,7 +642,7 @@ def _run_export_in_thread(task_id, selected_sheets, language, filename, schema_n
         file_path = os.path.join(export_dir, f'{task_id}.xlsx')
         wb.save(file_path)
 
-        cache.set(
+        _cache_set(
             cache_key,
             {
                 'state': 'DONE',
@@ -615,11 +650,10 @@ def _run_export_in_thread(task_id, selected_sheets, language, filename, schema_n
                 'filename': filename,
                 'summary': f'{len(selected_sheets)} sheets exported',
             },
-            IMPORT_CACHE_TTL,
         )
     except Exception:
         logger.exception('Background export thread failed')
-        cache.set(cache_key, {'state': 'FAILED', 'detail': 'Export failed. Please try again.'}, IMPORT_CACHE_TTL)
+        _cache_set(cache_key, {'state': 'FAILED', 'detail': 'Export failed. Please try again.'})
     finally:
         connection.close()
 
@@ -654,7 +688,10 @@ def data_export(request):
 
         task_id = uuid.uuid4().hex
         schema_name = request.tenant.schema_name
-        cache.set(f'export_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting export...'}, IMPORT_CACHE_TTL)
+        try:
+            cache.set(f'export_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting export...'}, IMPORT_CACHE_TTL)
+        except Exception:
+            logger.warning('Cache unavailable, export progress will not be tracked')
 
         thread = threading.Thread(
             target=_run_export_in_thread,
@@ -681,7 +718,10 @@ def data_export(request):
 @admin_required
 def export_status(request, task_id):
     cache_key = f'export_progress_{task_id}'
-    progress = cache.get(cache_key)
+    try:
+        progress = cache.get(cache_key)
+    except Exception:
+        progress = None
     if progress:
         resp = {k: v for k, v in progress.items() if k != 'file_path'}
         return JsonResponse(resp)
@@ -691,7 +731,10 @@ def export_status(request, task_id):
 @admin_required
 def export_download(request, task_id):
     cache_key = f'export_progress_{task_id}'
-    progress = cache.get(cache_key)
+    try:
+        progress = cache.get(cache_key)
+    except Exception:
+        progress = None
     if not progress or progress.get('state') != 'DONE':
         messages.error(request, _('Export not ready or has expired.'))
         return redirect('core:data_export')
