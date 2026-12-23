@@ -47,7 +47,7 @@ def error_500(request):
 # ---------------------------------------------------------------------------
 
 IMPORT_CACHE_TTL = 3600
-MSSQL_IMAGE = 'mcr.microsoft.com/mssql/server:2022-latest'
+MSSQL_IMAGE = 'mcr.microsoft.com/mssql/server:2019-latest'
 SA_PASSWORD = 'Str0ng!Imp0rt#99'
 CONTAINER_PREFIX = 'infosociety_import_'
 DB_NAME = 'SocietyDB'
@@ -130,6 +130,8 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 f'MSSQL_SA_PASSWORD={SA_PASSWORD}',
                 '-e',
                 'MSSQL_MEMORY_LIMIT_MB=512',
+                '-e',
+                'MSSQL_TRACEFLAG=1800',
                 '-p',
                 f'{port}:1433',
                 MSSQL_IMAGE,
