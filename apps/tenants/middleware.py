@@ -29,10 +29,13 @@ class TenantSetupMiddleware:
         return self.get_response(request)
 
     def _ensure_tenant_setup(self, tenant):
+        from apps.accounting.initial_coa import DEFAULT_CHART_OF_ACCOUNTS, setup_chart_of_accounts
         from apps.accounting.models import ChartOfAccounts
         from apps.branches.models import Branch
 
-        if ChartOfAccounts.objects.exists():
+        existing_codes = set(ChartOfAccounts.objects.values_list('code', flat=True))
+        expected_codes = {item['code'] for item in DEFAULT_CHART_OF_ACCOUNTS}
+        if expected_codes <= existing_codes:
             return
 
         branches = list(Branch.objects.all())
@@ -40,14 +43,12 @@ class TenantSetupMiddleware:
             logger.warning('Tenant %s has no branches — cannot auto-generate COA', tenant.schema_name)
             return
 
-        from apps.accounting.initial_coa import setup_chart_of_accounts
-
         try:
             setup_chart_of_accounts(branches=branches)
             count = ChartOfAccounts.objects.count()
-            logger.info('Auto-generated %d GL heads for tenant %s', count, tenant.schema_name)
+            logger.info('COA heads for tenant %s: %d total', tenant.schema_name, count)
         except Exception:
-            logger.exception('Failed to auto-generate COA for tenant %s', tenant.schema_name)
+            logger.exception('Failed to ensure COA for tenant %s', tenant.schema_name)
 
 
 class SubscriptionMiddleware:

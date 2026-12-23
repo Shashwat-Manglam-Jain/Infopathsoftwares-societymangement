@@ -392,7 +392,7 @@ def _run_json_import_thread(task_id, json_path, schema_name):
 
                     with db_conn.cursor() as cur:
                         cur.execute(
-                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"
+                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"  # nosec B608 — table name from model metadata, not user input
                         )
 
         _update('DONE', 'Import completed successfully.', summary=f'{total} categories imported.', percent=100)

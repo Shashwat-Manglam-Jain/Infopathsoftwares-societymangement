@@ -26,22 +26,24 @@ CUSTOMER_ACCOUNT_TYPES = ('saving', 'current', 'recurring', 'fixed', 'security',
 
 
 def _ensure_coa_exists():
-    """Create default Chart of Accounts if none exist for the current tenant."""
-    if ChartOfAccounts.objects.exists():
-        return
-
+    """Ensure all default Chart of Accounts heads exist for the current tenant."""
     import logging
 
     logger = logging.getLogger(__name__)
     try:
-        from apps.accounting.initial_coa import setup_chart_of_accounts
+        from apps.accounting.initial_coa import DEFAULT_CHART_OF_ACCOUNTS, setup_chart_of_accounts
         from apps.branches.models import Branch
+
+        existing_codes = set(ChartOfAccounts.objects.values_list('code', flat=True))
+        expected_codes = {item['code'] for item in DEFAULT_CHART_OF_ACCOUNTS}
+        if expected_codes <= existing_codes:
+            return
 
         branches = list(Branch.objects.all())
         setup_chart_of_accounts(branches=branches or None)
-        logger.info('Auto-created %d COA heads for tenant', ChartOfAccounts.objects.count())
+        logger.info('COA heads for tenant: %d total', ChartOfAccounts.objects.count())
     except Exception:
-        logger.exception('Failed to auto-create COA heads')
+        logger.exception('Failed to ensure COA heads')
 
 
 _GROUP_ROOT_CODES = {
