@@ -84,7 +84,6 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
             pass
 
     docker_was_stopped = False
-    mssql_data_dir = os.path.join(os.path.dirname(bak_file_path), 'mssql_data')
 
     def _cleanup():
         if docker:
@@ -95,8 +94,6 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
             subprocess.run(['sudo', 'systemctl', 'stop', 'containerd'], capture_output=True, timeout=30)
         if os.path.exists(bak_file_path):
             os.remove(bak_file_path)
-        if os.path.exists(mssql_data_dir):
-            shutil.rmtree(mssql_data_dir, ignore_errors=True)
 
     try:
         if not docker:
@@ -112,8 +109,6 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
 
         # --- Step 1: Start SQL Server container ---
         _update('DOCKER_START', 'Starting SQL Server container...')
-        os.makedirs(mssql_data_dir, exist_ok=True)
-        os.chmod(mssql_data_dir, 0o770)  # nosec B103 — temp dir for SQL Server, cleaned up after import
         result = subprocess.run(
             [
                 docker,
@@ -124,7 +119,6 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 '--memory=2g',
                 '--shm-size=512m',
                 '--privileged',
-                '-v', f'{mssql_data_dir}:/var/opt/mssql/data',
                 '-e',
                 'ACCEPT_EULA=Y',
                 '-e',
