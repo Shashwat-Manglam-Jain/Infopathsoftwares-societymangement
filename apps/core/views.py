@@ -122,6 +122,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 '--name',
                 container_name,
                 '--memory=2g',
+                '--shm-size=512m',
                 '-v', f'{mssql_data_dir}:/var/opt/mssql/data',
                 '-e',
                 'ACCEPT_EULA=Y',
