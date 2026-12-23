@@ -113,7 +113,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         # --- Step 1: Start SQL Server container ---
         _update('DOCKER_START', 'Starting SQL Server container...')
         os.makedirs(mssql_data_dir, exist_ok=True)
-        os.chmod(mssql_data_dir, 0o777)
+        os.chmod(mssql_data_dir, 0o770)  # nosec B103 — temp dir for SQL Server, cleaned up after import
         result = subprocess.run(
             [
                 docker,
@@ -123,6 +123,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 container_name,
                 '--memory=2g',
                 '--shm-size=512m',
+                '--privileged',
                 '-v', f'{mssql_data_dir}:/var/opt/mssql/data',
                 '-e',
                 'ACCEPT_EULA=Y',
@@ -130,8 +131,6 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 f'MSSQL_SA_PASSWORD={SA_PASSWORD}',
                 '-e',
                 'MSSQL_MEMORY_LIMIT_MB=512',
-                '-e',
-                'MSSQL_TRACEFLAG=1800',
                 '-p',
                 f'{port}:1433',
                 MSSQL_IMAGE,
