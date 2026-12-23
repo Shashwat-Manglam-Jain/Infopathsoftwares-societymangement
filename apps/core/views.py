@@ -685,7 +685,9 @@ def data_export(request):
         task_id = uuid.uuid4().hex
         schema_name = request.tenant.schema_name
         try:
-            cache.set(f'export_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting export...'}, IMPORT_CACHE_TTL)
+            cache.set(
+                f'export_progress_{task_id}', {'state': 'PENDING', 'detail': 'Starting export...'}, IMPORT_CACHE_TTL
+            )
         except Exception:
             logger.warning('Cache unavailable, export progress will not be tracked')
 
