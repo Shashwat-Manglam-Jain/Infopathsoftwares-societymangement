@@ -359,6 +359,10 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                 admin.save(update_fields=['role'])
 
             with transaction.atomic():
+                all_models = [model_map[k] for k, _l in tables if k in model_map]
+                for m in reversed(all_models):
+                    m.objects.all().delete()
+
                 for i, (key, label) in enumerate(tables):
                     pct = int((i / total) * 100)
                     _update('IMPORTING', f'Importing {label}... ({i + 1}/{total})', percent=pct, step=label)
@@ -368,37 +372,28 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                     rows = data[key]
                     count = 0
                     for row in rows:
-                        row.pop('id', None)
-                        fk_fields = {}
-                        for field in model_cls._meta.get_fields():
-                            if hasattr(field, 'remote_field') and field.remote_field and field.name in row:
-                                val = row.pop(field.name)
-                                if val is not None:
-                                    fk_fields[f'{field.name}_id'] = val
-                        valid_fields = {f.name for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
-                        valid_fields |= {
-                            f'{f.name}_id'
-                            for f in model_cls._meta.get_fields()
-                            if hasattr(f, 'remote_field') and f.remote_field
+                        valid_cols = {f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
+                        clean_row = {
+                            valid_cols.get(k, k): v
+                            for k, v in row.items()
+                            if valid_cols.get(k, k)
+                            in {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                         }
-                        clean_row = {k: v for k, v in {**row, **fk_fields}.items() if k in valid_fields}
                         try:
-                            lookup = {}
-                            if 'account_code' in clean_row and key == 'gl_heads':
-                                lookup = {'account_code': clean_row.pop('account_code')}
-                            elif 'member_no' in clean_row and key == 'members':
-                                lookup = {'member_no': clean_row.pop('member_no')}
-                            elif 'branch_code' in clean_row and key == 'branches':
-                                lookup = {'branch_code': clean_row.pop('branch_code')}
-
-                            if lookup:
-                                model_cls.objects.update_or_create(defaults=clean_row, **lookup)
-                            else:
-                                model_cls.objects.create(**clean_row)
+                            model_cls.objects.create(**clean_row)
                             count += 1
                         except Exception as e:
                             logger.warning('JSON import skip %s row: %s', key, e)
                     logger.info('Imported %d %s rows', count, key)
+
+                for m in all_models:
+                    table = m._meta.db_table
+                    from django.db import connection as db_conn
+
+                    with db_conn.cursor() as cur:
+                        cur.execute(
+                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"
+                        )
 
         _update('DONE', 'Import completed successfully.', summary=f'{total} categories imported.', percent=100)
 
@@ -433,7 +428,9 @@ def data_transfer_export(request):
                 if not hasattr(field, 'column'):
                     continue
                 val = getattr(obj, field.attname, None)
-                row[field.attname if field.attname != field.name + '_id' else field.name] = val
+                if hasattr(val, 'name'):
+                    val = val.name if val else None
+                row[field.attname] = val
             rows.append(row)
         result[key] = rows
 
