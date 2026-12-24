@@ -22,7 +22,7 @@
             this.master = true;
         if (/\/(savings|deposits)\b/.test(p) || (/\/loans(?!\/(charges))/.test(p) && !/voucher|receipt|payment|cashbook|day-book|general-ledger/.test(p)) || (/\/shares/.test(p)) || (/\/agents\/(list|create|\d+$|pigmmy)/.test(p)))
             this.acctOpen = true;
-        if (/\/accounting\/(receipt|payment|voucher\/create)/.test(p) || /\/agents\/(collections|collection-posting)/.test(p))
+        if (/\/accounting\/(receipt|payment|loan-receipt|loan-payment|voucher\/create)/.test(p) || /\/agents\/(collections|collection-posting)/.test(p))
             this.txn = true;
         if (/\/accounting\/(cashbook|general-ledger|day-book|cashbook-report|vouchers)/.test(p) && !/receipt|payment|voucher\/create/.test(p))
             this.ledger = true;
@@ -149,11 +149,17 @@
     </button>
     <div x-show="txn" x-collapse class="space-y-0.5">
         {% if request.user.is_cashier %}
-        <a href="{% url 'accounting:receipt' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'receipt' in request.path and request.resolver_match.app_name == 'accounting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+        <a href="{% url 'accounting:receipt' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'receipt' in request.path and 'loan' not in request.path and request.resolver_match.app_name == 'accounting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Receipt" %}
         </a>
-        <a href="{% url 'accounting:payment' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'payment' in request.path and request.resolver_match.app_name == 'accounting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+        <a href="{% url 'accounting:payment' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'payment' in request.path and 'loan' not in request.path and request.resolver_match.app_name == 'accounting' %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
             <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Payment" %}
+        </a>
+        <a href="{% url 'accounting:loan_receipt' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'loan-receipt' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Loan Receipt" %}
+        </a>
+        <a href="{% url 'accounting:loan_payment' %}" class="group flex items-center px-3 py-1.5 text-sm rounded-lg {% if 'loan-payment' in request.path %}bg-primary-50 text-primary-700{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
+            <span class="mr-3 w-5 text-center text-gray-300">&bull;</span> {% trans "Loan Payment" %}
         </a>
         {% endif %}
         {% if request.user.is_accountant %}

@@ -184,8 +184,20 @@
     {% endif %}
 
     {% if is_staff %}
-    <!-- QUICK ACTIONS (Operational staff only — not auditor) -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+    <!-- QUICK ACTIONS — 14 items matching legacy layout -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+        <a href="{% url 'savings:general_account_open' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-primary-50 hover:border-primary-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-primary-50 group-hover:bg-primary-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-primary-700">{% trans "General Opening" %}</span>
+        </a>
+        <a href="{% url 'agents:pigmmy_create' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-orange-50 hover:border-orange-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-orange-50 group-hover:bg-orange-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-orange-700">{% trans "Daily AC Opening" %}</span>
+        </a>
         {% if is_cashier_role %}
         <a href="{% url 'accounting:receipt' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-green-50 hover:border-green-200 hover:shadow transition group">
             <div class="w-10 h-10 rounded-xl bg-green-50 group-hover:bg-green-100 flex items-center justify-center transition">
@@ -193,6 +205,14 @@
             </div>
             <span class="text-xs font-semibold text-gray-700 group-hover:text-green-700">{% trans "Receipt" %}</span>
         </a>
+        {% endif %}
+        <a href="{% url 'accounting:account_search' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-cyan-50 hover:border-cyan-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-cyan-50 group-hover:bg-cyan-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-cyan-700">{% trans "All Account Detail" %}</span>
+        </a>
+        {% if is_cashier_role %}
         <a href="{% url 'accounting:payment' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-red-50 hover:border-red-200 hover:shadow transition group">
             <div class="w-10 h-10 rounded-xl bg-red-50 group-hover:bg-red-100 flex items-center justify-center transition">
                 <svg class="h-5 w-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
@@ -200,6 +220,42 @@
             <span class="text-xs font-semibold text-gray-700 group-hover:text-red-700">{% trans "Payment" %}</span>
         </a>
         {% endif %}
+        <a href="{% url 'reports:personal_ledger' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-purple-50 hover:border-purple-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-purple-50 group-hover:bg-purple-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-purple-700">{% trans "Account Statement" %}</span>
+        </a>
+        {% if is_cashier_role %}
+        <a href="{% url 'accounting:loan_receipt' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-emerald-50 hover:border-emerald-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 group-hover:bg-emerald-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-emerald-700">{% trans "Loan Receipt" %}</span>
+        </a>
+        {% endif %}
+        {% if is_accountant_role %}
+        <a href="{% url 'accounting:vouchers' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-amber-50 hover:border-amber-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 group-hover:bg-amber-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-amber-700">{% trans "Passing" %}</span>
+        </a>
+        {% endif %}
+        {% if is_cashier_role %}
+        <a href="{% url 'accounting:loan_payment' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-rose-50 hover:border-rose-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-rose-50 group-hover:bg-rose-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-rose-700">{% trans "Loan Payment" %}</span>
+        </a>
+        {% endif %}
+        <a href="{% url 'agents:collection_list' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-teal-50 hover:border-teal-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-teal-50 group-hover:bg-teal-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            </div>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-teal-700">{% trans "Pigmy Lot Posting" %}</span>
+        </a>
         {% if is_accountant_role %}
         <a href="{% url 'accounting:voucher_create' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-blue-50 hover:border-blue-200 hover:shadow transition group">
             <div class="w-10 h-10 rounded-xl bg-blue-50 group-hover:bg-blue-100 flex items-center justify-center transition">
@@ -207,39 +263,19 @@
             </div>
             <span class="text-xs font-semibold text-gray-700 group-hover:text-blue-700">{% trans "Voucher" %}</span>
         </a>
-        <a href="{% url 'accounting:cashbook' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-amber-50 hover:border-amber-200 hover:shadow transition group">
-            <div class="w-10 h-10 rounded-xl bg-amber-50 group-hover:bg-amber-100 flex items-center justify-center transition">
-                <svg class="h-5 w-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-            </div>
-            <span class="text-xs font-semibold text-gray-700 group-hover:text-amber-700">{% trans "Cash Book" %}</span>
-        </a>
-        <a href="{% url 'dayend:index' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-teal-50 hover:border-teal-200 hover:shadow transition group">
-            <div class="w-10 h-10 rounded-xl bg-teal-50 group-hover:bg-teal-100 flex items-center justify-center transition">
-                <svg class="h-5 w-5 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-            </div>
-            <span class="text-xs font-semibold text-gray-700 group-hover:text-teal-700">{% trans "Day Ops" %}</span>
-        </a>
         {% endif %}
-        <a href="{% url 'reports:personal_ledger' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-purple-50 hover:border-purple-200 hover:shadow transition group">
-            <div class="w-10 h-10 rounded-xl bg-purple-50 group-hover:bg-purple-100 flex items-center justify-center transition">
-                <svg class="h-5 w-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <a href="{% url 'reports:pigmmy_reports' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-indigo-50 hover:border-indigo-200 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 group-hover:bg-indigo-100 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             </div>
-            <span class="text-xs font-semibold text-gray-700 group-hover:text-purple-700">{% trans "Statement" %}</span>
+            <span class="text-xs font-semibold text-gray-700 group-hover:text-indigo-700">{% trans "Pigmy Report" %}</span>
         </a>
-        {% if is_manager_role %}
-        <a href="{% url 'core:data_import' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-cyan-50 hover:border-cyan-200 hover:shadow transition group">
-            <div class="w-10 h-10 rounded-xl bg-cyan-50 group-hover:bg-cyan-100 flex items-center justify-center transition">
-                <svg class="h-5 w-5 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <a href="{% url 'accounting:day_book' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-gray-50 hover:border-gray-300 hover:shadow transition group">
+            <div class="w-10 h-10 rounded-xl bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition">
+                <svg class="h-5 w-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             </div>
-            <span class="text-xs font-semibold text-gray-700 group-hover:text-cyan-700">{% trans "Data Import" %}</span>
+            <span class="text-xs font-semibold text-gray-700">{% trans "Daily Report" %}</span>
         </a>
-        <a href="{% url 'core:data_export' %}" class="flex flex-col items-center gap-2 px-3 py-4 bg-white rounded-xl border border-gray-200 shadow-sm hover:bg-emerald-50 hover:border-emerald-200 hover:shadow transition group">
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 group-hover:bg-emerald-100 flex items-center justify-center transition">
-                <svg class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            </div>
-            <span class="text-xs font-semibold text-gray-700 group-hover:text-emerald-700">{% trans "Data Export" %}</span>
-        </a>
-        {% endif %}
     </div>
     {% endif %}
 

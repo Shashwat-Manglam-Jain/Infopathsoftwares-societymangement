@@ -24,6 +24,20 @@ from .models import ChartOfAccounts, InterestMaster, JournalEntry
 
 CUSTOMER_ACCOUNT_TYPES = ('saving', 'current', 'recurring', 'fixed', 'security', 'loan', 'advance', 'agent', 'client')
 
+_RECEIPT_RELATED = ('saving', 'current', 'security', 'fixed', 'recurring', 'shares', 'share_capital', 'dividend')
+_PAYMENT_RELATED = (
+    'saving',
+    'current',
+    'security',
+    'fixed',
+    'recurring',
+    'shares',
+    'share_capital',
+    'dividend',
+    'client',
+    'agent',
+)
+
 
 def _ensure_coa_exists():
     """Ensure all default Chart of Accounts heads exist for the current tenant."""
@@ -264,18 +278,14 @@ def receipt_transaction(request):
     if request.current_branch is None:
         messages.warning(request, 'Please select a specific branch before creating transactions.')
         return redirect('accounting:vouchers')
-    heads = (
-        ChartOfAccounts.objects.filter(
-            allow_transactions=True,
-            is_active=True,
-        )
-        .exclude(related_table_name='group')
-        .order_by('code')
-    )
+    heads = ChartOfAccounts.objects.filter(
+        allow_transactions=True,
+        is_active=True,
+        related_table_name__in=_RECEIPT_RELATED,
+    ).order_by('code')
     if request.method == 'POST':
-        return _process_transaction(request, 'receipt', heads, show_interest=True)
+        return _process_transaction(request, 'receipt', heads, show_interest=True, title='Receipt Transaction')
     txn_date = get_transaction_date(request.current_branch)
-    loan_head_ids = list(heads.filter(related_table_name='loan').values_list('id', flat=True))
     return render(
         request,
         'accounting/transaction.html',
@@ -285,7 +295,6 @@ def receipt_transaction(request):
             'title': 'Receipt Transaction',
             'txn_date': txn_date.isoformat(),
             'show_interest': True,
-            'loan_head_ids': loan_head_ids,
         },
     )
 
@@ -296,16 +305,13 @@ def payment_transaction(request):
     if request.current_branch is None:
         messages.warning(request, 'Please select a specific branch before creating transactions.')
         return redirect('accounting:vouchers')
-    heads = (
-        ChartOfAccounts.objects.filter(
-            allow_transactions=True,
-            is_active=True,
-        )
-        .exclude(related_table_name='group')
-        .order_by('code')
-    )
+    heads = ChartOfAccounts.objects.filter(
+        allow_transactions=True,
+        is_active=True,
+        related_table_name__in=_PAYMENT_RELATED,
+    ).order_by('code')
     if request.method == 'POST':
-        return _process_transaction(request, 'payment', heads)
+        return _process_transaction(request, 'payment', heads, show_interest=True, title='Payment Transaction')
     txn_date = get_transaction_date(request.current_branch)
     return render(
         request,
@@ -315,6 +321,61 @@ def payment_transaction(request):
             'txn_type': 'payment',
             'title': 'Payment Transaction',
             'txn_date': txn_date.isoformat(),
+            'show_interest': True,
+        },
+    )
+
+
+@cashier_required
+@day_open_required
+def loan_receipt_transaction(request):
+    if request.current_branch is None:
+        messages.warning(request, 'Please select a specific branch before creating transactions.')
+        return redirect('accounting:vouchers')
+    heads = ChartOfAccounts.objects.filter(
+        allow_transactions=True,
+        is_active=True,
+        related_table_name='loan',
+    ).order_by('code')
+    if request.method == 'POST':
+        return _process_transaction(request, 'receipt', heads, show_interest=True, title='Loan Receipt Transaction')
+    txn_date = get_transaction_date(request.current_branch)
+    return render(
+        request,
+        'accounting/transaction.html',
+        {
+            'heads': heads,
+            'txn_type': 'receipt',
+            'title': 'Loan Receipt Transaction',
+            'txn_date': txn_date.isoformat(),
+            'show_interest': True,
+        },
+    )
+
+
+@cashier_required
+@day_open_required
+def loan_payment_transaction(request):
+    if request.current_branch is None:
+        messages.warning(request, 'Please select a specific branch before creating transactions.')
+        return redirect('accounting:vouchers')
+    heads = ChartOfAccounts.objects.filter(
+        allow_transactions=True,
+        is_active=True,
+        related_table_name='loan',
+    ).order_by('code')
+    if request.method == 'POST':
+        return _process_transaction(request, 'payment', heads, show_interest=True, title='Loan Payment Transaction')
+    txn_date = get_transaction_date(request.current_branch)
+    return render(
+        request,
+        'accounting/transaction.html',
+        {
+            'heads': heads,
+            'txn_type': 'payment',
+            'title': 'Loan Payment Transaction',
+            'txn_date': txn_date.isoformat(),
+            'show_interest': True,
         },
     )
 
@@ -462,7 +523,7 @@ def _post_side_effects(entry, user):
             update_cashbook(entry.branch, entry.entry_date, payment_amount=total, payment_mode=entry.payment_mode)
 
 
-def _process_transaction(request, txn_type, heads, show_interest=False):
+def _process_transaction(request, txn_type, heads, show_interest=False, title=None):
     from apps.accounting.services import create_journal_entry
     from apps.accounts.permissions import is_date_locked
 
@@ -485,14 +546,19 @@ def _process_transaction(request, txn_type, heads, show_interest=False):
 
         entry_date = get_transaction_date(request.current_branch)
 
+    if title is None:
+        title = 'Receipt Transaction' if txn_type == 'receipt' else 'Payment Transaction'
+    err_ctx = {
+        'heads': heads,
+        'txn_type': txn_type,
+        'title': title,
+        'show_interest': show_interest,
+        'txn_date': entry_date.isoformat(),
+    }
+
     if is_date_locked(request.current_branch, entry_date):
         messages.error(request, 'Day-end has been completed for this date. No transactions allowed.')
-        title = 'Receipt Transaction' if txn_type == 'receipt' else 'Payment Transaction'
-        return render(
-            request,
-            'accounting/transaction.html',
-            {'heads': heads, 'txn_type': txn_type, 'title': title},
-        )
+        return render(request, 'accounting/transaction.html', err_ctx)
 
     gl_ids = set()
     for i in range(total_forms):
@@ -526,12 +592,7 @@ def _process_transaction(request, txn_type, heads, show_interest=False):
                 request,
                 f'Account number is required for "{head.name}". Select the member account.',
             )
-            title = 'Receipt Transaction' if txn_type == 'receipt' else 'Payment Transaction'
-            return render(
-                request,
-                'accounting/transaction.html',
-                {'heads': heads, 'txn_type': txn_type, 'title': title, 'txn_date': entry_date.isoformat()},
-            )
+            return render(request, 'accounting/transaction.html', err_ctx)
 
         acct_no = account_number if account_number and head.related_table_name in CUSTOMER_ACCOUNT_TYPES else ''
         if txn_type == 'receipt':
@@ -579,16 +640,7 @@ def _process_transaction(request, txn_type, heads, show_interest=False):
 
     if not lines:
         messages.error(request, 'No valid line items.')
-        title = 'Receipt Transaction' if txn_type == 'receipt' else 'Payment Transaction'
-        return render(
-            request,
-            'accounting/transaction.html',
-            {
-                'heads': heads,
-                'txn_type': txn_type,
-                'title': title,
-            },
-        )
+        return render(request, 'accounting/transaction.html', err_ctx)
 
     from apps.core.gl_utils import get_cash_code
 
@@ -596,16 +648,7 @@ def _process_transaction(request, txn_type, heads, show_interest=False):
     cash_head = ChartOfAccounts.objects.filter(code=cash_code).first()
     if not cash_head:
         messages.error(request, 'Cash account head not found. Create it in Chart of Accounts first.')
-        title = 'Receipt Transaction' if txn_type == 'receipt' else 'Payment Transaction'
-        return render(
-            request,
-            'accounting/transaction.html',
-            {
-                'heads': heads,
-                'txn_type': txn_type,
-                'title': title,
-            },
-        )
+        return render(request, 'accounting/transaction.html', err_ctx)
 
     if txn_type == 'receipt':
         lines.append({'account_code': cash_head.code, 'debit': total_amount, 'credit': Decimal('0')})
@@ -662,16 +705,7 @@ def _process_transaction(request, txn_type, heads, show_interest=False):
         return redirect('accounting:vouchers')
     except ValueError as e:
         messages.error(request, str(e))
-        title = 'Receipt Transaction' if txn_type == 'receipt' else 'Payment Transaction'
-        return render(
-            request,
-            'accounting/transaction.html',
-            {
-                'heads': heads,
-                'txn_type': txn_type,
-                'title': title,
-            },
-        )
+        return render(request, 'accounting/transaction.html', err_ctx)
 
 
 @accountant_required
@@ -1125,19 +1159,21 @@ def general_ledger(request):
         'fy_end': (fy_end or txn_date).isoformat(),
     }
     if account_code and from_date and to_date:
-        from apps.accounting.services import get_ledger, get_ledger_short
+        from apps.accounting.services import get_ledger, get_ledger_short, get_ledger_summary
 
         branch = None if request.user.can_access_all_branches else request.current_branch
         try:
             if mode == 'short':
                 result = get_ledger_short(account_code, from_date, to_date, branch=branch)
+            elif mode == 'summary':
+                result = get_ledger_summary(account_code, from_date, to_date, branch=branch)
             else:
                 result = get_ledger(account_code, from_date, to_date, branch=branch)
             context['result'] = result
 
             if request.GET.get('format') == 'csv' and result:
                 response = HttpResponse(content_type='text/csv')
-                suffix = '_short' if mode == 'short' else ''
+                suffix = f'_{mode}' if mode != 'detail' else ''
                 response['Content-Disposition'] = (
                     f'attachment; filename="ledger_{account_code}{suffix}_{from_date}_to_{to_date}.csv"'
                 )
@@ -1146,6 +1182,10 @@ def general_ledger(request):
                     writer.writerow(['Month', 'Debit', 'Credit', 'Balance'])
                     for txn in result.get('entries', []):
                         writer.writerow([txn['month'].strftime('%b %Y'), txn['debit'], txn['credit'], txn['balance']])
+                elif mode == 'summary':
+                    writer.writerow(['Date', 'Debit', 'Credit', 'Balance'])
+                    for txn in result.get('entries', []):
+                        writer.writerow([txn['date'], txn['debit'], txn['credit'], txn['balance']])
                 else:
                     writer.writerow(['Date', 'Voucher', 'Narration', 'Debit', 'Credit', 'Balance'])
                     for txn in result.get('entries', []):

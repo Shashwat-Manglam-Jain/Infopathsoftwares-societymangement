@@ -288,6 +288,12 @@ AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME', '')
 AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', 'ap-south-1')
 AWS_S3_FILE_OVERWRITE = False
 
+# ECS Fargate (for .bak import)
+ECS_CLUSTER = os.environ.get('ECS_CLUSTER', '')
+ECS_TASK_DEFINITION = os.environ.get('ECS_TASK_DEFINITION', '')
+ECS_SUBNETS = [s.strip() for s in os.environ.get('ECS_SUBNETS', '').split(',') if s.strip()]
+ECS_SECURITY_GROUP = os.environ.get('ECS_SECURITY_GROUP', '')
+
 # =============================================================================
 # SMS
 # =============================================================================

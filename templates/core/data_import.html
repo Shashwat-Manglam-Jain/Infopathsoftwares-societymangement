@@ -155,7 +155,7 @@
                     <svg class="h-4 w-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
                     {% trans "Data Import" %}
                 </h3>
-                <p class="text-xs text-gray-500 mt-0.5">{% trans "Upload a .bak file (SQL Server backup, requires Docker) or a .json transfer file (exported from another InfoSociety setup, no Docker needed)." %}</p>
+                <p class="text-xs text-gray-500 mt-0.5">{% trans "Upload a .bak file (SQL Server backup, processed via cloud) or a .json transfer file (exported from another InfoSociety setup)." %}</p>
             </div>
 
             <!-- Upload progress overlay -->
@@ -234,7 +234,7 @@
                         <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
                             <p class="text-xs text-blue-800">
                                 <strong>{% trans "How it works:" %}</strong>
-                                {% trans ".bak files: Upload → Docker starts SQL Server → restore → import → cleanup. .json files: direct import, no Docker needed." %}
+                                {% trans ".bak files: Upload → cloud processing (Fargate) → restore → export → import. .json files: direct import." %}
                             </p>
                         </div>
                     </div>
@@ -242,7 +242,7 @@
                     <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl flex items-center justify-between">
                         <div class="text-xs text-gray-400 flex items-center gap-1.5">
                             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            {% trans ".bak requires Docker — .json works without Docker" %}
+                            {% trans ".bak uses cloud processing — .json imports directly" %}
                         </div>
                         <div class="flex items-center gap-3">
                             <a href="{% url 'dashboard:index' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">{% trans "Cancel" %}</a>
@@ -390,10 +390,11 @@ function importApp() {
         startTime: null,
         elapsedTimer: null,
         steps: [
-            {key: 'DOCKER_START', label: '{% trans "Starting SQL Server" %}'},
-            {key: 'DOCKER_WAIT', label: '{% trans "Waiting for SQL Server to be ready" %}'},
-            {key: 'COPYING', label: '{% trans "Copying backup file" %}'},
+            {key: 'UPLOADING', label: '{% trans "Uploading to cloud storage" %}'},
+            {key: 'DOCKER_START', label: '{% trans "Starting cloud import task" %}'},
+            {key: 'DOCKER_WAIT', label: '{% trans "Processing backup in cloud" %}'},
             {key: 'RESTORING', label: '{% trans "Restoring database" %}'},
+            {key: 'EXPORTING', label: '{% trans "Exporting data" %}'},
             {key: 'IMPORTING', label: '{% trans "Importing data to PostgreSQL" %}'},
         ],
 

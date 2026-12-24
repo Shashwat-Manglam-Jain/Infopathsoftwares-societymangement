@@ -1,0 +1,29 @@
+{
+  "family": "infosociety-bak-import",
+  "requiresCompatibilities": ["FARGATE"],
+  "networkMode": "awsvpc",
+  "cpu": "2048",
+  "memory": "4096",
+  "executionRoleArn": "${EXECUTION_ROLE_ARN}",
+  "taskRoleArn": "${TASK_ROLE_ARN}",
+  "containerDefinitions": [
+    {
+      "name": "bak-importer",
+      "image": "${ECR_IMAGE_URI}",
+      "essential": true,
+      "environment": [
+        {"name": "ACCEPT_EULA", "value": "Y"},
+        {"name": "MSSQL_SA_PASSWORD", "value": "Str0ng!Imp0rt#99"},
+        {"name": "MSSQL_MEMORY_LIMIT_MB", "value": "1024"}
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/infosociety-bak-import",
+          "awslogs-region": "ap-southeast-2",
+          "awslogs-stream-prefix": "import"
+        }
+      }
+    }
+  ]
+}

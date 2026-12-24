@@ -1,8 +1,5 @@
 import logging
 import os
-import shutil
-import socket
-import subprocess
 import threading
 import time
 import uuid
@@ -43,260 +40,149 @@ def error_500(request):
 
 
 # ---------------------------------------------------------------------------
-# Data Import (SQL Server .bak file → Docker → PostgreSQL)
+# Data Import (SQL Server .bak → Fargate → S3 → JSON → PostgreSQL)
 # ---------------------------------------------------------------------------
 
 IMPORT_CACHE_TTL = 3600
-MSSQL_IMAGE = 'mcr.microsoft.com/mssql/server:2019-latest'
-SA_PASSWORD = 'Str0ng!Imp0rt#99'
-CONTAINER_PREFIX = 'infosociety_import_'
-DB_NAME = 'SocietyDB'
-
-
-def _find_free_port():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(('', 0))
-        return s.getsockname()[1]
-
-
-def _docker_cmd():
-    """Return 'docker' or 'podman', whichever is available."""
-    for cmd in ('docker', 'podman'):
-        if shutil.which(cmd):
-            return cmd
-    return None
 
 
 def _run_bak_import_thread(task_id, bak_file_path, schema_name):
-    """Full automated pipeline: .bak → Docker SQL Server → import → cleanup."""
+    """Upload .bak to S3, trigger Fargate, poll for JSON, import."""
+    import json
+
+    import boto3
+    from django.conf import settings
     from django.db import connection
 
     cache_key = f'import_progress_{task_id}'
-    container_name = f'{CONTAINER_PREFIX}{task_id[:12]}'
-    docker = _docker_cmd()
-    port = _find_free_port()
+    bucket = settings.AWS_STORAGE_BUCKET_NAME
+    s3_prefix = f'imports/{task_id}'
 
     def _update(state, detail, **extra):
-        data = {'state': state, 'detail': detail, **extra}
         try:
-            cache.set(cache_key, data, IMPORT_CACHE_TTL)
+            cache.set(cache_key, {'state': state, 'detail': detail, **extra}, IMPORT_CACHE_TTL)
         except Exception:
             pass
-
-    docker_was_stopped = False
-
-    def _cleanup():
-        if docker:
-            subprocess.run([docker, 'stop', container_name], capture_output=True, timeout=30)
-            subprocess.run([docker, 'rm', '-f', container_name], capture_output=True, timeout=30)
-        if docker_was_stopped:
-            subprocess.run(['sudo', 'systemctl', 'stop', 'docker'], capture_output=True, timeout=30)
-            subprocess.run(['sudo', 'systemctl', 'stop', 'containerd'], capture_output=True, timeout=30)
-        if os.path.exists(bak_file_path):
-            os.remove(bak_file_path)
 
     try:
-        if not docker:
-            raise RuntimeError('Docker/Podman not found. Install Docker to use .bak import.')
+        if not all([settings.ECS_CLUSTER, settings.ECS_TASK_DEFINITION, settings.ECS_SUBNETS]):
+            raise RuntimeError(
+                'ECS Fargate not configured. Set ECS_CLUSTER, ECS_TASK_DEFINITION, '
+                'and ECS_SUBNETS in environment variables.'
+            )
 
-        # --- Step 0: Ensure Docker daemon is running ---
-        check = subprocess.run([docker, 'info'], capture_output=True, timeout=10)
-        if check.returncode != 0:
-            _update('DOCKER_START', 'Starting Docker service...')
-            subprocess.run(['sudo', 'systemctl', 'start', 'docker'], capture_output=True, timeout=30)
-            docker_was_stopped = True
-            time.sleep(3)
-
-        # --- Step 1: Start SQL Server container ---
-        _update('DOCKER_START', 'Starting SQL Server container...')
-        result = subprocess.run(
-            [
-                docker,
-                'run',
-                '-d',
-                '--name',
-                container_name,
-                '--memory=2g',
-                '--shm-size=512m',
-                '--privileged',
-                '-e',
-                'ACCEPT_EULA=Y',
-                '-e',
-                f'MSSQL_SA_PASSWORD={SA_PASSWORD}',
-                '-e',
-                'MSSQL_MEMORY_LIMIT_MB=512',
-                '-p',
-                f'{port}:1433',
-                MSSQL_IMAGE,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=60,
+        # --- Step 1: Upload .bak to S3 ---
+        _update('UPLOADING', 'Uploading backup to cloud storage...')
+        s3 = boto3.client(
+            's3',
+            region_name=settings.AWS_S3_REGION_NAME,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
         )
-        if result.returncode != 0:
-            raise RuntimeError(f'Failed to start container: {result.stderr.strip()}')
+        s3_key = f'{s3_prefix}/society.bak'
+        s3.upload_file(bak_file_path, bucket, s3_key)
+        os.remove(bak_file_path)
 
-        # --- Step 2: Wait for SQL Server to be ready ---
-        _update('DOCKER_WAIT', 'Waiting for SQL Server to start (up to 120s)...')
-        import pymssql
+        # --- Step 2: Launch Fargate task ---
+        _update('DOCKER_START', 'Starting cloud import task...')
+        ecs = boto3.client(
+            'ecs',
+            region_name=settings.AWS_S3_REGION_NAME,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        )
 
-        ready = False
-        for _attempt in range(60):
+        network_config = {
+            'awsvpcConfiguration': {
+                'subnets': settings.ECS_SUBNETS,
+                'assignPublicIp': 'ENABLED',
+            }
+        }
+        if settings.ECS_SECURITY_GROUP:
+            network_config['awsvpcConfiguration']['securityGroups'] = [settings.ECS_SECURITY_GROUP]
+
+        response = ecs.run_task(
+            cluster=settings.ECS_CLUSTER,
+            taskDefinition=settings.ECS_TASK_DEFINITION,
+            launchType='FARGATE',
+            count=1,
+            networkConfiguration=network_config,
+            overrides={
+                'containerOverrides': [
+                    {
+                        'name': 'bak-import',
+                        'environment': [
+                            {'name': 'S3_BUCKET', 'value': bucket},
+                            {'name': 'S3_PREFIX', 'value': s3_prefix},
+                        ],
+                    }
+                ]
+            },
+        )
+
+        if not response.get('tasks'):
+            failures = response.get('failures', [])
+            reason = failures[0]['reason'] if failures else 'Unknown'
+            raise RuntimeError(f'Failed to start Fargate task: {reason}')
+
+        task_arn = response['tasks'][0]['taskArn']
+        _update('DOCKER_WAIT', 'Cloud import task started, waiting for processing...', ecs_task=task_arn)
+
+        # --- Step 3: Poll S3 for status/completion ---
+        status_key = f'{s3_prefix}/status.json'
+        json_key = f'{s3_prefix}/data.json'
+        max_wait = 900
+        poll_interval = 15
+        elapsed = 0
+
+        while elapsed < max_wait:
+            time.sleep(poll_interval)
+            elapsed += poll_interval
+
             try:
-                test_conn = pymssql.connect(
-                    server='localhost',
-                    port=port,
-                    user='sa',
-                    password=SA_PASSWORD,
-                    database='master',
-                    login_timeout=5,
-                )
-                test_conn.close()
-                ready = True
-                break
+                status_obj = s3.get_object(Bucket=bucket, Key=status_key)
+                fargate_status = json.loads(status_obj['Body'].read().decode('utf-8'))
+            except s3.exceptions.NoSuchKey:
+                _update('DOCKER_WAIT', f'Waiting for cloud task... ({elapsed}s)', ecs_task=task_arn)
+                continue
             except Exception:
-                time.sleep(2)
+                _update('DOCKER_WAIT', f'Waiting for cloud task... ({elapsed}s)', ecs_task=task_arn)
+                continue
 
-        if not ready:
-            logs = subprocess.run(
-                [docker, 'logs', '--tail', '20', container_name],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            log_tail = logs.stdout.strip() or logs.stderr.strip()
-            raise RuntimeError(f'SQL Server did not become ready within 120 seconds. Container logs:\n{log_tail}')
+            state = fargate_status.get('state', '')
+            detail = fargate_status.get('detail', '')
 
-        # --- Step 3: Copy .bak file into container ---
-        _update('COPYING', 'Copying backup file to SQL Server...')
-        subprocess.run(
-            [docker, 'exec', container_name, 'mkdir', '-p', '/var/opt/mssql/backup'],
-            capture_output=True,
-            timeout=10,
-        )
-        cp_result = subprocess.run(
-            [docker, 'cp', bak_file_path, f'{container_name}:/var/opt/mssql/backup/society.bak'],
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
-        if cp_result.returncode != 0:
-            raise RuntimeError(f'Failed to copy backup: {cp_result.stderr.strip()}')
+            if state == 'DONE':
+                _update('IMPORTING', 'Downloading exported data...')
+                break
+            if state == 'FAILED':
+                raise RuntimeError(f'Cloud import failed: {detail}')
+            _update(state, detail, **{k: v for k, v in fargate_status.items() if k not in ('state', 'detail')})
+        else:
+            raise RuntimeError('Cloud import timed out after 15 minutes.')
 
-        # --- Step 4: Get logical file names from .bak ---
-        _update('RESTORING', 'Reading backup file structure...')
-        conn = pymssql.connect(
-            server='localhost',
-            port=port,
-            user='sa',
-            password=SA_PASSWORD,
-            database='master',
-            login_timeout=10,
-        )
-        conn.autocommit(True)
-        cursor = conn.cursor(as_dict=True)
+        # --- Step 4: Download JSON from S3 ---
+        json_path = os.path.join(settings.MEDIA_ROOT, 'imports', f'{task_id}_fargate.json')
+        os.makedirs(os.path.dirname(json_path), exist_ok=True)
+        s3.download_file(bucket, json_key, json_path)
 
-        cursor.execute("RESTORE FILELISTONLY FROM DISK = '/var/opt/mssql/backup/society.bak'")
-        files = cursor.fetchall()
+        # --- Step 5: Import JSON using existing pipeline ---
+        _update('IMPORTING', 'Importing data into database...')
+        _run_json_import_thread(task_id, json_path, schema_name)
 
-        move_clauses = []
-        for f in files:
-            logical = f['LogicalName']
-            ftype = f['Type']
-            if ftype == 'D':
-                move_clauses.append(f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}.mdf'")
-            elif ftype == 'L':
-                move_clauses.append(f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}_log.ldf'")
-            elif ftype == 'F':
-                move_clauses.append(f"MOVE '{logical}' TO '/var/opt/mssql/data/{DB_NAME}_ft'")
-
-        if not move_clauses:
-            raise RuntimeError('Could not read backup file structure.')
-
-        # --- Step 5: Restore database ---
-        _update('RESTORING', 'Restoring database from backup (this may take a few minutes)...')
-        move_sql = ', '.join(move_clauses)
-        restore_sql = (
-            f"RESTORE DATABASE [{DB_NAME}] FROM DISK = '/var/opt/mssql/backup/society.bak' WITH {move_sql}, REPLACE"
-        )
-        cursor.execute(restore_sql)
-
-        while cursor.nextset():
-            pass
-        conn.close()
-
-        # --- Step 6: Import data into PostgreSQL ---
-        _update('IMPORTING', 'Importing data into PostgreSQL...', step='', percent=0)
-
-        from io import StringIO
-
-        from django_tenants.utils import schema_context
-
-        from apps.core.management.commands.import_mssql import Command as ImportCmd
-
-        def on_import_progress(current, total, step_label):
-            pct = int((current / total) * 100) if total else 0
-            _update(
-                'IMPORTING',
-                f'Importing {step_label}... ({current}/{total})',
-                step=step_label,
-                current=current,
-                total=total,
-                percent=pct,
-            )
-
-        cmd = ImportCmd()
-        cmd.dry_run = False
-        out = StringIO()
-        cmd.stdout = out
-        cmd.stderr = out
-
-        mssql_conn = pymssql.connect(
-            server='localhost',
-            port=port,
-            user='sa',
-            password=SA_PASSWORD,
-            database=DB_NAME,
-            login_timeout=10,
-        )
-        cmd.mssql = mssql_conn
-
-        with schema_context(schema_name):
-            cmd._ensure_admin_user()
-            from django.contrib.auth import get_user_model
-
-            cmd.admin_user = (
-                get_user_model()
-                .objects.filter(
-                    is_superuser=True,
-                )
-                .first()
-            )
-            cmd._import_all(progress_cb=on_import_progress)  # runs inside transaction.atomic()
-
-        mssql_conn.close()
-
-        output = out.getvalue()
-        lines = [line.strip() for line in output.split('\n') if line.strip()]
-        import_lines = [ln for ln in lines if ln.startswith(('Imported', 'Updated', 'Created'))]
-
-        # --- Done ---
-        _update(
-            'DONE',
-            'Import completed successfully.',
-            summary=f'Import complete — {len(import_lines)} categories processed.',
-            output=import_lines or lines[-20:],
-            percent=100,
-        )
+        # --- Step 6: Cleanup S3 ---
+        for key in [s3_key, status_key, json_key]:
+            try:
+                s3.delete_object(Bucket=bucket, Key=key)
+            except Exception:
+                pass
 
     except Exception as exc:
-        logger.exception('BAK import thread failed')
+        logger.exception('Fargate BAK import failed')
         _update('FAILED', f'Import failed: {exc}')
     finally:
-        try:
-            _cleanup()
-        except Exception:
-            logger.exception('Cleanup failed')
+        if os.path.exists(bak_file_path):
+            os.remove(bak_file_path)
         connection.close()
 
 
@@ -368,8 +254,6 @@ def _run_json_import_thread(task_id, json_path, schema_name):
 
             with transaction.atomic():
                 all_models = [model_map[k] for k, _l in tables if k in model_map]
-                for m in reversed(all_models):
-                    m.objects.all().delete()
 
                 for i, (key, label) in enumerate(tables):
                     pct = int((i / total) * 100)
@@ -378,21 +262,32 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                     if not model_cls:
                         continue
                     rows = data[key]
-                    count = 0
+                    created = updated = 0
+                    valid_cols = {f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                     for row in rows:
-                        valid_cols = {f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                         clean_row = {
                             valid_cols.get(k, k): v
                             for k, v in row.items()
                             if valid_cols.get(k, k)
                             in {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                         }
+                        pk_val = clean_row.pop('id', None)
                         try:
-                            model_cls.objects.create(**clean_row)
-                            count += 1
+                            if pk_val is not None:
+                                _obj, is_new = model_cls.objects.update_or_create(
+                                    id=pk_val,
+                                    defaults=clean_row,
+                                )
+                                if is_new:
+                                    created += 1
+                                else:
+                                    updated += 1
+                            else:
+                                model_cls.objects.create(**clean_row)
+                                created += 1
                         except Exception as e:
                             logger.warning('JSON import skip %s row: %s', key, e)
-                    logger.info('Imported %d %s rows', count, key)
+                    logger.info('Imported %s: %d created, %d updated', key, created, updated)
 
                 for m in all_models:
                     table = m._meta.db_table
@@ -501,12 +396,14 @@ def data_import(request):
             if is_json:
                 target = _run_json_import_thread
             else:
-                docker = _docker_cmd()
-                if not docker:
+                if not all([settings.ECS_CLUSTER, settings.ECS_TASK_DEFINITION, settings.ECS_SUBNETS]):
                     os.remove(file_path)
                     messages.error(
                         request,
-                        _('Docker is not installed. Use a .json transfer file instead (export from local setup).'),
+                        _(
+                            'Fargate import not configured. Set ECS_CLUSTER, ECS_TASK_DEFINITION, '
+                            'and ECS_SUBNETS, or use a .json transfer file.'
+                        ),
                     )
                     return redirect('core:data_import')
                 target = _run_bak_import_thread
