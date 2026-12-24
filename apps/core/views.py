@@ -366,7 +366,37 @@ def data_import(request):
             return redirect('core:data_import')
 
         name_lower = bak_file.name.lower()
-        if not name_lower.endswith(('.bak', '.json')):
+        rejected_ext = (
+            '.jpg',
+            '.jpeg',
+            '.png',
+            '.gif',
+            '.svg',
+            '.webp',
+            '.mp4',
+            '.avi',
+            '.mov',
+            '.mp3',
+            '.wav',
+            '.pdf',
+            '.doc',
+            '.docx',
+            '.xls',
+            '.xlsx',
+            '.csv',
+            '.ppt',
+            '.pptx',
+            '.zip',
+            '.rar',
+            '.7z',
+            '.tar',
+            '.gz',
+            '.exe',
+            '.dll',
+            '.py',
+            '.html',
+        )
+        if name_lower.endswith(rejected_ext):
             messages.error(
                 request,
                 _('Only .bak (SQL Server backup) or .json (transfer) files are accepted.'),
