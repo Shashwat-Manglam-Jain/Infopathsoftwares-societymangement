@@ -204,9 +204,161 @@ _JSON_MODELS = [
     ('accounting.CashbookMaster', 'cashbook'),
 ]
 
+_FARGATE_TABLE_MAP = [
+    (
+        'HEAD_MASTER',
+        'accounting.ChartOfAccounts',
+        {
+            'CODE': 'code',
+            'head_Name': 'name',
+            'HEAD_NAME1': 'head_name_regional',
+            'Parent_Code': 'parent_id',
+            'Account_Code': 'account_code',
+            'Related_Table_Name': 'related_table_name',
+            'INTEREST_AFFECTED': 'interest_affected',
+            'OVERDUE_AFFECTED': 'overdue_affected',
+            'INTEREST_GIVEN': 'interest_given',
+            'OpBalance': 'opening_balance',
+            'CrBalance': 'credit_balance',
+            'DrBalance': 'debit_balance',
+            'Sub_Group': 'sub_group',
+            'Default_Code': 'default_code',
+            'Ac_Group': 'account_group',
+            'p_Order': 'display_order',
+            'INTEREST_CODE': 'interest_code_id',
+        },
+    ),
+    (
+        'CUSTOMER_MASTER',
+        'members.Member',
+        {
+            'CUST_ID': 'member_no',
+            'PREFIX': 'prefix',
+            'NAME': 'name',
+            'ADDRESS1': 'address',
+            'ADDRESS2': 'city',
+            'PINCODE': 'pincode',
+            'PHONE': 'phone',
+            'OCCUPATION': 'occupation',
+            'PAN_NO': 'pan_no',
+            'BIRTH_DATE': 'dob',
+            'MINOR': 'is_minor',
+            'INFO': 'info',
+            'NameMar': 'name_regional',
+            'EMPLOYEE_FLAG': 'is_employee',
+            'DIRECTOR_FLAG': 'is_director',
+        },
+    ),
+    (
+        'ACCOUNT_MASTER',
+        'savings.SavingsAccount',
+        {
+            'CUST_ID': 'member_id',
+            'ACCOUNT_NUMBER': 'account_no',
+            'LEDGER_NUMBER': 'ledger_number',
+            'FOLIO_NUMBER': 'folio_number',
+            'OPENING_DATE': 'opening_date',
+            'ACCOUNT_STATUS': 'status',
+            'BALANCE': 'current_balance',
+            'OVERDUE_BALANCE': 'overdue_balance',
+            'INTEREST_CHARGED': 'interest_charged',
+            'INTEREST_BALANCE': 'interest_balance',
+            'PENAL_INTEREST': 'penal_interest',
+            'ACCOUNT_TYPE': 'account_type',
+            'INTRODUCER_NO': 'introducer_id',
+            'Closing_Date': 'closing_date',
+            'SIGN': 'sign',
+            'BMDT': 'meeting_date',
+            'BMNO': 'meeting_no',
+        },
+    ),
+    (
+        'DEPOSIT_MASTER',
+        'deposits.FixedDeposit',
+        {
+            'CUST_ID': 'member_id',
+            'ACCOUNT_NUMBER': 'fd_no',
+            'SCHEME_CODE': 'fd_product_id',
+            'DEPOSIT_AMOUNT': 'deposit_amount',
+            'DEPOSIT_DATE': 'start_date',
+            'DEPOSIT_PERIODS': 'tenure_days',
+            'INTEREST_RATE': 'interest_rate',
+            'MATURITY_AMOUNT': 'maturity_amount',
+            'MATURITY_DATE': 'maturity_date',
+            'CERTIFICATE_NUMBER': 'certificate_no',
+            'TRANSFER_ACNO': 'transfer_to_account_id',
+            'LOAN_AGAINST': 'loan_against',
+        },
+    ),
+    (
+        'LOAN_MASTER',
+        'loans.LoanAccount',
+        {
+            'CUST_ID': 'member_id',
+            'ACCOUNT_NUMBER': 'loan_no',
+            'LOAN_FORM_NO': 'loan_form_no',
+            'APPLY_LOAN_AMOUNT': 'applied_amount',
+            'LOAN_INTEREST_RATE': 'interest_rate',
+            'PENEAL_INTEREST_RATE': 'penal_interest_rate',
+            'DATE_OF_FIRST_RECOVERY': 'date_of_first_recovery',
+            'NO_OF_INSTALLMENT': 'tenure_months',
+            'INSTALLMENT_AMOUNT': 'emi_amount',
+            'LOAN_EXPIRY_DATE': 'loan_expiry_date',
+            'LOAN_DOCUMENT': 'loan_document',
+            'SANCTION_DATE': 'sanction_date',
+            'SANCTION_AMOUNT': 'sanction_amount',
+            'LOAN_AGAINST': 'remarks',
+            'LAPPLY_DATE': 'applied_date',
+            'PendingInstallment': 'pending_installments',
+            'BalRepayment': 'bal_repayment',
+            'BalInterest': 'bal_interest',
+            'BalPenal': 'bal_penal',
+            'BalOthers': 'bal_others',
+            'Remarks': 'remarks',
+        },
+    ),
+    (
+        'INTEREST_MASTER',
+        'accounting.InterestMaster',
+        {
+            'ACCOUNT_CODE': 'account_head_id',
+            'INTEREST_RATE': 'interest_rate',
+            'PENAL_RATE': 'penal_rate',
+            'Last_Posting_Date': 'last_posting_date',
+        },
+    ),
+    (
+        'AGENT_CLIENT_MASTER',
+        'agents.PigmmyAccount',
+        {
+            'CUST_ID': 'member_id',
+            'ACCOUNT_NUMBER': 'account_no',
+            'SB_ACCOUNT_NUMBER': 'linked_savings_account_id',
+            'SD_ACCOUNT_NUMBER': 'security_deposit_account_id',
+            'LOAN_ACCOUNT_NUMBER': 'loan_account_number',
+            'DEPOSIT_PERIODS': 'deposit_period_months',
+            'DEPOSIT_UNITS': 'deposit_units',
+            'INSTALLMENT_AMOUNT': 'installment_amount',
+            'INTEREST_RATE': 'interest_rate',
+            'CLIENT_TYPE': 'client_type',
+            'EXP_DATE': 'expiry_date',
+        },
+    ),
+    ('SCHEME_MASTER', '_scheme_master', None),
+]
+
+
+def _map_fargate_row(row, col_map):
+    """Map SQL Server column names to Django field names."""
+    mapped = {}
+    for sql_col, django_field in col_map.items():
+        if sql_col in row:
+            mapped[django_field] = row[sql_col]
+    return mapped
+
 
 def _run_json_import_thread(task_id, json_path, schema_name):
-    """Import data from a JSON transfer file (no Docker needed)."""
+    """Import data from a JSON transfer file or Fargate .bak export."""
     import json
 
     from django.db import connection, transaction
@@ -228,20 +380,36 @@ def _run_json_import_thread(task_id, json_path, schema_name):
         if not isinstance(data, dict) or 'version' not in data:
             raise RuntimeError('Invalid transfer file. Use a file exported from InfoSociety.')
 
-        tables = [(key, key.replace('_', ' ').title()) for _model, key in _JSON_MODELS if key in data]
-        total = len(tables)
-        if not total:
-            raise RuntimeError('No importable data found in the JSON file.')
+        is_fargate = data.get('source') == 'fargate_bak_import'
 
         from django.apps import apps
 
-        model_map = {}
-        for model_path, key in _JSON_MODELS:
-            app, model_name = model_path.rsplit('.', 1)
-            try:
-                model_map[key] = apps.get_model(app, model_name)
-            except LookupError:
-                pass
+        if is_fargate:
+            import_items = []
+            for sql_table, model_path, col_map in _FARGATE_TABLE_MAP:
+                if sql_table not in data or not data[sql_table] or col_map is None:
+                    continue
+                app, model_name = model_path.rsplit('.', 1)
+                try:
+                    model_cls = apps.get_model(app, model_name)
+                except LookupError:
+                    continue
+                import_items.append((sql_table, model_cls, col_map, data[sql_table]))
+        else:
+            import_items = []
+            for model_path, key in _JSON_MODELS:
+                if key not in data or not data[key]:
+                    continue
+                app, model_name = model_path.rsplit('.', 1)
+                try:
+                    model_cls = apps.get_model(app, model_name)
+                except LookupError:
+                    continue
+                import_items.append((key, model_cls, None, data[key]))
+
+        total = len(import_items)
+        if not total:
+            raise RuntimeError('No importable data found in the JSON file.')
 
         with schema_context(schema_name):
             from django.contrib.auth import get_user_model
@@ -252,25 +420,29 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                 admin.role = 'admin'
                 admin.save(update_fields=['role'])
 
+            imported_models = []
             with transaction.atomic():
-                all_models = [model_map[k] for k, _l in tables if k in model_map]
-
-                for i, (key, label) in enumerate(tables):
+                for i, (key, model_cls, col_map, rows) in enumerate(import_items):
                     pct = int((i / total) * 100)
+                    label = key.replace('_', ' ').title()
                     _update('IMPORTING', f'Importing {label}... ({i + 1}/{total})', percent=pct, step=label)
-                    model_cls = model_map.get(key)
-                    if not model_cls:
-                        continue
-                    rows = data[key]
-                    created = updated = 0
-                    valid_cols = {f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
+                    imported_models.append(model_cls)
+                    created = updated = skipped = 0
+                    valid_fields = {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                     for row in rows:
-                        clean_row = {
-                            valid_cols.get(k, k): v
-                            for k, v in row.items()
-                            if valid_cols.get(k, k)
-                            in {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
-                        }
+                        if col_map:
+                            clean_row = _map_fargate_row(row, col_map)
+                        else:
+                            valid_cols = {
+                                f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')
+                            }
+                            clean_row = {
+                                valid_cols.get(k, k): v for k, v in row.items() if valid_cols.get(k, k) in valid_fields
+                            }
+                        clean_row = {k: v for k, v in clean_row.items() if k in valid_fields}
+                        if not clean_row:
+                            skipped += 1
+                            continue
                         pk_val = clean_row.pop('id', None)
                         sid = transaction.savepoint()
                         try:
@@ -289,16 +461,17 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                             transaction.savepoint_commit(sid)
                         except Exception as e:
                             transaction.savepoint_rollback(sid)
-                            logger.warning('JSON import skip %s row: %s', key, e)
-                    logger.info('Imported %s: %d created, %d updated', key, created, updated)
+                            skipped += 1
+                            logger.warning('Import skip %s row: %s', key, e)
+                    logger.info('Imported %s: %d created, %d updated, %d skipped', key, created, updated, skipped)
 
-                for m in all_models:
+                for m in imported_models:
                     table = m._meta.db_table
                     from django.db import connection as db_conn
 
                     with db_conn.cursor() as cur:
                         cur.execute(
-                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"  # nosec B608 — table name from model metadata, not user input
+                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"  # nosec B608
                         )
 
         _update('DONE', 'Import completed successfully.', summary=f'{total} categories imported.', percent=100)

@@ -112,7 +112,8 @@ def main():
                 cur.execute(f'SELECT * FROM [{table_name}]')  # nosec B608
                 rows = cur.fetchall()
                 result[table_name] = rows
-                print(f'Exported {table_name}: {len(rows)} rows')
+                cols = list(rows[0].keys()) if rows else []
+                print(f'Exported {table_name}: {len(rows)} rows | cols={cols}')
             except Exception as e:
                 print(f'Warning: table {table_name} failed: {e}', file=sys.stderr)
                 result[table_name] = []
