@@ -272,6 +272,7 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                             in {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                         }
                         pk_val = clean_row.pop('id', None)
+                        sid = transaction.savepoint()
                         try:
                             if pk_val is not None:
                                 _obj, is_new = model_cls.objects.update_or_create(
@@ -285,7 +286,9 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                             else:
                                 model_cls.objects.create(**clean_row)
                                 created += 1
+                            transaction.savepoint_commit(sid)
                         except Exception as e:
+                            transaction.savepoint_rollback(sid)
                             logger.warning('JSON import skip %s row: %s', key, e)
                     logger.info('Imported %s: %d created, %d updated', key, created, updated)
 
