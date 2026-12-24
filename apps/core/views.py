@@ -366,11 +366,10 @@ def data_import(request):
             return redirect('core:data_import')
 
         name_lower = bak_file.name.lower()
-        blocked_ext = ('.zip', '.rar', '.7z', '.tar', '.gz', '.xls', '.xlsx', '.csv')
-        if name_lower.endswith(blocked_ext):
+        if not name_lower.endswith(('.bak', '.json')):
             messages.error(
                 request,
-                _('Please upload a .bak (SQL Server) or .json (transfer) file.'),
+                _('Only .bak (SQL Server backup) or .json (transfer) files are accepted.'),
             )
             return redirect('core:data_import')
 
