@@ -1,4 +1,4 @@
-"""ECS Fargate worker: restore .bak → export JSON → upload to S3."""
+"""ECS Fargate worker: restore .bak → export ALL tables as JSON → upload to S3."""
 
 import json
 import os
@@ -12,22 +12,6 @@ S3_BUCKET = os.environ['S3_BUCKET']
 S3_PREFIX = os.environ['S3_PREFIX']
 SA_PASSWORD = os.environ.get('MSSQL_SA_PASSWORD', 'Str0ng!Imp0rt#99')
 DB_NAME = 'SocietyDB'
-
-TABLES = [
-    ('branch_mast', 'branches'),
-    ('head_master', 'gl_heads'),
-    ('interest_mast', 'interest_rates'),
-    ('mem_master', 'members'),
-    ('share_master', 'shares'),
-    ('sav_master', 'savings'),
-    ('fd_master', 'fixed_deposits'),
-    ('rd_master', 'recurring_deposits'),
-    ('loan_master', 'loans'),
-    ('agent_master', 'agents'),
-    ('client_master', 'pigmy_accounts'),
-    ('transaction', 'transactions'),
-    ('cashbook', 'cashbook'),
-]
 
 
 def _json_serial(obj):
@@ -107,21 +91,31 @@ def main():
             pass
         conn.close()
 
-        update_status(s3, 'EXPORTING', 'Exporting data to JSON...')
+        update_status(s3, 'EXPORTING', 'Discovering tables...')
         conn = pymssql.connect(server='localhost', user='sa', password=SA_PASSWORD, database=DB_NAME, login_timeout=10)
         cur = conn.cursor(as_dict=True)
 
-        result = {'version': 1, 'source': 'fargate_bak_import'}
-        total = len(TABLES)
-        for i, (sql_table, json_key) in enumerate(TABLES):
-            update_status(s3, 'EXPORTING', f'Exporting {json_key}... ({i + 1}/{total})', percent=int((i / total) * 80))
+        cur.execute(
+            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_CATALOG = %s",
+            (DB_NAME,),
+        )
+        all_tables = [row['TABLE_NAME'] for row in cur.fetchall()]
+        print(f'Found {len(all_tables)} tables: {all_tables}')
+
+        result = {'version': 1, 'source': 'fargate_bak_import', 'tables': all_tables}
+        total = len(all_tables)
+        for i, table_name in enumerate(all_tables):
+            update_status(
+                s3, 'EXPORTING', f'Exporting {table_name}... ({i + 1}/{total})', percent=int((i / total) * 80)
+            )
             try:
-                cur.execute(f'SELECT * FROM {sql_table}')  # nosec B608
+                cur.execute(f'SELECT * FROM [{table_name}]')  # nosec B608
                 rows = cur.fetchall()
-                result[json_key] = rows
+                result[table_name] = rows
+                print(f'Exported {table_name}: {len(rows)} rows')
             except Exception as e:
-                print(f'Warning: table {sql_table} not found: {e}', file=sys.stderr)
-                result[json_key] = []
+                print(f'Warning: table {table_name} failed: {e}', file=sys.stderr)
+                result[table_name] = []
 
         conn.close()
 
