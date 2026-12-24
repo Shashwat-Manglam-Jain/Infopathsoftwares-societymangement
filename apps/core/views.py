@@ -110,7 +110,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
             overrides={
                 'containerOverrides': [
                     {
-                        'name': 'bak-import',
+                        'name': 'Main',
                         'environment': [
                             {'name': 'S3_BUCKET', 'value': bucket},
                             {'name': 'S3_PREFIX', 'value': s3_prefix},
