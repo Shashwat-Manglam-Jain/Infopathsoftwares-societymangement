@@ -421,31 +421,28 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                 admin.save(update_fields=['role'])
 
             imported_models = []
-            with transaction.atomic():
-                for i, (key, model_cls, col_map, rows) in enumerate(import_items):
-                    pct = int((i / total) * 100)
-                    label = key.replace('_', ' ').title()
-                    _update('IMPORTING', f'Importing {label}... ({i + 1}/{total})', percent=pct, step=label)
-                    imported_models.append(model_cls)
-                    created = updated = skipped = 0
-                    valid_fields = {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
-                    for row in rows:
-                        if col_map:
-                            clean_row = _map_fargate_row(row, col_map)
-                        else:
-                            valid_cols = {
-                                f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')
-                            }
-                            clean_row = {
-                                valid_cols.get(k, k): v for k, v in row.items() if valid_cols.get(k, k) in valid_fields
-                            }
-                        clean_row = {k: v for k, v in clean_row.items() if k in valid_fields}
-                        if not clean_row:
-                            skipped += 1
-                            continue
-                        pk_val = clean_row.pop('id', None)
-                        sid = transaction.savepoint()
-                        try:
+            for i, (key, model_cls, col_map, rows) in enumerate(import_items):
+                pct = int((i / total) * 100)
+                label = key.replace('_', ' ').title()
+                _update('IMPORTING', f'Importing {label}... ({i + 1}/{total})', percent=pct, step=label)
+                imported_models.append(model_cls)
+                created = updated = skipped = 0
+                valid_fields = {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
+                for row in rows:
+                    if col_map:
+                        clean_row = _map_fargate_row(row, col_map)
+                    else:
+                        valid_cols = {f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
+                        clean_row = {
+                            valid_cols.get(k, k): v for k, v in row.items() if valid_cols.get(k, k) in valid_fields
+                        }
+                    clean_row = {k: v for k, v in clean_row.items() if k in valid_fields}
+                    if not clean_row:
+                        skipped += 1
+                        continue
+                    pk_val = clean_row.pop('id', None)
+                    try:
+                        with transaction.atomic():
                             if pk_val is not None:
                                 _obj, is_new = model_cls.objects.update_or_create(
                                     id=pk_val,
@@ -458,14 +455,13 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                             else:
                                 model_cls.objects.create(**clean_row)
                                 created += 1
-                            transaction.savepoint_commit(sid)
-                        except Exception as e:
-                            transaction.savepoint_rollback(sid)
-                            skipped += 1
-                            logger.warning('Import skip %s row: %s', key, e)
-                    logger.info('Imported %s: %d created, %d updated, %d skipped', key, created, updated, skipped)
+                    except Exception as e:
+                        skipped += 1
+                        logger.warning('Import skip %s row: %s', key, e)
+                logger.info('Imported %s: %d created, %d updated, %d skipped', key, created, updated, skipped)
 
-                for m in imported_models:
+            for m in imported_models:
+                try:
                     table = m._meta.db_table
                     from django.db import connection as db_conn
 
@@ -473,6 +469,8 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                         cur.execute(
                             f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"  # nosec B608
                         )
+                except Exception:
+                    pass
 
         _update('DONE', 'Import completed successfully.', summary=f'{total} categories imported.', percent=100)
 
