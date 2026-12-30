@@ -212,7 +212,6 @@ _FARGATE_TABLE_MAP = [
             'CODE': 'code',
             'head_Name': 'name',
             'HEAD_NAME1': 'head_name_regional',
-            'Parent_Code': 'parent_id',
             'Account_Code': 'account_code',
             'Related_Table_Name': 'related_table_name',
             'INTEREST_AFFECTED': 'interest_affected',
@@ -225,7 +224,6 @@ _FARGATE_TABLE_MAP = [
             'Default_Code': 'default_code',
             'Ac_Group': 'account_group',
             'p_Order': 'display_order',
-            'INTEREST_CODE': 'interest_code_id',
         },
     ),
     (
@@ -253,7 +251,6 @@ _FARGATE_TABLE_MAP = [
         'ACCOUNT_MASTER',
         'savings.SavingsAccount',
         {
-            'CUST_ID': 'member_id',
             'ACCOUNT_NUMBER': 'account_no',
             'LEDGER_NUMBER': 'ledger_number',
             'FOLIO_NUMBER': 'folio_number',
@@ -265,7 +262,6 @@ _FARGATE_TABLE_MAP = [
             'INTEREST_BALANCE': 'interest_balance',
             'PENAL_INTEREST': 'penal_interest',
             'ACCOUNT_TYPE': 'account_type',
-            'INTRODUCER_NO': 'introducer_id',
             'Closing_Date': 'closing_date',
             'SIGN': 'sign',
             'BMDT': 'meeting_date',
@@ -276,9 +272,7 @@ _FARGATE_TABLE_MAP = [
         'DEPOSIT_MASTER',
         'deposits.FixedDeposit',
         {
-            'CUST_ID': 'member_id',
             'ACCOUNT_NUMBER': 'fd_no',
-            'SCHEME_CODE': 'fd_product_id',
             'DEPOSIT_AMOUNT': 'deposit_amount',
             'DEPOSIT_DATE': 'start_date',
             'DEPOSIT_PERIODS': 'tenure_days',
@@ -286,15 +280,12 @@ _FARGATE_TABLE_MAP = [
             'MATURITY_AMOUNT': 'maturity_amount',
             'MATURITY_DATE': 'maturity_date',
             'CERTIFICATE_NUMBER': 'certificate_no',
-            'TRANSFER_ACNO': 'transfer_to_account_id',
-            'LOAN_AGAINST': 'loan_against',
         },
     ),
     (
         'LOAN_MASTER',
         'loans.LoanAccount',
         {
-            'CUST_ID': 'member_id',
             'ACCOUNT_NUMBER': 'loan_no',
             'LOAN_FORM_NO': 'loan_form_no',
             'APPLY_LOAN_AMOUNT': 'applied_amount',
@@ -307,7 +298,6 @@ _FARGATE_TABLE_MAP = [
             'LOAN_DOCUMENT': 'loan_document',
             'SANCTION_DATE': 'sanction_date',
             'SANCTION_AMOUNT': 'sanction_amount',
-            'LOAN_AGAINST': 'remarks',
             'LAPPLY_DATE': 'applied_date',
             'PendingInstallment': 'pending_installments',
             'BalRepayment': 'bal_repayment',
@@ -321,31 +311,22 @@ _FARGATE_TABLE_MAP = [
         'INTEREST_MASTER',
         'accounting.InterestMaster',
         {
-            'ACCOUNT_CODE': 'account_head_id',
             'INTEREST_RATE': 'interest_rate',
             'PENAL_RATE': 'penal_rate',
             'Last_Posting_Date': 'last_posting_date',
         },
     ),
-    (
-        'AGENT_CLIENT_MASTER',
-        'agents.PigmmyAccount',
-        {
-            'CUST_ID': 'member_id',
-            'ACCOUNT_NUMBER': 'account_no',
-            'SB_ACCOUNT_NUMBER': 'linked_savings_account_id',
-            'SD_ACCOUNT_NUMBER': 'security_deposit_account_id',
-            'LOAN_ACCOUNT_NUMBER': 'loan_account_number',
-            'DEPOSIT_PERIODS': 'deposit_period_months',
-            'DEPOSIT_UNITS': 'deposit_units',
-            'INSTALLMENT_AMOUNT': 'installment_amount',
-            'INTEREST_RATE': 'interest_rate',
-            'CLIENT_TYPE': 'client_type',
-            'EXP_DATE': 'expiry_date',
-        },
-    ),
+    ('AGENT_CLIENT_MASTER', '_skip', None),
     ('SCHEME_MASTER', '_scheme_master', None),
 ]
+
+_FARGATE_MATCH_KEY = {
+    'HEAD_MASTER': 'code',
+    'CUSTOMER_MASTER': 'member_no',
+    'ACCOUNT_MASTER': 'account_no',
+    'DEPOSIT_MASTER': 'fd_no',
+    'LOAN_MASTER': 'loan_no',
+}
 
 
 def _map_fargate_row(row, col_map):
@@ -355,6 +336,83 @@ def _map_fargate_row(row, col_map):
         if sql_col in row:
             mapped[django_field] = row[sql_col]
     return mapped
+
+
+def _prepare_fargate_row(table_name, clean_row, raw_row, branch_id):
+    """Resolve FK references and set required defaults for Fargate rows."""
+    from datetime import date
+
+    if table_name == 'CUSTOMER_MASTER':
+        cust_id = raw_row.get('CUST_ID')
+        if cust_id is not None:
+            try:
+                clean_row['id'] = int(cust_id)
+            except (ValueError, TypeError):
+                pass
+        clean_row.setdefault('branch_id', branch_id)
+        clean_row.setdefault('join_date', date(2000, 1, 1))
+        if not clean_row.get('name'):
+            clean_row['name'] = f'Member {clean_row.get("member_no", "?")}'
+        if clean_row.get('phone') is None:
+            clean_row['phone'] = ''
+
+    elif table_name in ('ACCOUNT_MASTER', 'DEPOSIT_MASTER', 'LOAN_MASTER'):
+        cust_id = raw_row.get('CUST_ID')
+        if cust_id is not None:
+            try:
+                clean_row['member_id'] = int(cust_id)
+            except (ValueError, TypeError):
+                pass
+        clean_row.setdefault('branch_id', branch_id)
+        if table_name == 'ACCOUNT_MASTER':
+            clean_row.setdefault('opening_date', date(2000, 1, 1))
+        elif table_name == 'DEPOSIT_MASTER':
+            clean_row.setdefault('start_date', date(2000, 1, 1))
+            clean_row.setdefault('maturity_date', date(2001, 1, 1))
+            clean_row.setdefault('tenure_days', 365)
+            clean_row.setdefault('maturity_amount', clean_row.get('deposit_amount', 0))
+            clean_row.setdefault('deposit_amount', 0)
+            clean_row.setdefault('interest_rate', 0)
+        elif table_name == 'LOAN_MASTER':
+            clean_row.setdefault('applied_date', date(2000, 1, 1))
+            clean_row.setdefault('applied_amount', 0)
+            clean_row.setdefault('interest_rate', 0)
+            clean_row.setdefault('tenure_months', 12)
+
+    elif table_name == 'INTEREST_MASTER':
+        code = raw_row.get('ACCOUNT_CODE', '')
+        if code:
+            from apps.accounting.models import ChartOfAccounts
+
+            head = ChartOfAccounts.objects.filter(code=str(code)).first()
+            if head:
+                clean_row['account_head_id'] = head.id
+        clean_row.setdefault('min_period', 0)
+        clean_row.setdefault('max_period', 9999)
+
+
+def _resolve_head_fks(data):
+    """After importing ChartOfAccounts, resolve parent and interest_code FKs by code lookup."""
+    from apps.accounting.models import ChartOfAccounts
+
+    head_rows = data.get('HEAD_MASTER', [])
+    if not head_rows:
+        return
+    code_to_id = dict(ChartOfAccounts.objects.values_list('code', 'id'))
+    for row in head_rows:
+        code = str(row.get('CODE', ''))
+        head_id = code_to_id.get(code)
+        if not head_id:
+            continue
+        updates = {}
+        parent_code = row.get('Parent_Code')
+        if parent_code and str(parent_code) in code_to_id:
+            updates['parent_id'] = code_to_id[str(parent_code)]
+        interest_code = row.get('INTEREST_CODE')
+        if interest_code and str(interest_code) in code_to_id:
+            updates['interest_code_id'] = code_to_id[str(interest_code)]
+        if updates:
+            ChartOfAccounts.objects.filter(id=head_id).update(**updates)
 
 
 def _run_json_import_thread(task_id, json_path, schema_name):
@@ -420,6 +478,16 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                 admin.role = 'admin'
                 admin.save(update_fields=['role'])
 
+            default_branch_id = None
+            if is_fargate:
+                from apps.branches.models import Branch
+
+                branch, _ = Branch.objects.get_or_create(
+                    branch_code='HO',
+                    defaults={'branch_name': 'Head Office'},
+                )
+                default_branch_id = branch.id
+
             imported_models = []
             for i, (key, model_cls, col_map, rows) in enumerate(import_items):
                 pct = int((i / total) * 100)
@@ -428,9 +496,11 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                 imported_models.append(model_cls)
                 created = updated = skipped = 0
                 valid_fields = {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
+                match_field = _FARGATE_MATCH_KEY.get(key) if col_map else None
                 for row in rows:
                     if col_map:
                         clean_row = _map_fargate_row(row, col_map)
+                        _prepare_fargate_row(key, clean_row, row, default_branch_id)
                     else:
                         valid_cols = {f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                         clean_row = {
@@ -448,17 +518,26 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                                     id=pk_val,
                                     defaults=clean_row,
                                 )
-                                if is_new:
-                                    created += 1
-                                else:
-                                    updated += 1
+                            elif match_field and match_field in clean_row:
+                                match_val = clean_row.pop(match_field)
+                                _obj, is_new = model_cls.objects.update_or_create(
+                                    **{match_field: match_val},
+                                    defaults=clean_row,
+                                )
                             else:
                                 model_cls.objects.create(**clean_row)
+                                is_new = True
+                            if is_new:
                                 created += 1
+                            else:
+                                updated += 1
                     except Exception as e:
                         skipped += 1
                         logger.warning('Import skip %s row: %s', key, e)
                 logger.info('Imported %s: %d created, %d updated, %d skipped', key, created, updated, skipped)
+
+            if is_fargate:
+                _resolve_head_fks(data)
 
             for m in imported_models:
                 try:
