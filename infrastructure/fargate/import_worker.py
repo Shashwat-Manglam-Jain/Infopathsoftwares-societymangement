@@ -10,7 +10,6 @@ from decimal import Decimal
 
 S3_BUCKET = os.environ['S3_BUCKET']
 S3_PREFIX = os.environ['S3_PREFIX']
-BAK_EXT = os.environ.get('BAK_EXT', '.bak')
 SA_PASSWORD = os.environ.get('MSSQL_SA_PASSWORD', 'Str0ng!Imp0rt#99')
 DB_NAME = 'SocietyDB'
 
@@ -44,33 +43,10 @@ def main():
             stderr=subprocess.STDOUT,
         )
 
-        update_status(s3, 'DOWNLOADING', 'Downloading backup from S3...')
-        os.makedirs('/var/opt/mssql/backup', exist_ok=True)
+        update_status(s3, 'DOWNLOADING', 'Downloading .bak from S3...')
         bak_path = '/var/opt/mssql/backup/society.bak'
-        dl_key = f'{S3_PREFIX}/society{BAK_EXT}'
-        if BAK_EXT == '.rar':
-            rar_path = '/var/opt/mssql/backup/society.rar'
-            s3.download_file(S3_BUCKET, dl_key, rar_path)
-            update_status(s3, 'EXTRACTING', 'Extracting .rar archive...')
-            ret = subprocess.run(
-                ['unrar', 'e', '-o+', rar_path, '/var/opt/mssql/backup/'],
-                capture_output=True, text=True,
-            )
-            if ret.returncode != 0:
-                raise RuntimeError(f'unrar failed: {ret.stderr}')
-            os.remove(rar_path)
-            extracted = [
-                f for f in os.listdir('/var/opt/mssql/backup/')
-                if f != 'society.rar'
-            ]
-            if not extracted:
-                raise RuntimeError('No files found after extracting .rar')
-            extracted_path = os.path.join('/var/opt/mssql/backup/', extracted[0])
-            if extracted_path != bak_path:
-                os.rename(extracted_path, bak_path)
-            print(f'Extracted: {extracted[0]} -> society.bak')
-        else:
-            s3.download_file(S3_BUCKET, dl_key, bak_path)
+        os.makedirs('/var/opt/mssql/backup', exist_ok=True)
+        s3.download_file(S3_BUCKET, f'{S3_PREFIX}/society.bak', bak_path)
 
         update_status(s3, 'DOCKER_WAIT', 'Waiting for SQL Server to start...')
         import pymssql

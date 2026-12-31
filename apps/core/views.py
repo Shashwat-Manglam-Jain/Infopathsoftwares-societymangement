@@ -71,16 +71,34 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 'and ECS_SUBNETS in environment variables.'
             )
 
-        # --- Step 1: Upload .bak/.rar to S3 ---
-        _update('UPLOADING', 'Uploading backup to cloud storage...')
+        # --- Step 1: Extract .rar if needed, then upload .bak to S3 ---
+        _update('UPLOADING', 'Preparing backup file...')
         s3 = boto3.client(
             's3',
             region_name=settings.AWS_S3_REGION_NAME,
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
         )
-        bak_ext = os.path.splitext(bak_file_path)[1] or '.bak'
-        s3_key = f'{s3_prefix}/society{bak_ext}'
+        if bak_file_path.lower().endswith('.rar'):
+            import subprocess
+
+            _update('UPLOADING', 'Extracting .rar archive...')
+            extract_dir = os.path.join(os.path.dirname(bak_file_path), f'{task_id}_extract')
+            os.makedirs(extract_dir, exist_ok=True)
+            ret = subprocess.run(
+                ['unrar', 'e', '-o+', bak_file_path, extract_dir],
+                capture_output=True, text=True,
+            )
+            os.remove(bak_file_path)
+            if ret.returncode != 0:
+                raise RuntimeError(f'Failed to extract .rar: {ret.stderr}')
+            extracted = os.listdir(extract_dir)
+            if not extracted:
+                raise RuntimeError('No files found inside .rar archive')
+            bak_file_path = os.path.join(extract_dir, extracted[0])
+
+        _update('UPLOADING', 'Uploading backup to cloud storage...')
+        s3_key = f'{s3_prefix}/society.bak'
         s3.upload_file(bak_file_path, bucket, s3_key)
         os.remove(bak_file_path)
 
@@ -115,7 +133,6 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                         'environment': [
                             {'name': 'S3_BUCKET', 'value': bucket},
                             {'name': 'S3_PREFIX', 'value': s3_prefix},
-                            {'name': 'BAK_EXT', 'value': bak_ext},
                         ],
                     }
                 ]
