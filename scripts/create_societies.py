@@ -1,4 +1,4 @@
-"""Run on production: python manage.py shell < scripts/create_societies.py"""
+"""Run on production: python3 manage.py shell < scripts/create_societies.py"""
 
 from apps.tenants.models import Domain, Society
 from django.contrib.auth import get_user_model
@@ -6,12 +6,13 @@ from django_tenants.utils import schema_context
 
 User = get_user_model()
 
-# Delete ALL existing societies
-print('Deleting existing societies...')
-for s in Society.objects.all():
+# Delete non-public tenant societies only (never drop the public schema)
+print('Deleting existing tenant societies...')
+for s in Society.objects.exclude(schema_name='public'):
     print(f'  Dropping: {s.schema_name} ({s.name})')
     Domain.objects.filter(tenant=s).delete()
     s.delete(force_drop=True)
+print('Done.')
 
 SOCIETIES = [
     ('mes', 'MES Employees Society', 'mes.infopathsolutions.in'),
