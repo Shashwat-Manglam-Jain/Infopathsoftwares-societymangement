@@ -356,6 +356,16 @@ _FARGATE_TABLE_MAP = [
             'Last_Posting_Date': 'last_posting_date',
         },
     ),
+    ('NOMINATION_MASTER', 'members.AccountNominee', {
+        'ACCOUNT_NUMBER': 'account_number',
+        'NAME': 'name',
+        'RELATION': 'relation',
+        'ADDRESS': 'address',
+        'CITY': 'city',
+        'PINCODE': 'pincode',
+        'PHONE': 'phone',
+        'NJ_TYPE': 'nj_type',
+    }),
     ('AGENT_CLIENT_MASTER', '_skip', None),
     ('SCHEME_MASTER', '_scheme_master', None),
 ]
@@ -432,8 +442,12 @@ def _prepare_fargate_row(table_name, clean_row, raw_row, branch_id, admin_id=Non
                 pass
         clean_row.setdefault('branch_id', branch_id)
         if table_name == 'ACCOUNT_MASTER':
+            if 'account_no' in clean_row:
+                clean_row['account_no'] = _convert_account_number(clean_row['account_no'])
             clean_row.setdefault('opening_date', date(2000, 1, 1))
         elif table_name == 'DEPOSIT_MASTER':
+            if 'fd_no' in clean_row:
+                clean_row['fd_no'] = _convert_account_number(clean_row['fd_no'])
             clean_row.setdefault('start_date', date(2000, 1, 1))
             clean_row.setdefault('maturity_date', date(2001, 1, 1))
             clean_row.setdefault('tenure_days', 365)
@@ -443,10 +457,17 @@ def _prepare_fargate_row(table_name, clean_row, raw_row, branch_id, admin_id=Non
             if admin_id:
                 clean_row.setdefault('created_by_id', admin_id)
         elif table_name == 'LOAN_MASTER':
+            if 'loan_no' in clean_row:
+                clean_row['loan_no'] = _convert_account_number(clean_row['loan_no'])
             clean_row.setdefault('applied_date', date(2000, 1, 1))
             clean_row.setdefault('applied_amount', 0)
             clean_row.setdefault('interest_rate', 0)
             clean_row.setdefault('tenure_months', 12)
+
+    elif table_name == 'NOMINATION_MASTER':
+        if 'account_number' in clean_row:
+            clean_row['account_number'] = _convert_account_number(clean_row['account_number'])
+        clean_row.setdefault('nj_type', 'N')
 
     elif table_name == 'INTEREST_MASTER':
         code = raw_row.get('ACCOUNT_CODE', '')
@@ -458,6 +479,21 @@ def _prepare_fargate_row(table_name, clean_row, raw_row, branch_id, admin_id=Non
                 clean_row['account_head_id'] = head.id
         clean_row.setdefault('min_period', 0)
         clean_row.setdefault('max_period', 9999)
+
+
+def _convert_account_number(old_no):
+    """Convert legacy 8-digit account number to new 12-char format.
+
+    Old: 00300001 → New: H00030000001
+    Structure: H + account_code(4 digits) + sequence(7 digits)
+    """
+    old_no = str(old_no).strip()
+    digits = ''.join(c for c in old_no if c.isdigit())
+    if len(digits) < 4 or len(digits) > 8:
+        return old_no
+    ac_code = digits[:3]
+    seq = digits[3:]
+    return f'H{ac_code.zfill(4)}{seq.zfill(7)}'
 
 
 def _resolve_head_fks(data):
@@ -482,6 +518,257 @@ def _resolve_head_fks(data):
             updates['interest_code_id'] = code_to_id[str(interest_code)]
         if updates:
             ChartOfAccounts.objects.filter(id=head_id).update(**updates)
+
+
+def _import_dayend_rows(rows, branch_id):
+    """Import DayEnd_Master rows into DayEndLog."""
+    from apps.dayend.models import DayEndLog
+
+    created = skipped = 0
+    for row in rows:
+        tr_date = str(row.get('TR_DATE', ''))[:10]
+        if not tr_date or tr_date == '':
+            skipped += 1
+            continue
+        is_complete = row.get('TR_DAYEND') in _BOOL_TRUE
+        try:
+            DayEndLog.objects.update_or_create(
+                branch_id=branch_id,
+                processing_date=tr_date,
+                defaults={
+                    'status': 'completed' if is_complete else 'running',
+                    'cashbook_entries_posted': 1 if row.get('CASH_BOOK') in _BOOL_TRUE else 0,
+                },
+            )
+            created += 1
+        except Exception:
+            skipped += 1
+    return created, skipped
+
+
+def _import_cashbook_rows(rows, branch_id):
+    """Import CASHBOOK_MASTER/CBook* rows into CashbookMaster daily summaries."""
+    from collections import defaultdict
+    from decimal import Decimal
+
+    from apps.accounting.models import CashbookMaster
+
+    by_date = defaultdict(list)
+    for row in rows:
+        dt = str(row.get('TR_DATE', ''))[:10]
+        if dt:
+            by_date[dt].append(row)
+
+    created = 0
+    for dt, entries in by_date.items():
+        opening = closing = Decimal('0')
+        receipt_cash = receipt_transfer = Decimal('0')
+        payment_cash = payment_transfer = Decimal('0')
+
+        for r in entries:
+            amt = Decimal(str(r.get('TR_AMOUNT', 0)).strip() or '0')
+            tr_type = str(r.get('TR_TYPE', '')).strip()
+            tr_mode = str(r.get('TR_MODE', '')).strip().upper()
+            tr_no = str(r.get('TR_NO', '')).strip()
+            code = str(r.get('CODE', '')).strip()
+            remarks = str(r.get('REMARKS', '')).strip()
+
+            if code == 'S002' and tr_no == '98' and 'Opning' in remarks:
+                opening = amt
+                continue
+            if code == 'S002' and tr_no == '99' and 'Closing' in remarks:
+                closing = amt
+                continue
+
+            if tr_type == 'CR':
+                if 'CASH' in tr_mode:
+                    receipt_cash += amt
+                else:
+                    receipt_transfer += amt
+            elif tr_type == 'DR':
+                if 'CASH' in tr_mode:
+                    payment_cash += amt
+                else:
+                    payment_transfer += amt
+
+        try:
+            CashbookMaster.objects.update_or_create(
+                branch_id=branch_id,
+                txn_date=dt,
+                defaults={
+                    'opening_balance': opening,
+                    'closing_balance': closing,
+                    'total_receipts': receipt_cash + receipt_transfer,
+                    'total_payments': payment_cash + payment_transfer,
+                    'receipt_cash': receipt_cash,
+                    'receipt_transfer': receipt_transfer,
+                    'payment_cash': payment_cash,
+                    'payment_transfer': payment_transfer,
+                    'is_closed': True,
+                },
+            )
+            created += 1
+        except Exception:
+            pass
+    return created
+
+
+def _import_ledger_rows(rows, branch_id, admin_id):
+    """Import Ledger_MASTER rows into JournalEntry/JournalLine."""
+    from decimal import Decimal
+
+    from django.db import transaction
+
+    from apps.accounting.models import ChartOfAccounts, JournalEntry, JournalLine
+
+    code_to_head = {h.code: h for h in ChartOfAccounts.objects.all()}
+    accode_to_head = {}
+    for h in code_to_head.values():
+        if h.account_code:
+            accode_to_head[h.account_code] = h
+    cash_head = code_to_head.get('S002')
+
+    created = skipped = 0
+    for row in rows:
+        amt = Decimal(str(row.get('TR_AMOUNT', 0)).strip() or '0')
+        if amt == 0:
+            skipped += 1
+            continue
+
+        tr_date = str(row.get('TR_DATE', ''))[:10]
+        if not tr_date:
+            skipped += 1
+            continue
+
+        account_number = str(row.get('ACCOUNT_NUMBER', '')).strip()
+        tr_type = str(row.get('TR_TYPE', '')).strip()
+        mode = str(row.get('MODE', '')).strip().upper()
+        ch_bk_code = str(row.get('CH_BK_CODE', '')).strip()
+        tr_no = str(row.get('TR_NO', '')).strip()
+        description = str(row.get('DESCRIPTION', '')).strip()
+        remarks = str(row.get('REMARKS', '')).strip()
+        chq_no = str(row.get('CHQ_NO', '') or '').strip()
+
+        personal_head = code_to_head.get(ch_bk_code)
+        if 'CASH' in mode:
+            contra_head = cash_head
+        elif len(account_number) >= 3:
+            contra_head = accode_to_head.get(account_number[:3])
+        else:
+            contra_head = cash_head
+        if not personal_head or not contra_head:
+            skipped += 1
+            continue
+
+        new_account_number = _convert_account_number(account_number)
+        voucher_type = 'receipt' if tr_type == 'CR' else 'payment'
+        payment_mode = 'transfer' if 'TRANSFER' in mode else 'cash'
+
+        try:
+            with transaction.atomic():
+                je = JournalEntry.objects.create(
+                    entry_date=tr_date,
+                    voucher_no=f'IMP-{tr_date}-{tr_no}',
+                    voucher_type=voucher_type,
+                    branch_id=branch_id,
+                    narration=description or remarks,
+                    payment_mode=payment_mode,
+                    cheque_no=chq_no,
+                    is_posted=True,
+                    created_by_id=admin_id,
+                    reference_type='legacy_import',
+                )
+                if tr_type == 'CR':
+                    JournalLine.objects.create(
+                        journal_entry=je, gl_account=personal_head,
+                        credit_amount=amt, account_number=new_account_number,
+                        narration=description,
+                    )
+                    JournalLine.objects.create(
+                        journal_entry=je, gl_account=contra_head,
+                        debit_amount=amt, narration=description,
+                    )
+                else:
+                    JournalLine.objects.create(
+                        journal_entry=je, gl_account=personal_head,
+                        debit_amount=amt, account_number=new_account_number,
+                        narration=description,
+                    )
+                    JournalLine.objects.create(
+                        journal_entry=je, gl_account=contra_head,
+                        credit_amount=amt, narration=description,
+                    )
+                created += 1
+        except Exception:
+            skipped += 1
+    return created, skipped
+
+
+def _import_kyc_data(rows):
+    """Update Member fields from Data_Entry KYC data."""
+    from apps.members.models import Member
+
+    updated = skipped = 0
+    for row in rows:
+        ac_no = row.get('Ac_no')
+        if not ac_no:
+            skipped += 1
+            continue
+        try:
+            member_no = str(int(float(ac_no)))
+        except (ValueError, TypeError):
+            skipped += 1
+            continue
+
+        updates = {}
+        aadhar = str(row.get('Adhar_no', '')).strip()
+        if aadhar and aadhar != '0':
+            updates['aadhar_no'] = aadhar[:12]
+        pan = str(row.get('pan_no', '')).strip()
+        if pan and pan != '0':
+            updates['pan_no'] = pan[:10]
+
+        if updates:
+            count = Member.objects.filter(member_no=member_no).update(**updates)
+            if count:
+                updated += 1
+            else:
+                skipped += 1
+        else:
+            skipped += 1
+    return updated, skipped
+
+
+_CUSTOM_TABLES = ['DayEnd_Master', 'CASHBOOK_MASTER', 'Ledger_MASTER', 'Data_Entry']
+
+
+def _import_custom_tables(data, branch_id, admin_id, log_fn=None):
+    """Import tables that need custom handling (not simple column mapping)."""
+    if log_fn is None:
+        log_fn = logger.info
+
+    dayend = data.get('DayEnd_Master', [])
+    if dayend:
+        c, s = _import_dayend_rows(dayend, branch_id)
+        log_fn('DayEnd: %d imported, %d skipped', c, s)
+
+    cb_rows = list(data.get('CASHBOOK_MASTER', []))
+    for key in data:
+        if key.startswith('CBook') and isinstance(data[key], list):
+            cb_rows.extend(data[key])
+    if cb_rows:
+        c = _import_cashbook_rows(cb_rows, branch_id)
+        log_fn('Cashbook: %d daily summaries created', c)
+
+    ledger = data.get('Ledger_MASTER', [])
+    if ledger:
+        c, s = _import_ledger_rows(ledger, branch_id, admin_id)
+        log_fn('Ledger: %d entries imported, %d skipped', c, s)
+
+    kyc = data.get('Data_Entry', [])
+    if kyc:
+        u, s = _import_kyc_data(kyc)
+        log_fn('KYC: %d members updated, %d skipped', u, s)
 
 
 def _run_json_import_thread(task_id, json_path, schema_name):
@@ -610,6 +897,7 @@ def _run_json_import_thread(task_id, json_path, schema_name):
 
             if is_fargate:
                 _resolve_head_fks(data)
+                _import_custom_tables(data, default_branch_id, admin_id)
 
             for m in imported_models:
                 try:
