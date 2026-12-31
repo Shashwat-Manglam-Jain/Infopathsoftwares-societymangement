@@ -1,8 +1,10 @@
 """Run on production: python3 manage.py shell < scripts/create_societies.py"""
+# ruff: noqa: T201
 
-from apps.tenants.models import Domain, Society
 from django.contrib.auth import get_user_model
 from django_tenants.utils import schema_context
+
+from apps.tenants.models import Domain, Society
 
 User = get_user_model()
 

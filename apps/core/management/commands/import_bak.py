@@ -22,7 +22,6 @@ import uuid
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-
 SOCIETIES = {
     'mes': 'MES Employees Society',
     'swami': 'Swami Vivekanand Society',
@@ -242,9 +241,9 @@ class Command(BaseCommand):
             raise CommandError('No importable tables found in JSON.')
 
         with schema_context(schema_name):
-            User = get_user_model()
-            if not User.objects.filter(is_superuser=True).exists():
-                admin = User.objects.create_superuser(username='admin', password='admin123')
+            user_model = get_user_model()
+            if not user_model.objects.filter(is_superuser=True).exists():
+                admin = user_model.objects.create_superuser(username='admin', password='admin123')
                 admin.role = 'admin'
                 admin.save(update_fields=['role'])
 
@@ -274,12 +273,14 @@ class Command(BaseCommand):
                         with transaction.atomic():
                             if pk_val is not None:
                                 _, is_new = model_cls.objects.update_or_create(
-                                    id=pk_val, defaults=clean_row,
+                                    id=pk_val,
+                                    defaults=clean_row,
                                 )
                             elif match_field and match_field in clean_row:
                                 match_val = clean_row.pop(match_field)
                                 _, is_new = model_cls.objects.update_or_create(
-                                    **{match_field: match_val}, defaults=clean_row,
+                                    **{match_field: match_val},
+                                    defaults=clean_row,
                                 )
                             else:
                                 model_cls.objects.create(**clean_row)
@@ -297,13 +298,12 @@ class Command(BaseCommand):
 
             _resolve_head_fks(data)
 
-            for sql_table, model_cls, col_map, rows in import_items:
+            for _sql_table, model_cls, _col_map, _rows in import_items:
                 try:
                     table = model_cls._meta.db_table
                     with connection.cursor() as cur:
                         cur.execute(
-                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
-                            f"COALESCE(MAX(id), 1)) FROM {table}"
+                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"
                         )
                 except Exception:
                     pass

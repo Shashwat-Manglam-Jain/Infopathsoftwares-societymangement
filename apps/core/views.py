@@ -87,7 +87,8 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
             os.makedirs(extract_dir, exist_ok=True)
             ret = subprocess.run(
                 ['unrar', 'e', '-o+', bak_file_path, extract_dir],
-                capture_output=True, text=True,
+                capture_output=True,
+                text=True,
             )
             os.remove(bak_file_path)
             if ret.returncode != 0:
