@@ -264,7 +264,6 @@ _FARGATE_TABLE_MAP = [
             'Sub_Group': 'sub_group',
             'Default_Code': 'default_code',
             'Ac_Group': 'account_group',
-            'p_Order': 'display_order',
         },
     ),
     (
@@ -379,7 +378,34 @@ def _map_fargate_row(row, col_map):
     return mapped
 
 
-def _prepare_fargate_row(table_name, clean_row, raw_row, branch_id):
+_BOOL_TRUE = frozenset(('Y', 'y', 'Yes', 'yes', 'TRUE', 'true', '1', True, 1))
+_BOOL_FALSE = frozenset(('N', 'n', 'No', 'no', 'FALSE', 'false', '0', False, 0, '', None))
+
+
+def _coerce_field_values(model_cls, clean_row):
+    """Convert raw SQL Server values to types Django model fields expect."""
+    from django.db import models
+
+    field_map = {f.attname: f for f in model_cls._meta.get_fields() if hasattr(f, 'attname')}
+    for key, val in list(clean_row.items()):
+        field = field_map.get(key)
+        if field is None:
+            continue
+        if isinstance(field, (models.BooleanField, models.NullBooleanField)):
+            if val in _BOOL_TRUE:
+                clean_row[key] = True
+            elif val in _BOOL_FALSE:
+                clean_row[key] = False
+        elif isinstance(field, models.DateField) and isinstance(val, str) and 'T' in val:
+            clean_row[key] = val.split('T')[0]
+        elif isinstance(field, models.DecimalField) and val is not None:
+            try:
+                clean_row[key] = str(val).strip() or '0'
+            except Exception:
+                clean_row[key] = '0'
+
+
+def _prepare_fargate_row(table_name, clean_row, raw_row, branch_id, admin_id=None):
     """Resolve FK references and set required defaults for Fargate rows."""
     from datetime import date
 
@@ -414,6 +440,8 @@ def _prepare_fargate_row(table_name, clean_row, raw_row, branch_id):
             clean_row.setdefault('maturity_amount', clean_row.get('deposit_amount', 0))
             clean_row.setdefault('deposit_amount', 0)
             clean_row.setdefault('interest_rate', 0)
+            if admin_id:
+                clean_row.setdefault('created_by_id', admin_id)
         elif table_name == 'LOAN_MASTER':
             clean_row.setdefault('applied_date', date(2000, 1, 1))
             clean_row.setdefault('applied_amount', 0)
@@ -425,7 +453,7 @@ def _prepare_fargate_row(table_name, clean_row, raw_row, branch_id):
         if code:
             from apps.accounting.models import ChartOfAccounts
 
-            head = ChartOfAccounts.objects.filter(code=str(code)).first()
+            head = ChartOfAccounts.objects.filter(account_code=str(code)).first()
             if head:
                 clean_row['account_head_id'] = head.id
         clean_row.setdefault('min_period', 0)
@@ -514,10 +542,12 @@ def _run_json_import_thread(task_id, json_path, schema_name):
             from django.contrib.auth import get_user_model
 
             user_model = get_user_model()
-            if not user_model.objects.filter(is_superuser=True).exists():
-                admin = user_model.objects.create_superuser(username='admin', password='admin123')
-                admin.role = 'admin'
-                admin.save(update_fields=['role'])
+            admin_user = user_model.objects.filter(is_superuser=True).first()
+            if not admin_user:
+                admin_user = user_model.objects.create_superuser(username='admin', password='admin123')
+                admin_user.role = 'admin'
+                admin_user.save(update_fields=['role'])
+            admin_id = admin_user.pk
 
             default_branch_id = None
             if is_fargate:
@@ -541,7 +571,8 @@ def _run_json_import_thread(task_id, json_path, schema_name):
                 for row in rows:
                     if col_map:
                         clean_row = _map_fargate_row(row, col_map)
-                        _prepare_fargate_row(key, clean_row, row, default_branch_id)
+                        _prepare_fargate_row(key, clean_row, row, default_branch_id, admin_id)
+                        _coerce_field_values(model_cls, clean_row)
                     else:
                         valid_cols = {f.column: f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                         clean_row = {

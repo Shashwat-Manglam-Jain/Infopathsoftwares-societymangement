@@ -213,6 +213,7 @@ class Command(BaseCommand):
         from apps.core.views import (
             _FARGATE_MATCH_KEY,
             _FARGATE_TABLE_MAP,
+            _coerce_field_values,
             _map_fargate_row,
             _prepare_fargate_row,
             _resolve_head_fks,
@@ -242,10 +243,12 @@ class Command(BaseCommand):
 
         with schema_context(schema_name):
             user_model = get_user_model()
-            if not user_model.objects.filter(is_superuser=True).exists():
-                admin = user_model.objects.create_superuser(username='admin', password='admin123')
-                admin.role = 'admin'
-                admin.save(update_fields=['role'])
+            admin_user = user_model.objects.filter(is_superuser=True).first()
+            if not admin_user:
+                admin_user = user_model.objects.create_superuser(username='admin', password='admin123')
+                admin_user.role = 'admin'
+                admin_user.save(update_fields=['role'])
+            admin_id = admin_user.pk
 
             from apps.branches.models import Branch
 
@@ -263,7 +266,8 @@ class Command(BaseCommand):
 
                 for row in rows:
                     clean_row = _map_fargate_row(row, col_map)
-                    _prepare_fargate_row(sql_table, clean_row, row, branch.id)
+                    _prepare_fargate_row(sql_table, clean_row, row, branch.id, admin_id)
+                    _coerce_field_values(model_cls, clean_row)
                     clean_row = {k: v for k, v in clean_row.items() if k in valid_fields}
                     if not clean_row:
                         skipped += 1
