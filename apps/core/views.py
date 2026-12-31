@@ -56,7 +56,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
 
     cache_key = f'import_progress_{task_id}'
     bucket = settings.AWS_STORAGE_BUCKET_NAME
-    s3_prefix = f'imports/{task_id}'
+    s3_prefix = f'imports/{schema_name}'
 
     def _update(state, detail, **extra):
         try:
@@ -98,10 +98,31 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 raise RuntimeError('No files found inside .rar archive')
             bak_file_path = os.path.join(extract_dir, extracted[0])
 
-        _update('UPLOADING', 'Uploading backup to cloud storage...')
         s3_key = f'{s3_prefix}/society.bak'
-        s3.upload_file(bak_file_path, bucket, s3_key)
-        os.remove(bak_file_path)
+        local_size = os.path.getsize(bak_file_path)
+        skip_upload = False
+        try:
+            head = s3.head_object(Bucket=bucket, Key=s3_key)
+            if head['ContentLength'] == local_size:
+                skip_upload = True
+                logger.info('S3 already has %s (%d bytes), skipping upload', s3_key, local_size)
+        except Exception:
+            pass
+
+        if skip_upload:
+            _update('UPLOADING', 'Backup already in cloud, skipping upload...')
+            os.remove(bak_file_path)
+        else:
+            _update('UPLOADING', 'Uploading backup to cloud storage...')
+            s3.upload_file(bak_file_path, bucket, s3_key)
+            os.remove(bak_file_path)
+
+        # Clean up stale status/data from previous runs on same schema
+        for old_key in [f'{s3_prefix}/status.json', f'{s3_prefix}/data.json']:
+            try:
+                s3.delete_object(Bucket=bucket, Key=old_key)
+            except Exception:
+                pass
 
         # --- Step 2: Launch Fargate task ---
         _update('DOCKER_START', 'Starting cloud import task...')
@@ -190,8 +211,8 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
         _update('IMPORTING', 'Importing data into database...')
         _run_json_import_thread(task_id, json_path, schema_name)
 
-        # --- Step 6: Cleanup S3 ---
-        for key in [s3_key, status_key, json_key]:
+        # --- Step 6: Cleanup S3 (keep .bak for reuse, delete status/data) ---
+        for key in [status_key, json_key]:
             try:
                 s3.delete_object(Bucket=bucket, Key=key)
             except Exception:
