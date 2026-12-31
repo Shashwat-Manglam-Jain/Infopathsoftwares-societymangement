@@ -261,7 +261,7 @@ class Command(BaseCommand):
     def _import_json(self, schema_name, json_path):
         file_size = os.path.getsize(json_path)
         if file_size > 500 * 1024 * 1024:
-            self.stdout.write(f'  Large file ({file_size // (1024*1024)}MB) — using streaming import...')
+            self.stdout.write(f'  Large file ({file_size // (1024 * 1024)}MB) — using streaming import...')
             return self._import_json_streaming(schema_name, json_path)
         return self._import_json_small(schema_name, json_path)
 
@@ -291,7 +291,7 @@ class Command(BaseCommand):
             end = self._find_array_end(mm, after)
             if end == -1:
                 return None
-            return json.loads(mm[after:end + 1])
+            return json.loads(mm[after : end + 1])
 
     def _find_array_end(self, mm, start):
         """Find matching ] for [ at start, respecting JSON strings."""
@@ -393,9 +393,7 @@ class Command(BaseCommand):
                     self.stdout.write(f' {len(rows)} rows')
                     self.stdout.write(f'    {label}: importing...', ending='')
                     created = updated = skipped = 0
-                    valid_fields = {
-                        f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')
-                    }
+                    valid_fields = {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
                     match_field = _FARGATE_MATCH_KEY.get(sql_table)
 
                     for row in rows:
@@ -469,25 +467,30 @@ class Command(BaseCommand):
                         with connection.cursor() as cur:
                             cur.execute(
                                 f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
-                                f"COALESCE(MAX(id), 1)) FROM {table}"
+                                f'COALESCE(MAX(id), 1)) FROM {table}'
                             )
                     except Exception:
                         pass
 
-                for tbl in ['dayend_dayendlog', 'accounting_cashbookmaster',
-                            'accounting_journalentry', 'accounting_journalline']:
+                for tbl in [
+                    'dayend_dayendlog',
+                    'accounting_cashbookmaster',
+                    'accounting_journalentry',
+                    'accounting_journalline',
+                ]:
                     try:
                         with connection.cursor() as cur:
                             cur.execute(
-                                f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), "
-                                f"COALESCE(MAX(id), 1)) FROM {tbl}"
+                                f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE(MAX(id), 1)) FROM {tbl}"
                             )
                     except Exception:
                         pass
 
             mm.close()
 
-        self.stdout.write(self.style.SUCCESS(f'    Done — {table_count} standard + custom tables imported (streaming).'))
+        self.stdout.write(
+            self.style.SUCCESS(f'    Done — {table_count} standard + custom tables imported (streaming).')
+        )
 
     def _import_json_small(self, schema_name, json_path):
         from django.apps import apps
@@ -605,8 +608,12 @@ class Command(BaseCommand):
                 except Exception:
                     pass
 
-            for tbl in ['dayend_dayendlog', 'accounting_cashbookmaster',
-                        'accounting_journalentry', 'accounting_journalline']:
+            for tbl in [
+                'dayend_dayendlog',
+                'accounting_cashbookmaster',
+                'accounting_journalentry',
+                'accounting_journalline',
+            ]:
                 try:
                     with connection.cursor() as cur:
                         cur.execute(

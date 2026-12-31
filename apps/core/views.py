@@ -356,16 +356,20 @@ _FARGATE_TABLE_MAP = [
             'Last_Posting_Date': 'last_posting_date',
         },
     ),
-    ('NOMINATION_MASTER', 'members.AccountNominee', {
-        'ACCOUNT_NUMBER': 'account_number',
-        'NAME': 'name',
-        'RELATION': 'relation',
-        'ADDRESS': 'address',
-        'CITY': 'city',
-        'PINCODE': 'pincode',
-        'PHONE': 'phone',
-        'NJ_TYPE': 'nj_type',
-    }),
+    (
+        'NOMINATION_MASTER',
+        'members.AccountNominee',
+        {
+            'ACCOUNT_NUMBER': 'account_number',
+            'NAME': 'name',
+            'RELATION': 'relation',
+            'ADDRESS': 'address',
+            'CITY': 'city',
+            'PINCODE': 'pincode',
+            'PHONE': 'phone',
+            'NJ_TYPE': 'nj_type',
+        },
+    ),
     ('AGENT_CLIENT_MASTER', '_skip', None),
     ('SCHEME_MASTER', '_scheme_master', None),
 ]
@@ -680,23 +684,31 @@ def _import_ledger_rows(rows, branch_id, admin_id):
                 )
                 if tr_type == 'CR':
                     JournalLine.objects.create(
-                        journal_entry=je, gl_account=personal_head,
-                        credit_amount=amt, account_number=new_account_number,
+                        journal_entry=je,
+                        gl_account=personal_head,
+                        credit_amount=amt,
+                        account_number=new_account_number,
                         narration=description,
                     )
                     JournalLine.objects.create(
-                        journal_entry=je, gl_account=contra_head,
-                        debit_amount=amt, narration=description,
+                        journal_entry=je,
+                        gl_account=contra_head,
+                        debit_amount=amt,
+                        narration=description,
                     )
                 else:
                     JournalLine.objects.create(
-                        journal_entry=je, gl_account=personal_head,
-                        debit_amount=amt, account_number=new_account_number,
+                        journal_entry=je,
+                        gl_account=personal_head,
+                        debit_amount=amt,
+                        account_number=new_account_number,
                         narration=description,
                     )
                     JournalLine.objects.create(
-                        journal_entry=je, gl_account=contra_head,
-                        credit_amount=amt, narration=description,
+                        journal_entry=je,
+                        gl_account=contra_head,
+                        credit_amount=amt,
+                        narration=description,
                     )
                 created += 1
         except Exception:
