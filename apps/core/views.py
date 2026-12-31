@@ -71,7 +71,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                 'and ECS_SUBNETS in environment variables.'
             )
 
-        # --- Step 1: Upload .bak to S3 ---
+        # --- Step 1: Upload .bak/.rar to S3 ---
         _update('UPLOADING', 'Uploading backup to cloud storage...')
         s3 = boto3.client(
             's3',
@@ -79,7 +79,8 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
         )
-        s3_key = f'{s3_prefix}/society.bak'
+        bak_ext = os.path.splitext(bak_file_path)[1] or '.bak'
+        s3_key = f'{s3_prefix}/society{bak_ext}'
         s3.upload_file(bak_file_path, bucket, s3_key)
         os.remove(bak_file_path)
 
@@ -114,6 +115,7 @@ def _run_bak_import_thread(task_id, bak_file_path, schema_name):
                         'environment': [
                             {'name': 'S3_BUCKET', 'value': bucket},
                             {'name': 'S3_PREFIX', 'value': s3_prefix},
+                            {'name': 'BAK_EXT', 'value': bak_ext},
                         ],
                     }
                 ]
@@ -637,7 +639,6 @@ def data_import(request):
             '.ppt',
             '.pptx',
             '.zip',
-            '.rar',
             '.7z',
             '.tar',
             '.gz',
@@ -649,16 +650,17 @@ def data_import(request):
         if name_lower.endswith(rejected_ext):
             messages.error(
                 request,
-                _('Only .bak (SQL Server backup) or .json (transfer) files are accepted.'),
+                _('Only .bak, .rar (SQL Server backup) or .json (transfer) files are accepted.'),
             )
             return redirect('core:data_import')
 
         try:
             is_json = name_lower.endswith('.json')
+            is_rar = name_lower.endswith('.rar')
             task_id = uuid.uuid4().hex
             import_dir = os.path.join(settings.MEDIA_ROOT, 'imports')
             os.makedirs(import_dir, exist_ok=True)
-            ext = '.json' if is_json else '.bak'
+            ext = '.json' if is_json else '.rar' if is_rar else '.bak'
             file_path = os.path.join(import_dir, f'{task_id}{ext}')
 
             with open(file_path, 'wb') as dest:

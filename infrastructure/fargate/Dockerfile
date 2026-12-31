@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/mssql/server:2019-latest
 USER root
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3 python3-pip gcc g++ python3-dev libssl-dev && \
+    apt-get install -y --no-install-recommends python3 python3-pip gcc g++ python3-dev libssl-dev unrar && \
     pip3 install --no-cache-dir --upgrade pip setuptools && \
     pip3 install --no-cache-dir pymssql==2.2.11 boto3 && \
     apt-get remove -y gcc g++ python3-dev && apt-get autoremove -y && \

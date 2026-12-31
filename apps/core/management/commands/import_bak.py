@@ -1,0 +1,311 @@
+"""Import .bak files via Fargate pipeline for one or all tenant societies.
+
+Usage (single society):
+    python3 manage.py import_bak --schema mes --bak /tmp/mes.bak
+
+Usage (all 4 societies at once):
+    python3 manage.py import_bak --all \
+        --mes /tmp/mes.bak \
+        --swami /tmp/swami.bak \
+        --sawitribai /tmp/sawitribai.bak \
+        --santaji /tmp/santaji.bak
+
+Flow: upload .bak → S3 → trigger Fargate → poll for JSON → import into tenant schema.
+"""
+
+import json
+import os
+import sys
+import time
+import uuid
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+
+
+SOCIETIES = {
+    'mes': 'MES Employees Society',
+    'swami': 'Swami Vivekanand Society',
+    'sawitribai': 'Sawitribai Society',
+    'santaji': 'Santaji Society',
+}
+
+
+class Command(BaseCommand):
+    help = 'Import .bak files into tenant schemas via AWS Fargate.'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--schema', help='Single tenant schema name (e.g. mes)')
+        parser.add_argument('--bak', help='Path to .bak file (used with --schema)')
+        parser.add_argument('--all', action='store_true', help='Import all 4 societies')
+        for key in SOCIETIES:
+            parser.add_argument(f'--{key}', help=f'.bak file for {SOCIETIES[key]}')
+
+    def handle(self, *args, **options):
+        self._check_config()
+
+        if options['all']:
+            jobs = []
+            for key in SOCIETIES:
+                bak_path = options.get(key)
+                if bak_path:
+                    if not os.path.isfile(bak_path):
+                        raise CommandError(f'File not found: {bak_path}')
+                    jobs.append((key, bak_path))
+            if not jobs:
+                raise CommandError('Provide at least one .bak file (e.g. --mes /tmp/mes.bak)')
+            for schema, bak_path in jobs:
+                self.stdout.write(f'\n{"=" * 60}')
+                self.stdout.write(self.style.HTTP_INFO(f'  {SOCIETIES[schema]} ({schema})'))
+                self.stdout.write(f'{"=" * 60}')
+                self._run_import(schema, bak_path)
+        elif options['schema'] and options['bak']:
+            if not os.path.isfile(options['bak']):
+                raise CommandError(f'File not found: {options["bak"]}')
+            self._run_import(options['schema'], options['bak'])
+        else:
+            raise CommandError('Use --schema X --bak FILE  or  --all --mes FILE ...')
+
+    def _check_config(self):
+        missing = []
+        if not settings.ECS_CLUSTER:
+            missing.append('ECS_CLUSTER')
+        if not settings.ECS_TASK_DEFINITION:
+            missing.append('ECS_TASK_DEFINITION')
+        if not settings.ECS_SUBNETS:
+            missing.append('ECS_SUBNETS')
+        if not settings.AWS_ACCESS_KEY_ID:
+            missing.append('AWS_ACCESS_KEY_ID')
+        if missing:
+            raise CommandError(f'Missing env vars: {", ".join(missing)}')
+
+    def _run_import(self, schema, bak_path):
+        import boto3
+        from django.db import connection
+
+        bucket = settings.AWS_STORAGE_BUCKET_NAME
+        task_id = uuid.uuid4().hex
+        s3_prefix = f'imports/{task_id}'
+
+        s3 = boto3.client(
+            's3',
+            region_name=settings.AWS_S3_REGION_NAME,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        )
+        ecs = boto3.client(
+            'ecs',
+            region_name=settings.AWS_S3_REGION_NAME,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        )
+
+        # Step 1: Upload .bak/.rar to S3
+        bak_ext = os.path.splitext(bak_path)[1] or '.bak'
+        self.stdout.write(f'  Uploading {bak_path} ({bak_ext}) to S3...')
+        s3_key = f'{s3_prefix}/society{bak_ext}'
+        s3.upload_file(bak_path, bucket, s3_key)
+        self.stdout.write(self.style.SUCCESS('  Upload complete.'))
+
+        # Step 2: Launch Fargate task
+        self.stdout.write('  Starting Fargate task...')
+        network_config = {
+            'awsvpcConfiguration': {
+                'subnets': settings.ECS_SUBNETS,
+                'assignPublicIp': 'ENABLED',
+            }
+        }
+        if settings.ECS_SECURITY_GROUP:
+            network_config['awsvpcConfiguration']['securityGroups'] = [settings.ECS_SECURITY_GROUP]
+
+        response = ecs.run_task(
+            cluster=settings.ECS_CLUSTER,
+            taskDefinition=settings.ECS_TASK_DEFINITION,
+            launchType='FARGATE',
+            count=1,
+            networkConfiguration=network_config,
+            overrides={
+                'containerOverrides': [
+                    {
+                        'name': 'Main',
+                        'environment': [
+                            {'name': 'S3_BUCKET', 'value': bucket},
+                            {'name': 'S3_PREFIX', 'value': s3_prefix},
+                            {'name': 'BAK_EXT', 'value': bak_ext},
+                        ],
+                    }
+                ]
+            },
+        )
+
+        if not response.get('tasks'):
+            failures = response.get('failures', [])
+            reason = failures[0]['reason'] if failures else 'Unknown'
+            raise CommandError(f'Fargate launch failed: {reason}')
+
+        task_arn = response['tasks'][0]['taskArn']
+        self.stdout.write(f'  Fargate task: {task_arn.split("/")[-1]}')
+
+        # Step 3: Poll for completion
+        status_key = f'{s3_prefix}/status.json'
+        json_key = f'{s3_prefix}/data.json'
+        max_wait = 900
+        poll_interval = 15
+        elapsed = 0
+
+        while elapsed < max_wait:
+            time.sleep(poll_interval)
+            elapsed += poll_interval
+
+            try:
+                status_obj = s3.get_object(Bucket=bucket, Key=status_key)
+                fargate_status = json.loads(status_obj['Body'].read().decode('utf-8'))
+            except s3.exceptions.NoSuchKey:
+                sys.stdout.write(f'\r  Waiting... ({elapsed}s)')
+                sys.stdout.flush()
+                continue
+            except Exception:
+                sys.stdout.write(f'\r  Waiting... ({elapsed}s)')
+                sys.stdout.flush()
+                continue
+
+            state = fargate_status.get('state', '')
+            detail = fargate_status.get('detail', '')
+
+            if state == 'DONE':
+                self.stdout.write(f'\n  {self.style.SUCCESS("Fargate export complete.")}')
+                break
+            if state == 'FAILED':
+                raise CommandError(f'Fargate failed: {detail}')
+
+            sys.stdout.write(f'\r  [{state}] {detail}')
+            sys.stdout.flush()
+        else:
+            raise CommandError('Fargate timed out after 15 minutes.')
+
+        # Step 4: Download JSON
+        self.stdout.write('  Downloading JSON from S3...')
+        json_path = f'/tmp/import_{task_id}.json'
+        s3.download_file(bucket, json_key, json_path)
+
+        # Step 5: Import into tenant schema
+        self.stdout.write(f'  Importing into schema "{schema}"...')
+        self._import_json(schema, json_path)
+
+        # Step 6: Cleanup S3
+        for key in [s3_key, status_key, json_key]:
+            try:
+                s3.delete_object(Bucket=bucket, Key=key)
+            except Exception:
+                pass
+
+        if os.path.exists(json_path):
+            os.remove(json_path)
+
+        connection.close()
+        self.stdout.write(self.style.SUCCESS(f'  {SOCIETIES.get(schema, schema)} import complete!'))
+
+    def _import_json(self, schema_name, json_path):
+        from django.apps import apps
+        from django.contrib.auth import get_user_model
+        from django.db import connection, transaction
+        from django_tenants.utils import schema_context
+
+        from apps.core.views import (
+            _FARGATE_MATCH_KEY,
+            _FARGATE_TABLE_MAP,
+            _map_fargate_row,
+            _prepare_fargate_row,
+            _resolve_head_fks,
+        )
+
+        with open(json_path) as f:
+            data = json.load(f)
+
+        if data.get('source') != 'fargate_bak_import':
+            raise CommandError('JSON is not a Fargate export (missing source marker).')
+
+        import_items = []
+        for sql_table, model_path, col_map in _FARGATE_TABLE_MAP:
+            if sql_table not in data or not data[sql_table] or col_map is None:
+                continue
+            if model_path == '_skip':
+                continue
+            app_label, model_name = model_path.rsplit('.', 1)
+            try:
+                model_cls = apps.get_model(app_label, model_name)
+            except LookupError:
+                continue
+            import_items.append((sql_table, model_cls, col_map, data[sql_table]))
+
+        if not import_items:
+            raise CommandError('No importable tables found in JSON.')
+
+        with schema_context(schema_name):
+            User = get_user_model()
+            if not User.objects.filter(is_superuser=True).exists():
+                admin = User.objects.create_superuser(username='admin', password='admin123')
+                admin.role = 'admin'
+                admin.save(update_fields=['role'])
+
+            from apps.branches.models import Branch
+
+            branch, _ = Branch.objects.get_or_create(
+                branch_code='HO',
+                defaults={'branch_name': 'Head Office'},
+            )
+
+            for sql_table, model_cls, col_map, rows in import_items:
+                label = sql_table.replace('_', ' ').title()
+                self.stdout.write(f'    {label}: {len(rows)} rows...', ending='')
+                created = updated = skipped = 0
+                valid_fields = {f.attname for f in model_cls._meta.get_fields() if hasattr(f, 'column')}
+                match_field = _FARGATE_MATCH_KEY.get(sql_table)
+
+                for row in rows:
+                    clean_row = _map_fargate_row(row, col_map)
+                    _prepare_fargate_row(sql_table, clean_row, row, branch.id)
+                    clean_row = {k: v for k, v in clean_row.items() if k in valid_fields}
+                    if not clean_row:
+                        skipped += 1
+                        continue
+                    pk_val = clean_row.pop('id', None)
+                    try:
+                        with transaction.atomic():
+                            if pk_val is not None:
+                                _, is_new = model_cls.objects.update_or_create(
+                                    id=pk_val, defaults=clean_row,
+                                )
+                            elif match_field and match_field in clean_row:
+                                match_val = clean_row.pop(match_field)
+                                _, is_new = model_cls.objects.update_or_create(
+                                    **{match_field: match_val}, defaults=clean_row,
+                                )
+                            else:
+                                model_cls.objects.create(**clean_row)
+                                is_new = True
+                            if is_new:
+                                created += 1
+                            else:
+                                updated += 1
+                    except Exception as e:
+                        skipped += 1
+                        if skipped <= 3:
+                            self.stderr.write(f'\n      Skip: {e}')
+
+                self.stdout.write(f' {created} new, {updated} updated, {skipped} skipped')
+
+            _resolve_head_fks(data)
+
+            for sql_table, model_cls, col_map, rows in import_items:
+                try:
+                    table = model_cls._meta.db_table
+                    with connection.cursor() as cur:
+                        cur.execute(
+                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+                            f"COALESCE(MAX(id), 1)) FROM {table}"
+                        )
+                except Exception:
+                    pass
+
+        self.stdout.write(self.style.SUCCESS(f'    Done — {len(import_items)} tables imported.'))
