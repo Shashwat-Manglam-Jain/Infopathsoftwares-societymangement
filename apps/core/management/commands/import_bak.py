@@ -37,11 +37,31 @@ class Command(BaseCommand):
         parser.add_argument('--schema', help='Single tenant schema name (e.g. mes)')
         parser.add_argument('--bak', help='Path to .bak file (used with --schema)')
         parser.add_argument('--all', action='store_true', help='Import all 4 societies')
+        parser.add_argument(
+            '--from-s3',
+            action='store_true',
+            help='Import from existing data.json in S3 (skip upload & Fargate)',
+        )
         for key in SOCIETIES:
             parser.add_argument(f'--{key}', help=f'.bak file for {SOCIETIES[key]}')
 
     def handle(self, *args, **options):
         self._check_config()
+
+        if options.get('from_s3'):
+            schemas = []
+            if options.get('all'):
+                schemas = list(SOCIETIES.keys())
+            elif options.get('schema'):
+                schemas = [options['schema']]
+            else:
+                raise CommandError('Use --from-s3 with --schema X or --all')
+            for schema in schemas:
+                self.stdout.write(f'\n{"=" * 60}')
+                self.stdout.write(self.style.HTTP_INFO(f'  {SOCIETIES.get(schema, schema)} ({schema})'))
+                self.stdout.write(f'{"=" * 60}')
+                self._import_from_s3(schema)
+            return
 
         if options['all']:
             jobs = []
@@ -77,6 +97,40 @@ class Command(BaseCommand):
             missing.append('AWS_ACCESS_KEY_ID')
         if missing:
             raise CommandError(f'Missing env vars: {", ".join(missing)}')
+
+    def _import_from_s3(self, schema):
+        """Download existing data.json from S3 and import directly (no Fargate)."""
+        import boto3
+        from django.db import connection
+
+        bucket = settings.AWS_STORAGE_BUCKET_NAME
+        s3_prefix = f'imports/{schema}'
+        json_key = f'{s3_prefix}/data.json'
+
+        s3 = boto3.client(
+            's3',
+            region_name=settings.AWS_S3_REGION_NAME,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        )
+
+        try:
+            s3.head_object(Bucket=bucket, Key=json_key)
+        except Exception as exc:
+            raise CommandError(f'No data.json found at s3://{bucket}/{json_key}') from exc
+
+        self.stdout.write('  Downloading data.json from S3...')
+        json_path = f'/tmp/import_{schema}_s3.json'
+        s3.download_file(bucket, json_key, json_path)
+        self.stdout.write(self.style.SUCCESS('  Download complete.'))
+
+        self.stdout.write(f'  Importing into schema "{schema}"...')
+        self._import_json(schema, json_path)
+
+        if os.path.exists(json_path):
+            os.remove(json_path)
+        connection.close()
+        self.stdout.write(self.style.SUCCESS(f'  {SOCIETIES.get(schema, schema)} import complete!'))
 
     def _run_import(self, schema, bak_path):
         import boto3
