@@ -12,6 +12,8 @@ S3_BUCKET = os.environ['S3_BUCKET']
 S3_PREFIX = os.environ['S3_PREFIX']
 SA_PASSWORD = os.environ.get('MSSQL_SA_PASSWORD', 'Str0ng!Imp0rt#99')
 DB_NAME = 'SocietyDB'
+JSON_PATH = '/tmp/data.json'
+BATCH_SIZE = 10000
 
 
 def _json_serial(obj):
@@ -27,6 +29,25 @@ def _json_serial(obj):
 def update_status(s3, state, detail, **extra):
     body = json.dumps({'state': state, 'detail': detail, **extra})
     s3.put_object(Bucket=S3_BUCKET, Key=f'{S3_PREFIX}/status.json', Body=body)
+
+
+def _write_rows_streaming(cur, fp):
+    """Fetch rows in batches and write JSON array to file without holding all in memory."""
+    fp.write('[')
+    first = True
+    total_rows = 0
+    while True:
+        rows = cur.fetchmany(BATCH_SIZE)
+        if not rows:
+            break
+        for row in rows:
+            if not first:
+                fp.write(',')
+            json.dump(row, fp, default=_json_serial, ensure_ascii=False)
+            first = False
+            total_rows += 1
+    fp.write(']')
+    return total_rows
 
 
 def main():
@@ -95,51 +116,39 @@ def main():
         conn = pymssql.connect(server='localhost', user='sa', password=SA_PASSWORD, database=DB_NAME, login_timeout=10)
         cur = conn.cursor(as_dict=True)
 
-        priority_tables = [
-            'HEAD_MASTER',
-            'CUSTOMER_MASTER',
-            'ACCOUNT_MASTER',
-            'DEPOSIT_MASTER',
-            'LOAN_MASTER',
-            'INTEREST_MASTER',
-            'SCHEME_MASTER',
-            'AGENT_CLIENT_MASTER',
-        ]
-
         cur.execute(
             "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_CATALOG = %s",
             (DB_NAME,),
         )
-        db_tables = {row['TABLE_NAME'] for row in cur.fetchall()}
-        all_tables = [t for t in priority_tables if t in db_tables]
-        print(f'Found {len(db_tables)} tables, exporting {len(all_tables)} priority tables: {all_tables}')
+        all_tables = [row['TABLE_NAME'] for row in cur.fetchall()]
+        print(f'Found {len(all_tables)} tables: {all_tables}')
 
-        result = {'version': 1, 'source': 'fargate_bak_import', 'tables': all_tables}
-        total = len(all_tables)
-        for i, table_name in enumerate(all_tables):
-            update_status(
-                s3, 'EXPORTING', f'Exporting {table_name}... ({i + 1}/{total})', percent=int((i / total) * 80)
-            )
-            try:
-                cur.execute(f'SELECT * FROM [{table_name}]')  # nosec B608
-                rows = cur.fetchall()
-                result[table_name] = rows
-                cols = list(rows[0].keys()) if rows else []
-                print(f'Exported {table_name}: {len(rows)} rows | cols={cols}')
-            except Exception as e:
-                print(f'Warning: table {table_name} failed: {e}', file=sys.stderr)
-                result[table_name] = []
+        # Stream JSON to disk to avoid OOM on large databases
+        with open(JSON_PATH, 'w') as fp:
+            fp.write('{"version":1,"source":"fargate_bak_import","tables":')
+            json.dump(all_tables, fp)
+
+            total = len(all_tables)
+            for i, table_name in enumerate(all_tables):
+                update_status(
+                    s3, 'EXPORTING', f'Exporting {table_name}... ({i + 1}/{total})', percent=int((i / total) * 80)
+                )
+                fp.write(f',{json.dumps(table_name)}:')
+                try:
+                    cur.execute(f'SELECT * FROM [{table_name}]')  # nosec B608
+                    row_count = _write_rows_streaming(cur, fp)
+                    print(f'Exported {table_name}: {row_count} rows')
+                except Exception as e:
+                    print(f'Warning: table {table_name} failed: {e}', file=sys.stderr)
+                    fp.write('[]')
+
+            fp.write('}')
 
         conn.close()
 
         update_status(s3, 'UPLOADING', 'Uploading JSON to S3...', percent=85)
-        json_data = json.dumps(result, default=_json_serial, ensure_ascii=False)
-        s3.put_object(
-            Bucket=S3_BUCKET,
-            Key=f'{S3_PREFIX}/data.json',
-            Body=json_data.encode('utf-8'),
-            ContentType='application/json',
-        )
+        s3.upload_file(JSON_PATH, S3_BUCKET, f'{S3_PREFIX}/data.json')
+        os.remove(JSON_PATH)
 
         update_status(s3, 'DONE', 'Export completed successfully.', percent=100)
         print('Export completed successfully.')
