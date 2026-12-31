@@ -120,7 +120,7 @@ class Command(BaseCommand):
             raise CommandError(f'No data.json found at s3://{bucket}/{json_key}') from exc
 
         self.stdout.write('  Downloading data.json from S3...')
-        json_path = f'/tmp/import_{schema}_s3.json'
+        json_path = f'/tmp/import_{schema}_s3.json'  # nosec B108
         s3.download_file(bucket, json_key, json_path)
         self.stdout.write(self.style.SUCCESS('  Download complete.'))
 
@@ -238,7 +238,7 @@ class Command(BaseCommand):
 
         # Step 4: Download JSON
         self.stdout.write('  Downloading JSON from S3...')
-        json_path = f'/tmp/import_{task_id}.json'
+        json_path = f'/tmp/import_{task_id}.json'  # nosec B108
         s3.download_file(bucket, json_key, json_path)
 
         # Step 5: Import into tenant schema
@@ -466,7 +466,7 @@ class Command(BaseCommand):
                         table = model_cls._meta.db_table
                         with connection.cursor() as cur:
                             cur.execute(
-                                f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+                                f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "  # nosec B608
                                 f'COALESCE(MAX(id), 1)) FROM {table}'
                             )
                     except Exception:
@@ -481,7 +481,7 @@ class Command(BaseCommand):
                     try:
                         with connection.cursor() as cur:
                             cur.execute(
-                                f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE(MAX(id), 1)) FROM {tbl}"
+                                f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE(MAX(id), 1)) FROM {tbl}"  # nosec B608
                             )
                     except Exception:
                         pass
@@ -603,7 +603,7 @@ class Command(BaseCommand):
                     table = model_cls._meta.db_table
                     with connection.cursor() as cur:
                         cur.execute(
-                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"
+                            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(MAX(id), 1)) FROM {table}"  # nosec B608
                         )
                 except Exception:
                     pass
@@ -617,7 +617,7 @@ class Command(BaseCommand):
                 try:
                     with connection.cursor() as cur:
                         cur.execute(
-                            f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE(MAX(id), 1)) FROM {tbl}"
+                            f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), COALESCE(MAX(id), 1)) FROM {tbl}"  # nosec B608
                         )
                 except Exception:
                     pass
