@@ -95,12 +95,24 @@ def main():
         conn = pymssql.connect(server='localhost', user='sa', password=SA_PASSWORD, database=DB_NAME, login_timeout=10)
         cur = conn.cursor(as_dict=True)
 
+        priority_tables = [
+            'HEAD_MASTER',
+            'CUSTOMER_MASTER',
+            'ACCOUNT_MASTER',
+            'DEPOSIT_MASTER',
+            'LOAN_MASTER',
+            'INTEREST_MASTER',
+            'SCHEME_MASTER',
+            'AGENT_CLIENT_MASTER',
+        ]
+
         cur.execute(
             "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_CATALOG = %s",
             (DB_NAME,),
         )
-        all_tables = [row['TABLE_NAME'] for row in cur.fetchall()]
-        print(f'Found {len(all_tables)} tables: {all_tables}')
+        db_tables = {row['TABLE_NAME'] for row in cur.fetchall()}
+        all_tables = [t for t in priority_tables if t in db_tables]
+        print(f'Found {len(db_tables)} tables, exporting {len(all_tables)} priority tables: {all_tables}')
 
         result = {'version': 1, 'source': 'fargate_bak_import', 'tables': all_tables}
         total = len(all_tables)
